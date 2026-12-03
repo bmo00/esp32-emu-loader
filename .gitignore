@@ -1,0 +1,10 @@
+.tools/
+build/
+sdkconfig
+*.bin
+components/arduino/
+components/fabgl/
+out/
+main/generated/
+dependencies.lock
+node_modules/

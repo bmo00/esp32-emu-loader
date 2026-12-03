@@ -1,0 +1,203 @@
+// Renders the menu on the PC, using the real strings, artwork and FabGL fonts.
+// It mirrors the layout of main/ui.cpp; it is a simulation, not a hardware capture.
+// Needs out/assets (make_assets.js) and components/fabgl. Output: out/preview/*.png
+const fs = require('fs');
+const path = require('path');
+const { chromium } = require('playwright');
+const ROOT = path.join(__dirname, '..');
+const read = p => fs.readFileSync(path.join(ROOT, p));
+
+const LANGS = ['en', 'es', 'pt', 'it', 'fr'];
+const i18n = read('main/i18n.h').toString();
+const names = i18n.match(/enum Str \{([\s\S]*?)S_COUNT/)[1].match(/S_\w+/g);
+const table = i18n.slice(i18n.indexOf('STRINGS['));
+const rows = [...table.matchAll(/^\s*\{ ((?:"[^"]*",?\s*)+)\},/gm)].map(m => [...m[1].matchAll(/"([^"]*)"/g)].map(s => s[1]));
+const STR = Object.fromEntries(names.map((n, i) => [n, rows[i]]));
+
+function font(name, w, h) {
+  const src = read(`components/fabgl/src/fonts/${name}.h`).toString();
+  const body = src.match(/_DATA\[\] = \{([\s\S]*?)\};/)[1].replace(/\/\/.*$/gm, '');
+  return { w, h, data: body.match(/0x[0-9a-f]+/gi).map(Number) };
+}
+const BIG = font('font_8x13', 8, 13), SMALL = font('font_6x10', 6, 10);
+function img(name) {
+  const b = read(`out/assets/${name}.img`);
+  return { w: b.readUInt16LE(4), h: b.readUInt16LE(6), data: b.subarray(8) };
+}
+
+const BLACK = [0,0,0], WHITE = [255,255,255], GREY = [170,170,170], DARK = [0,0,85], CYAN = [0,255,255],
+      AMBER = [255,170,0], RED = [255,0,0], YELLOW = [255,255,0], GREEN = [0,255,0], DIM = [85,85,85];
+
+function screen(lang) {
+  const px = Buffer.alloc(320 * 240 * 3);
+  const set = (x, y, c) => { if (x >= 0 && x < 320 && y >= 0 && y < 240) px.set(c, (y * 320 + x) * 3); };
+  const fill = (x, y, w, h, c) => { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) set(x + i, y + j, c); };
+  const box = (x, y, w, h, f, b, t = 1) => { fill(x, y, w, h, b); fill(x + t, y + t, w - 2 * t, h - 2 * t, f); };
+  const text = (x, y, s, c, small) => {
+    const f = small ? SMALL : BIG;
+    [...s].forEach((ch, n) => {
+      const code = ch.charCodeAt(0);
+      for (let j = 0; j < f.h; j++) for (let i = 0; i < f.w; i++)
+        if (f.data[code * f.h + j] & (0x80 >> i)) set(x + n * f.w + i, y + j, c);
+    });
+  };
+  const centered = (cx, y, s, c, small) => text(cx - Math.floor(s.length * (small ? 6 : 8) / 2), y, s, c, small);
+  const image = (x, y, m) => {
+    for (let j = 0; j < m.h; j++) for (let i = 0; i < m.w; i++) {
+      const p = m.data[j * m.w + i];
+      if (p >> 6) set(x + i, y + j, [(p & 3) * 85, (p >> 2 & 3) * 85, (p >> 4 & 3) * 85]);
+    }
+  };
+  const tri = (cx, cy, dir, c) => {
+    for (let i = 0; i < 5; i++) {
+      const o = (dir === 0 || dir === 2) ? i - 2 : 2 - i;
+      if (dir < 2) fill(cx + o, cy - i, 1, 2 * i + 1, c); else fill(cx - i, cy + o, 2 * i + 1, 1, c);
+    }
+  };
+  const tr = s => STR[s][LANGS.indexOf(lang)];
+  return { px, fill, box, text, centered, image, tri, tr, lang };
+}
+
+// Same version rules as main/catalog.cpp
+const numbers = s => { const m = s.match(/^\d+(\.\d+)*/); return m ? m[0].split('.').map(Number) : []; };
+function parseVersion(v) {
+  const s = v.toLowerCase();
+  const k = { release: numbers(s), pre: [], stage: 4, hotfix: Number((s.match(/hotfix(\d+)/) || [])[1] || 0) };
+  const tags = ['alpha', 'beta', 'pr', 'rc'];
+  for (let i = 0; i < 4; i++) {
+    const p = s.indexOf(tags[i]);
+    if (p >= 0) { k.stage = i; k.pre = numbers(s.slice(p + tags[i].length)); break; }
+  }
+  return k;
+}
+const cmpList = (a, b) => { for (let i = 0; i < Math.min(a.length, b.length); i++) if (a[i] !== b[i]) return a[i] - b[i]; return a.length - b.length; };
+function newerFirst(a, b) {
+  const x = parseVersion(a), y = parseVersion(b);
+  return cmpList(y.release, x.release) || y.stage - x.stage || cmpList(y.pre, x.pre) || y.hotfix - x.hotfix ||
+         a.length - b.length || (a < b ? -1 : 1);
+}
+
+const SAMPLE = {   // file names used for the preview
+  espectrum: `1.0beta1 1.0beta2 1.0beta3 1.0beta4 1.0beta5.1 1.0beta5.2 1.0beta5.3 1.0beta5 1.0rc1 1.0rc1.hotfix1.villena
+    1.0rc1.villena 1.0rc2 1.0rc3 1.3.pr3 1.3.pr6 1.4.pr1 1.5.pr1 1.5.pr2 1.5.pr3 1.5.pr4 1.5.rc1 1.5.rc2.1 1.5.rc3 1.5.rc4
+    1.5.rc5 1.5.rc6 1.0 1.1 1.2 1.3.2 1.4.11`.split(/\s+/),
+  cpcesp: ['0.84', '0.84.1 alpha', '0.85', '0.85.pr1', '0.85.pr2', '0.85.pr3', '0.86.pr1', '0.90.pr1.1', '0.90.pr1.2',
+    '0.90.pr1', '0.90.pr2', '0.90.pr3', '0.90.pr4', '0.90.pr5', '0.90.pr8', '0.90.pr9'],
+  mspx: ['0.1.alpha', '0.27.683.1.alpha', '0.27.683.alpha'],
+};
+const SYSTEM = { espectrum: 'ZX Spectrum', cpcesp: 'Amstrad CPC', mspx: 'MSX' };
+// releases published up to 1.0 need SPIFFS (checked with tools/check_firmware.py)
+const incompatible = (key, v) => key === 'espectrum' && /^1\.0($|beta|rc)/.test(v);
+const LIST = Object.keys(SAMPLE).map(key => ({ key, system: SYSTEM[key], versions: [...SAMPLE[key]].sort(newerFirst) }));
+const index = (n, v) => { const i = LIST[n].versions.indexOf(v); if (i < 0) throw new Error(v); return i; };
+
+function menu(s, { sel, ver, loaded, countdown, video = 'VGA 400x300 60Hz' }) {
+  [RED, YELLOW, GREEN, CYAN].forEach((c, i) => s.fill(0, i * 2, 320, 2, c));
+  const logo = img('logo');
+  s.image(Math.floor((320 - logo.w) / 2), 14, logo);
+  s.centered(160, 48, s.tr('S_SELECT'), GREY);
+  LIST.forEach((e, n) => {
+    const x = 6 + n * 104, on = n === sel, art = img(e.key), nv = e.versions.length;
+    s.box(x, 66, 100, 80, on ? DARK : BLACK, on ? CYAN : DIM, on ? 3 : 1);
+    s.image(x + Math.floor((100 - art.w) / 2), 72 + Math.floor((32 - art.h) / 2), art);
+    s.centered(x + 50, 112, e.system, on ? WHITE : GREY, true);
+    s.centered(x + 50, 128, s.tr(nv === 1 ? 'S_VERSIONS_ONE' : 'S_VERSIONS_MANY').replace('%d', nv), on ? CYAN : GREY, true);
+  });
+  const e = LIST[sel];
+  s.box(4, 151, 312, 34, BLACK, AMBER);
+  if (e.versions.length > 1) { s.tri(14, 162, 2, AMBER); s.tri(14, 174, 3, AMBER); }
+  s.centered(160, 155, `${s.tr('S_VERSION')}: ${e.versions[ver]}`, WHITE);
+  const v = e.versions[ver], bad = incompatible(e.key, v), isLoaded = loaded === `${e.key}-${v}`;
+  const kind = s.tr(bad ? 'S_INCOMPATIBLE' : ['S_STAGE_ALPHA', 'S_STAGE_BETA', 'S_STAGE_PRERELEASE', 'S_STAGE_RC', 'S_STAGE_STABLE'][parseVersion(v).stage]);
+  s.centered(160, 171, `${ver + 1}/${e.versions.length}  -  ${kind}` + (isLoaded ? `  -  ${s.tr('S_LOADED')}` : ''),
+             bad ? RED : isLoaded ? GREEN : GREY, true);
+  if (countdown) s.centered(160, 188, s.tr('S_AUTOBOOT').replace('%d', countdown), YELLOW, true);
+  const help = s.tr('S_HELP'), hx = 160 - Math.floor((help.length * 6 + 28) / 2) + 28, gap = help.indexOf('     ');
+  s.tri(hx - 22, 203, 0, WHITE); s.tri(hx - 12, 203, 1, WHITE);
+  s.text(hx, 198, help, GREY, true);
+  s.tri(hx + (gap + 1) * 6 + 2, 203, 2, WHITE); s.tri(hx + (gap + 3) * 6 + 2, 203, 3, WHITE);
+  s.centered(160, 209, s.tr('S_HELP2').replace('%s', video), GREY, true);
+  s.centered(160, 226, 'www.retroespmachine.com', CYAN, true);
+  const version = 'v' + read('version.txt').toString().trim();
+  s.text(318 - version.length * 6, 229, version, GREY, true);
+}
+const panel = s => s.box(20, 70, 280, 110, BLACK, CYAN, 2);
+function ask(s, from) {
+  panel(s); s.centered(160, 96, s.tr('S_COPY_Q').replace('%s', from.slice(0, 18)), WHITE, true);
+  s.centered(160, 142, s.tr('S_YES_NO'), AMBER);
+}
+function keepMode(s) {
+  panel(s); s.centered(160, 92, s.tr('S_KEEP_MODE'), WHITE); s.centered(160, 118, 'CRT 384x288 50Hz', CYAN);
+  s.centered(160, 142, s.tr('S_YES_NO'), AMBER); s.centered(160, 163, '8 s', GREY, true);
+}
+
+function help(s) {
+  s.fill(0, 0, 320, 240, BLACK);
+  s.centered(160, 10, s.tr('S_KEYS'), AMBER);
+  const keys = ['', '', 'PgUp PgDn', 'Home End', 'ENTER', 'DEL', 'F', 'Ctrl+Alt+Del', 'V', 'O', 'C'];
+  const names = ['EMULATOR', 'VERSION', 'JUMP', 'ENDS', 'BOOT', 'RESET', 'FILTER', 'RESTART', 'VIDEO', 'OPTIONS', 'CREDITS'];
+  keys.forEach((k, i) => {
+    const y = 30 + i * 16;
+    if (i < 2) { s.tri(20, y + 5, i === 0 ? 0 : 2, CYAN); s.tri(32, y + 5, i === 0 ? 1 : 3, CYAN); }
+    else s.text(16, y, k, CYAN, true);
+    s.text(96, y, s.tr(`S_H_${names[i]}`), WHITE, true);
+  });
+  s.centered(160, 210, s.tr('S_H_CLOSE'), GREY, true);
+}
+
+function scan(s) {
+  s.fill(0, 0, 320, 240, BLACK);
+  s.box(0, 0, 320, 240, BLACK, WHITE, 2);
+  const logo = img('logo');
+  s.image(Math.floor((320 - logo.w) / 2), 16, logo);
+  s.centered(160, 62, s.tr('S_SCAN_TITLE'), GREY, true);
+  s.centered(160, 100, 'VGA 720x576 50Hz', CYAN);
+  s.centered(160, 120, '4+W', GREY, true);
+  const t = s.tr('S_SCAN_PRESS');
+  s.centered(160, 150, t, YELLOW, t.length > 33);
+  s.centered(160, 186, s.tr('S_SCAN_NEXT').replace('%d', 2), GREY, true);
+}
+
+const shots = [
+  ['8-scan-es', 'es', scan],
+  ['7-help-es', 'es', help],
+  ['1-menu-es', 'es', s => menu(s, { sel: 0, ver: index(0, '1.4.11'), loaded: 'espectrum-1.4.11', countdown: 4 })],
+  ['2-prerelease-en', 'en', s => menu(s, { sel: 1, ver: index(1, '0.90.pr9'), loaded: 'espectrum-1.4.11' })],
+  ['3-incompatible-fr', 'fr', s => menu(s, { sel: 0, ver: index(0, '1.0rc1.hotfix1.villena'), loaded: '' })],
+  ['4-copy-pt', 'pt', s => { menu(s, { sel: 2, ver: 0, loaded: 'mspx-0.1.alpha' }); ask(s, 'MSPX.0.1.alpha'); }],
+  ['5-video-it', 'it', s => { menu(s, { sel: 0, ver: index(0, '1.4.11'), loaded: '' }); keepMode(s); }],
+  ['6-crt-es', 'es', s => menu(s, { sel: 2, ver: 0, loaded: 'mspx-0.27.683.1.alpha', video: 'CRT 384x288 50Hz' })],
+];
+for (const e of LIST) console.log(e.key + ': ' + e.versions.join(' | '));
+
+(async () => {
+  const out = path.join(ROOT, 'out', 'preview');
+  fs.mkdirSync(out, { recursive: true });
+  const browser = await chromium.launch();
+  const page = await browser.newPage();
+  const all = [];
+  const png = async (name, images, cols, scale) => {
+    const url = await page.evaluate(({ images, cols, scale }) => {
+      const c = document.createElement('canvas'), gap = 8, W = 320 * scale, H = 240 * scale;
+      c.width = cols * W + (cols - 1) * gap; c.height = Math.ceil(images.length / cols) * (H + gap) - gap;
+      const g = c.getContext('2d');
+      g.fillStyle = '#777'; g.fillRect(0, 0, c.width, c.height);
+      g.imageSmoothingEnabled = false;
+      images.forEach((rgb, n) => {
+        const t = document.createElement('canvas'); t.width = 320; t.height = 240;
+        const d = new ImageData(320, 240);
+        for (let i = 0; i < 76800; i++) d.data.set([rgb[i * 3], rgb[i * 3 + 1], rgb[i * 3 + 2], 255], i * 4);
+        t.getContext('2d').putImageData(d, 0, 0);
+        g.drawImage(t, (n % cols) * (W + gap), Math.floor(n / cols) * (H + gap), W, H);
+      });
+      return c.toDataURL();
+    }, { images, cols, scale });
+    fs.writeFileSync(path.join(out, `${name}.png`), Buffer.from(url.split(',')[1], 'base64'));
+  };
+  for (const [name, lang, draw] of shots) {
+    const s = screen(lang); draw(s); all.push([...s.px]);
+    await png(name, [all.at(-1)], 1, 3);
+  }
+  await png('all', all, 2, 2);
+  await browser.close();
+})().catch(e => { console.error(e.stack); process.exit(1); });

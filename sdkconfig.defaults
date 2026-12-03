@@ -1,0 +1,23 @@
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+CONFIG_FREERTOS_HZ=1000
+# The loader does not call initArduino(), so it never touches the emulators NVS.
+CONFIG_AUTOSTART_ARDUINO=n
+CONFIG_COMPILER_OPTIMIZATION_SIZE=y
+CONFIG_FATFS_LFN_HEAP=y
+# FabGL drives PS/2 with the ULP coprocessor
+CONFIG_ESP32_ULP_COPROC_ENABLED=y
+CONFIG_ESP32_ULP_COPROC_RESERVE_MEM=4096
+CONFIG_ESP32_DEFAULT_CPU_FREQ_240=y
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192
+# Same flash settings as the bootloader of the official ESPectrum and MSPX images
+CONFIG_ESPTOOLPY_FLASHMODE_DIO=y
+CONFIG_ESPTOOLPY_FLASHFREQ_80M=y
+# Smaller image: newlib-nano printf/scanf (no floating point formatting), no IDF log strings
+# below errors, no error name table (the loader prints the codes), silent assertions
+CONFIG_NEWLIB_NANO_FORMAT=y
+CONFIG_LOG_DEFAULT_LEVEL_ERROR=y
+CONFIG_ESP_ERR_TO_NAME_LOOKUP=n
+CONFIG_COMPILER_OPTIMIZATION_ASSERTIONS_SILENT=y
+CONFIG_FATFS_CODEPAGE_437=y

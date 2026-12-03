@@ -1,0 +1,337 @@
+// Boot menu for the TTGO VGA32.
+// Video mode at power on: hold 1, 2 or 3 with Q (VGA 60 Hz), W (VGA 50 Hz) or E (CRT), or 4+W
+// (VGA 720x576 50Hz), as in CPCESP. V alone, the first start or video=auto: try the modes in turn.
+// Keys: arrows, PgUp/PgDn, Home/End, ENTER, DEL reset settings, F filter, O options (language,
+//       checks, log), C thanks to Eremus, CTRL+ALT+DEL or F12 restart,
+//       V video mode (VGA / CRT 15 kHz), F1 help.
+// SD layout: /loader.ini                          settings
+//            /.loader/firmwares/<emulator>/*.bin  firmware files, official names work as they are
+//            /.loader/settings/<emulator>/...      settings saved for each firmware
+//            /.loader/cache/                      fingerprints and compatibility
+#include <stdio.h>
+#include "esp_ota_ops.h"
+#include "esp_timer.h"
+#include "fabgl.h"
+#include "catalog.h"
+#include "config.h"
+#include "logger.h"
+#include "menu.h"
+#include "fingerprint.h"
+#include "sdcard.h"
+#include "restart.h"
+#include "swap.h"
+#include "ui.h"
+
+static fabgl::PS2Controller PS2;
+static Ui ui;
+static Config config;
+
+static int64_t nowMs() { return esp_timer_get_time() / 1000; }
+
+static bool mountCard() { return sdMount(19000); }
+
+// remounts with the clock of loader.ini, back to the safe one if the card does not answer
+static void setCardClock(int kHz) {
+  if (kHz != 19000) {
+    sdUnmount();
+    if (!sdMount(kHz)) {
+      LOG("SD clock %d kHz failed, using 19000", kHz);
+      if (!mountCard()) restartToMenu();
+    }
+  }
+  LOG("SD clock %d kHz", sdClockKHz());
+}
+
+// The video mode is only set once per boot: switching it while running proved unreliable,
+// so the loader restarts into itself instead.
+static void startVideo(VideoMode mode) {
+  int64_t t = nowMs();
+  ui.begin(&PS2, mode, config.centerX, config.centerY);
+  LOG("video mode %d ready in %d ms, %u bytes free", mode, (int)(nowMs() - t), (unsigned)esp_get_free_heap_size());
+}
+
+// moves the selected version to one the filter shows; true if it had to show a message
+static bool applyFilter(std::vector<Emulator> const & list, std::vector<int> & ver, int sel, std::string const & loaded) {
+  Emulator const & e = list[sel];
+  bool message = false;  // the filter no longer reads the files
+  ver[sel] = snapVersion(visibleVersions(e, ui.filter, loaded, ui.pinned), ver[sel]);
+  saveCompatCache(list);
+  return message;
+}
+
+static void waitKey() {
+  bool down = false;
+  PS2.keyboard()->emptyVirtualKeyQueue();
+  do PS2.keyboard()->getNextVirtualKey(&down, -1); while (!down);
+}
+
+// Tries the modes one by one, the most compatible first, until ENTER is pressed.
+static VideoMode scanVideo() {
+  static const VideoMode ORDER[] = { V_VGA400_60, V_VGA720X576_50, V_VGA384_60, V_VGA384_50, V_VGA400_50,
+                                     V_VGA720_60, V_VGA720_50, V_CRT384, V_CRT768 };
+  const int n = sizeof(ORDER) / sizeof(ORDER[0]);
+  ui.begin(&PS2, ORDER[0], config.centerX, config.centerY);
+  ui.loadImages({});
+  PS2.keyboard()->emptyVirtualKeyQueue();
+  for (int i = 0; ; i = (i + 1) % n) {
+    if (i) ui.setMode(ORDER[i], config.centerX, config.centerY);
+    LOG("video scan: %s", VIDEO_INFO[ORDER[i]].key);
+    int64_t end = nowMs() + config.scanSeconds * 1000;
+    for (int shown = -1; ; ) {
+      int left = (int)((end - nowMs() + 999) / 1000);
+      if (left <= 0) break;
+      if (left != shown) ui.scanScreen(shown = left);
+      bool down = false;
+      auto k = PS2.keyboard()->getNextVirtualKey(&down, 100);
+      if (down && (k == fabgl::VK_RETURN || k == fabgl::VK_KP_ENTER)) return ORDER[i];
+    }
+  }
+}
+
+static void tryVideoMode(int mode) {
+  if (mode < 0 || mode == config.video || (mode == V_CRT384 && config.video == V_CRT384_2E)) return;
+  config.videoTry = mode;
+  if (config.save()) restartToMenu();
+  config.videoTry = -1;
+}
+
+#define SCAN_KEY -2
+
+// Keys held at power on, as in the emulators: 1, 2 or 3 and Q, W or E, or 4+W. -1 if none,
+// SCAN_KEY if V alone: look for a mode.
+static int bootKeys(int64_t until) {
+  auto kb = PS2.keyboard();
+  int digit = 0; char letter = 0;
+  std::string seen;  // for the log: what the keyboard sent
+  do {
+    bool down = false;
+    fabgl::VirtualKey k;
+    while ((k = kb->getNextVirtualKey(&down, 0)) != fabgl::VK_NONE) {
+      if (!down) continue;
+      if (seen.size() < 60) seen += std::to_string((int)k) + " ";
+      if (k == fabgl::VK_1) digit = 1;
+      else if (k == fabgl::VK_2) digit = 2;
+      else if (k == fabgl::VK_3) digit = 3;
+      else if (k == fabgl::VK_4) digit = 4;
+      else if (k == fabgl::VK_q || k == fabgl::VK_Q) letter = 'Q';
+      else if (k == fabgl::VK_w || k == fabgl::VK_W) letter = 'W';
+      else if (k == fabgl::VK_e || k == fabgl::VK_E) letter = 'E';
+      else if (k == fabgl::VK_v || k == fabgl::VK_V) letter = 'V';
+    }
+    if (kb->isVKDown(fabgl::VK_1)) digit = 1;
+    if (kb->isVKDown(fabgl::VK_2)) digit = 2;
+    if (kb->isVKDown(fabgl::VK_3)) digit = 3;
+    if (kb->isVKDown(fabgl::VK_4)) digit = 4;
+    if (digit && letter && letter != 'V') {
+      LOG("boot keys: %d+%c (keys %s)", digit, letter, seen.c_str());
+      return videoFromKeys(digit, letter);
+    }
+    vTaskDelay(pdMS_TO_TICKS(10));
+  } while (nowMs() < until);
+  LOG("boot keys: none complete, keyboard %s, keys seen: %s", kb->isKeyboardAvailable() ? "ok" : "not answering",
+      seen.empty() ? "none" : seen.c_str());
+  return letter == 'V' || kb->isVKDown(fabgl::VK_v) || kb->isVKDown(fabgl::VK_V) ? SCAN_KEY : -1;
+}
+
+extern "C" void app_main() {
+  PS2.begin(fabgl::PS2Preset::KeyboardPort0);
+  int64_t keyboardStart = nowMs();
+
+  if (!mountCard()) {
+    // without a card the settings are unknown: show the message in VGA, then restart
+    startVideo(VIDEO_VGA);
+    ui.message(S_INSERT_SD);
+    do vTaskDelay(pdMS_TO_TICKS(1000)); while (!mountCard());
+    restartToMenu();
+  }
+  config.load();
+  ui.lang = config.lang;
+  ui.filter = config.filter;
+  ui.videoSync = config.videoSync;
+  ui.verify = config.verify;
+  logToCard(config.log);
+  setCardClock(config.sdKHz);
+  LOG("version %s, autoboot %d s, video %d, try %d", esp_ota_get_app_description()->version,
+      config.autoboot, config.video, config.videoTry);
+
+  // the keys win over everything and need no confirmation: they are the way back to a picture
+  int forced = bootKeys(keyboardStart + 1500);
+  bool scan = forced == SCAN_KEY || (forced < 0 && config.videoTry < 0 && (config.created || config.videoAuto));
+  if (forced >= 0) {
+    LOG("video mode %s forced with %s", VIDEO_INFO[forced].key, VIDEO_INFO[forced].keys);
+    config.video = (VideoMode)forced;
+    config.videoAuto = false;
+    config.videoTry = -1;
+    config.save();
+  }
+
+  bool trying = config.videoTry >= 0;
+  VideoMode mode = trying ? (VideoMode)config.videoTry : config.video;
+  if (trying) {
+    // forget the trial before showing it: a reset or power cut goes back to the old mode
+    config.videoTry = -1;
+    config.save();
+  }
+  if (scan) {
+    mode = scanVideo();
+    LOG("video mode %s chosen in the search", VIDEO_INFO[mode].key);
+    config.video = mode;
+    config.videoAuto = false;
+    config.save();
+  } else startVideo(mode);
+  ui.message(S_READING);
+
+  // everything is read before asking about the video mode, so the menu appears right after the answer
+  int64_t t = nowMs();
+  createFolders();
+  std::vector<Emulator> list = scanCatalog();
+  LOG("%d emulators found in %d ms", (int)list.size(), (int)(nowMs() - t));
+  while (list.empty()) {
+    ui.message(S_NO_BIN);
+    vTaskDelay(pdMS_TO_TICKS(5000));
+    list = scanCatalog();
+  }
+  ui.loadImages(list);
+
+  // preselect what is currently flashed
+  std::string loaded = loadedId();
+  std::vector<int> ver(list.size(), 0);
+  int sel = 0; bool found = false;
+  for (int i = 0; i < (int)list.size(); ++i) {
+    int last = rememberedVersion(list[i]);
+    ver[i] = last >= 0 ? last : defaultVersion(list[i]);
+    for (int j = 0; j < (int)list[i].versions.size(); ++j)
+      if (list[i].versions[j].id == loaded) { sel = i; ver[i] = j; found = true; }
+  }
+  // default= in loader.ini wins over the loaded firmware
+  if (!config.defaultBoot.empty()) {
+    int e, v;
+    if (findVersion(list, config.defaultBoot, e, v)) {
+      sel = e;
+      if (v >= 0) ver[e] = v;
+      ui.pinned = list[e].versions[ver[e]].id;
+      found = true;
+    } else LOG("default=%s not found", config.defaultBoot.c_str());
+  }
+  if (config.verify) loadFingerprints(list);
+  applyFilter(list, ver, sel, loaded);
+  LOG("card read in %d ms, loaded: %s", (int)(nowMs() - t), loaded.empty() ? "none" : loaded.c_str());
+
+  if (trying) {
+    ui.menu(list, ver, sel, loaded, 0);
+    PS2.keyboard()->emptyVirtualKeyQueue();
+    if (!ui.confirmVideoMode()) restartToMenu();
+  }
+
+  // auto boot only if something is already loaded or default= is set, and not right after changing the video mode
+  int countdown = found && !trying ? config.autoboot : 0;
+  int64_t deadline = nowMs() + countdown * 1000;
+  ui.menu(list, ver, sel, loaded, countdown);
+  if (trying) {
+    config.video = mode;
+    config.videoAuto = false;
+    config.save();
+  }
+  // keys pressed while the screen was busy must not trigger anything now
+  PS2.keyboard()->emptyVirtualKeyQueue();
+  deadline = nowMs() + countdown * 1000;
+
+  FingerprintWorker fingerprints;
+  for (;;) {
+    bool down = false;
+    // fingerprints are computed in small steps while no key is waiting
+    bool working = config.verify && !fingerprints.idle(list);
+    fabgl::VirtualKey k = PS2.keyboard()->getNextVirtualKey(&down, working ? 0 : countdown > 0 ? 100 : -1);
+    if (working && k == fabgl::VK_NONE) {
+      Version const & shown = list[sel].versions[ver[sel]];
+      Version const * finished = fingerprints.step(list, &shown);
+      if (finished) {
+        LOG("fingerprint %s: %d%s%s", finished->id.c_str(), finished->check,
+            finished->dbVersion ? " " : "", finished->dbVersion ? finished->dbVersion : "");
+        if (finished == &shown) ui.menu(list, ver, sel, loaded, countdown, false);
+      }
+    }
+    bool boot = false;
+    if (k != fabgl::VK_NONE && down) {
+      countdown = 0;
+      int n = list.size();
+      bool partial = false;  // the menu only redraws what changed
+      std::vector<int> visible = visibleVersions(list[sel], ui.filter, loaded, ui.pinned);
+      auto move = [&](int delta, bool wrap) { ver[sel] = stepVersion(visible, ver[sel], delta, wrap); };
+      switch (k) {
+        case fabgl::VK_LEFT:  sel = (sel + n - 1) % n; partial = !applyFilter(list, ver, sel, loaded); break;
+        case fabgl::VK_RIGHT: sel = (sel + 1) % n;     partial = !applyFilter(list, ver, sel, loaded); break;
+        case fabgl::VK_UP:    move(-1, true); partial = true; break;
+        case fabgl::VK_DOWN:  move(1, true);  partial = true; break;
+        case fabgl::VK_PAGEUP:   case fabgl::VK_KP_PAGEUP:   move(-10, false); partial = true; break;
+        case fabgl::VK_PAGEDOWN: case fabgl::VK_KP_PAGEDOWN: move(10, false);  partial = true; break;
+        case fabgl::VK_HOME: case fabgl::VK_KP_HOME: move(-(int)visible.size(), false); partial = true; break;
+        case fabgl::VK_END:  case fabgl::VK_KP_END:  move(visible.size(), false);       partial = true; break;
+        case fabgl::VK_f: case fabgl::VK_F:
+          ui.filter = config.filter = (Filter)((ui.filter + 1) % FILTER_COUNT);
+          config.save();
+          partial = !applyFilter(list, ver, sel, loaded);
+          break;
+        case fabgl::VK_F12: restartToMenu();  // ESP32 reset, as in ESPectrum
+        case fabgl::VK_v: case fabgl::VK_V: {
+          int chosen = ui.chooseVideo();
+          if (ui.videoSync != config.videoSync) { config.videoSync = ui.videoSync; config.save(); }
+          tryVideoMode(chosen);
+          break;
+        }
+        case fabgl::VK_F1: ui.help(); waitKey(); break;
+        case fabgl::VK_c: case fabgl::VK_C: ui.credits(); break;
+        case fabgl::VK_o: case fabgl::VK_O: {
+          bool wasVerify = config.verify;
+          ui.options(config.lang, config.verify, config.videoSync, config.log);
+          // saved and applied at once
+          ui.lang = config.lang;
+          ui.verify = config.verify;
+          ui.videoSync = config.videoSync;
+          logToCard(config.log);
+          if (!config.save()) { ui.error({ S_ERR_SAVE, "loader.ini" }); waitKey(); }
+          LOG("options: language %s, verify %d, video sync %d, log %d", LANG_CODE[config.lang], config.verify,
+              config.videoSync, config.log);
+          if (config.verify && !wasVerify) loadFingerprints(list);
+          if (!config.verify) fingerprints.stop();
+          break;
+        }
+        case fabgl::VK_DELETE: case fabgl::VK_KP_DELETE:
+          // CTRL+ALT+DEL restarts the loader, as ESPectrum does with the ESP32
+          if ((PS2.keyboard()->isVKDown(fabgl::VK_LCTRL) || PS2.keyboard()->isVKDown(fabgl::VK_RCTRL)) &&
+              (PS2.keyboard()->isVKDown(fabgl::VK_LALT) || PS2.keyboard()->isVKDown(fabgl::VK_RALT)))
+            restartToMenu();
+          if (ui.confirm(S_Q_RESET)) {
+            Failure f = resetSettings(list[sel].versions[ver[sel]]);
+            if (failed(f)) { ui.error(f); waitKey(); }
+            else ui.notice(S_RESET_DONE);
+          }
+          break;
+        case fabgl::VK_RETURN: case fabgl::VK_KP_ENTER: boot = true; break;
+        default: break;
+      }
+      if (!boot) {
+        PS2.keyboard()->emptyVirtualKeyQueue();
+        ui.menu(list, ver, sel, loaded, 0, !partial);
+      }
+    } else if (countdown > 0) {
+      // measured against the clock, so key releases or slow redraws cannot stall it
+      int left = (int)((deadline - nowMs() + 999) / 1000);
+      if (left <= 0) { countdown = 0; boot = true; }
+      else if (left != countdown) { countdown = left; ui.countdown(countdown); }
+    }
+    if (boot && config.verify && list[sel].versions[ver[sel]].check == CHECK_MISMATCH && !ui.confirm(S_Q_MISMATCH)) {
+      boot = false;
+      ui.menu(list, ver, sel, loaded, 0);
+    }
+    if (boot) {
+      fingerprints.stop();  // the card is needed for flashing
+      rememberVersion(list[sel].versions[ver[sel]].id);
+      ui.error(launch(list[sel].versions[ver[sel]], ui, config.videoSync ? config.video : -1));  // only returns on failure
+      do { k = PS2.keyboard()->getNextVirtualKey(&down, -1); } while (!down);
+      loaded = loadedId();
+      PS2.keyboard()->emptyVirtualKeyQueue();
+      ui.menu(list, ver, sel, loaded, 0);
+    }
+  }
+}

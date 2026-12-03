@@ -1,0 +1,124 @@
+; =============================================================================
+;  RETROESPMachine loader - settings reference
+; =============================================================================
+;  Rename this file to loader.ini and copy it to the root of the microSD card.
+;  If loader.ini does not exist, the loader creates one with the default values.
+;
+;  - One option per line: name=value. Names are not case sensitive.
+;  - Everything after ';' or '#' is a comment. Comments are kept when the
+;    loader saves its settings.
+;  - Missing options take their default value. Invalid values are ignored
+;    (the default is used) and numbers out of range are clamped.
+;  - The loader itself writes: video (V key, keys at power on, mode search),
+;    filter (F key) and the options of the O screen (language, verify,
+;    video_sync, log), which are applied as soon as the screen is left.
+; =============================================================================
+
+[loader]
+
+; --- Start-up -----------------------------------------------------------------
+
+; Seconds to wait before booting automatically. Any key stops the countdown.
+; It only applies if a firmware is already loaded or "default" is set.
+;   0       = never boot automatically, wait for a key
+;   1..600  = seconds
+; Default: 3
+autoboot=3
+
+; Firmware to boot automatically, instead of the last one loaded. It is also
+; preselected in the menu and always shown, whatever the filter.
+;   (empty)                      = the last firmware loaded (default)
+;   espectrum                    = an emulator, with its last booted version
+;   espectrum/1.4.11             = emulator/version, as shown in the menu
+;   cpcesp/CPCESP 0.84.1 alpha   = emulator/file name without .bin
+; Emulators: espectrum, cpcesp, mspx (or the name of any other folder in /.loader/firmwares)
+; Default: empty
+default=
+
+; --- Display ------------------------------------------------------------------
+
+; Video mode. Names, numbers, keys and timings are those of CPCESP 1.0 (its table
+; of modes was read from the official image with tools/video_modes.py). Hold the
+; keys at power on to force a mode (useful when the screen shows nothing):
+;   vga384_60      0  VGA 384x288 60Hz   1+Q   35.4 kHz  59.1 Hz
+;   vga400_60      1  VGA 400x300 60Hz   2+Q   37.9 kHz  60.3 Hz
+;   vga720_60      2  VGA 720x288 60Hz   3+Q   35.8 kHz  60.0 Hz
+;   vga384_50      3  VGA 384x288 50Hz   1+W   31.3 kHz  50.1 Hz
+;   vga400_50      4  VGA 400x300 50Hz   2+W   31.3 kHz  50.1 Hz
+;   vga720_50      5  VGA 720x288 50Hz   3+W   31.3 kHz  50.1 Hz
+;   crt384         6  CRT 384x288 50Hz   1+E   15.6 kHz  50.1 Hz (TVs, VGA to SCART)
+;   crt384_2e      7  CRT 384x288 50Hz   2+E   the same as 6
+;   crt768         8  CRT 768x288 50Hz   3+E   15.6 kHz  50.1 Hz
+;   vga720x576_50  9  VGA 720x576 50Hz   4+W   31.3 kHz  50.1 Hz (best for HDMI converters)
+; The number can be used instead of the name. "vga" means vga400_60 and "crt"
+; means crt384. The V key opens the list of modes.
+; auto: try the modes one by one until ENTER is pressed on one that shows (also
+; on the first start without loader.ini, or holding V at power on).
+; Default: auto
+video=auto
+
+; Seconds on each mode while trying them (video=auto, V at power on).
+;   2..10
+; Default: 3
+scan_seconds=3
+
+; Also set this video mode in the emulator before booting it, so it starts with
+; the same kind of signal:
+;   CPCESP           the same mode
+;   ESPectrum, MSPX  VGA 60 Hz modes -> their VGA 60 Hz, VGA 50 Hz -> VGA 50 Hz,
+;                    CRT -> CRT (each one keeps its own resolution)
+; This replaces the mode chosen inside the emulator every time it is booted.
+; Also the checkbox of the V screen (A or SPACE key) and of the O screen.
+;   0 = leave the emulator settings alone, 1 = set the mode
+; Default: 1
+video_sync=1
+
+; Position of the picture in the crt modes (loader only), in pixels. Negative values move it
+; left / up, positive values right / down. Not used in vga mode.
+;   -16..16
+; Default: 0
+center_x=0
+center_y=0
+
+; Language of the menu (also in the O screen).
+;   en = English, es = Español, pt = Português, it = Italiano, fr = Français
+; Default: en
+language=en
+
+; --- Menu -----------------------------------------------------------------------
+
+; Versions shown in the menu (the F key cycles through them).
+;   all        = every .bin found
+;   stable     = no release kind in the name
+;   rc         = release candidates ("rc" in the name)
+;   prerelease = prereleases ("pr" or "pre" in the name)
+;   beta       = betas ("beta" in the name)
+;   alpha      = alphas ("alpha" in the name)
+; The loaded version is always shown. If nothing passes the filter, all are shown.
+; Default: all
+filter=all
+
+; Check the SHA-256 fingerprint of each .bin against the database built into
+; the loader, and show "verified", "known", "unknown" or "does not match" next to
+; the version. Also a checkbox of the O screen.
+;   0 = off, 1 = on
+; Default: 0
+verify=0
+
+; --- Advanced -------------------------------------------------------------------
+
+; Clock of the microSD card, in kHz. Higher may be faster with good cards.
+; If the card does not answer, the loader goes back to 19000 by itself.
+;   400..40000
+; Default: 19000 (the value ESPectrum uses on this board)
+sd_khz=19000
+
+; Diagnosis: also write the messages of the serial port, with the time of every
+; step, to /loader.log (moved to /loader.old.log when it reaches 64 KB).
+; Also a checkbox of the O screen.
+;   0 = off, 1 = on
+; Default: 0
+log=0
+
+; Internal: video_try is written by the loader while you confirm a new video
+; mode after pressing V, and removed afterwards. Do not set it by hand.
