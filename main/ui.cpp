@@ -7,6 +7,7 @@
 #include <string.h>
 #include <algorithm>
 #include "esp_timer.h"
+#include "esp_ota_ops.h"
 
 void Ui::loadImages(std::vector<Emulator> const & list) {
   if (!logo.data) {  // may be called first without emulators (video mode search)
@@ -28,6 +29,88 @@ void Ui::message(Str s) {
   image((320 - logo.w) / 2, 14, logo);
   centered(160, 110, tr(s), WHITE, true);
   version();
+}
+
+// 7x9 joystick: knob, stick and base
+void Ui::padMark(int x, int y) {
+  box(x + 2, y, 3, 2, CYAN, CYAN, 0);
+  box(x + 3, y + 2, 1, 4, GREY, GREY, 0);
+  box(x, y + 6, 7, 3, CYAN, CYAN, 0);
+  box(x + 5, y + 5, 1, 1, RED, RED, 0);  // fire button
+}
+
+// filter of the menu by its short name: "Filter" when every version shows
+const char * Ui::filterName(int f) {
+  static const char * const SHORT[FILTER_COUNT] = { nullptr, nullptr, "RC", "PR", nullptr, nullptr };
+  if (f == FILTER_ALL) return tr(S_F_FILTER);
+  if (SHORT[f]) return SHORT[f];
+  return tr(f == FILTER_STABLE ? S_STAGE_STABLE : f == FILTER_BETA ? S_STAGE_BETA : S_STAGE_ALPHA);
+}
+
+// Keys and what they do, two rows of four columns above the stripe: keys in cyan, then the
+// function; each column as wide as its longest key and function in this language and keyboard,
+// the space left shared between the columns. The filter is shown in its cell, amber when on.
+void Ui::keysGrid() {
+  enum { EMU, VER, BOOT, HELP, VID, OPT, WIFI, FILTER, CELLS };
+  const char * key[CELLS] = { "", "", pad ? "A" : lang == LANG_FR ? "ENTRÉE" : "ENTER", membrane && !pad ? "EDIT" : "F1",
+                              "V", pad ? "START" : "O", pad ? "MODE" : "W", "F" };
+  const char * label[CELLS] = { tr(S_H_EMULATOR), tr(S_H_VERSION), tr(S_H_BOOT), tr(S_F_HELP),
+                                tr(S_F_VIDEO), tr(S_H_OPTIONS), "WiFi", "" };
+  auto width = [&](int c) { return c == EMU || c == VER ? 14 : (int) latin1(key[c]).size() * 6; };
+  int filterChars = 0;  // as wide as the longest filter name: the grid does not move when it changes
+  for (int f = 0; f < FILTER_COUNT; ++f) filterChars = std::max(filterChars, (int) latin1(filterName(f)).size());
+  int keyW[4], cellW[4], total = 0;
+  for (int c = 0; c < 4; ++c) {
+    int top = c, bottom = c + 4;
+    keyW[c] = std::max(width(top), width(bottom));
+    int labels = std::max((int) latin1(label[top]).size(), bottom == FILTER ? filterChars : (int) latin1(label[bottom]).size());
+    cellW[c] = keyW[c] + 4 + labels * 6;
+    total += cellW[c];
+  }
+  int gap = std::max(4, (316 - total) / 3), x = 2 + std::max(0, (316 - total - 3 * gap) / 2);
+  box(0, 186, 320, 27, BLACK, BLACK, 0);
+  for (int c = 0; c < 4; ++c) {
+    for (int r = 0; r < 2; ++r) {
+      int cell = c + r * 4, y = r ? 202 : 190;
+      if (cell == EMU) { triangle(x + 3, y + 4, 0, CYAN); triangle(x + 11, y + 4, 1, CYAN); }
+      else if (cell == VER) { triangle(x + 3, y + 4, 2, CYAN); triangle(x + 11, y + 4, 3, CYAN); }
+      else text(x, y, key[cell], CYAN, true);
+      if (cell == FILTER) { filterX = x + keyW[c] + 4; filterChars_ = filterChars; }
+      else text(x + keyW[c] + 4, y, label[cell], GREY, true);
+    }
+    x += cellW[c] + gap;
+  }
+  filterShown = -1;
+}
+
+// the filter cell, when the filter changes
+void Ui::filterCell() {
+  if (filterShown == filter || filterX < 0) return;
+  filterShown = filter;
+  line(filterX, 202, filterChars_, "", GREY, true);
+  text(filterX, 202, filterName(filter), filter == FILTER_ALL ? GREY : AMBER, true);
+}
+
+// "Select an emulator", or the auto boot countdown in its place
+void Ui::countdown(int seconds) {
+  if (subtitle == seconds) return;
+  subtitle = seconds;
+  line(0, 48, 40, seconds > 0 ? format(tr(S_AUTOBOOT), seconds) : std::string(tr(S_SELECT)), seconds > 0 ? YELLOW : GREY, false);
+}
+
+// the arrows of the version box: lit (white) for a moment when the version changes
+void Ui::versionArrows(int lit) {
+  RGB888 base = arrowsShown ? AMBER : BLACK;
+  triangle(14, 162, 2, lit == 2 ? WHITE : base);
+  triangle(14, 174, 3, lit == 3 ? WHITE : base);
+}
+
+// 12x7 keyboard: frame, three rows of keys
+void Ui::keyboardMark(int x, int y) {
+  box(x, y, 12, 7, BLACK, CYAN);
+  for (int r = 0; r < 2; ++r)
+    for (int k = 0; k < 4; ++k) box(x + 2 + k * 2 + r, y + 2 + r * 2, 1, 1, GREY, GREY, 0);
+  box(x + 3, y + 5, 6, 1, GREY, GREY, 0);  // space bar
 }
 
 void Ui::splash() {
@@ -62,19 +145,20 @@ void Ui::menu(std::vector<Emulator> const & list, std::vector<int> const & ver, 
     const RGB888 stripes[4] = { RED, YELLOW, GREEN, CYAN };
     for (int i = 0; i < 4; ++i) box(0, i * 2, 320, 2, stripes[i], stripes[i], 0);
     image((320 - logo.w) / 2, 14, logo);
-    centered(160, 48, tr(S_SELECT), GREY);
+    subtitle = -1;  // drawn below, with the countdown if there is one
     box(4, 151, 312, 34, BLACK, AMBER);
-    std::string help = tr(S_HELP);
-    int hx = 160 - ((int)latin1(help).size() * 6 + 28) / 2 + 28;
-    triangle(hx - 22, 203, 0, WHITE); triangle(hx - 12, 203, 1, WHITE);
-    // the two arrows of "version" go in the gap after the first word
-    size_t gap = latin1(help).find("     ");
-    text(hx, 198, help, GREY, true);
-    triangle(hx + (gap + 1) * 6 + 2, 203, 2, WHITE); triangle(hx + (gap + 3) * 6 + 2, 203, 3, WHITE);
-    centered(160, 209, format(tr(S_HELP2), VIDEO_INFO[mode].name), GREY, true);
-    centered(160, 226, "www.retroespmachine.com", CYAN, true);
-    text(2, 229, board.empty() ? tr(S_BOARD_SHORT_UNKNOWN) : board, GREY, true);
-    version();
+    keysGrid();
+    // the Spectrum stripe, then the foot: marks, board and version; video mode and site under them
+    for (int i = 0; i < 4; ++i) box(0, 214 + i, 320, 1, stripes[i], stripes[i], 0);
+    int x = 34;  // the marks end there, right before the board name
+    for (int p = 1; p >= 0; --p)
+      if (pads >> p & 1) { x -= 7; padMark(x, 220); x -= 3; }
+    if (keyboard) { x -= 12; keyboardMark(x, 221); }
+    text(38, 220, board.empty() ? tr(S_BOARD_SHORT_UNKNOWN) : board, WHITE, true);
+    text(38, 230, VIDEO_INFO[mode].name, GREY, true);
+    text(318 - 19 * 6, 230, "retroespmachine.com", CYAN, true);
+    std::string v = std::string("v") + esp_ota_get_app_description()->version;
+    text(318 - (int) v.size() * 6, 220, v, GREY, true);
     for (auto & k : cardKey) k = -1;
   }
 
@@ -104,14 +188,14 @@ void Ui::menu(std::vector<Emulator> const & list, std::vector<int> const & ver, 
   Emulator const & e = list[sel];
   Version const & v = e.versions[ver[sel]];
   std::vector<int> visible = visibleVersions(e, filter, loaded, pinned);
-  RGB888 arrows = visible.size() > 1 ? AMBER : BLACK;
-  triangle(14, 162, 2, arrows); triangle(14, 174, 3, arrows);
+  arrowsShown = visible.size() > 1;
+  versionArrows(-1);
   const char * kindName = tr((Str)(S_STAGE_ALPHA + STAGE_STABLE + FILTER_STABLE - filter));
   if (visible.empty()) {  // nothing of this kind for this emulator
     line(24, 155, 34, format(tr(S_NO_VERSIONS), kindName), AMBER, false);
     line(22, 171, 47, "", GREY, true);
-    if (seconds > 0) this->countdown(seconds);
-    else line(0, 188, 53, format(tr(S_FILTER_ON), kindName), AMBER, true);
+    countdown(seconds);
+    filterCell();
     return;
   }
   line(24, 155, 34, std::string(tr(S_VERSION)) + ": " + v.shown().substr(0, 24), WHITE, false);
@@ -164,9 +248,8 @@ void Ui::menu(std::vector<Emulator> const & list, std::vector<int> const & ver, 
   }
   if (x < END) line(x, 171, (END - x) / 6, "", GREY, true);
 
-  if (seconds > 0) this->countdown(seconds);
-  else line(0, 188, 53, filter == FILTER_ALL ? std::string() :
-                       format(tr(S_FILTER_ON), tr((Str)(S_STAGE_ALPHA + STAGE_STABLE + FILTER_STABLE - filter))), AMBER, true);
+  countdown(seconds);
+  filterCell();
 }
 
 // 8x8 marks for the fingerprint: 1 tick, 2 cross, 3 dots
@@ -193,9 +276,6 @@ void Ui::scanScreen(int seconds) {
   version();
 }
 
-void Ui::countdown(int seconds) {
-  line(0, 188, 53, format(tr(S_AUTOBOOT), seconds), YELLOW, true);
-}
 
 void Ui::credits() {
   // only allocated while it runs: the menu needs the memory for the screen
@@ -247,6 +327,14 @@ void Ui::help() {
       triangle(32, y + 5, i == 0 ? 1 : 3, CYAN);
     } else text(16, y, KEY[i], CYAN, true);
     text(96, y, tr((Str)(S_H_EMULATOR + i)), WHITE, true);
+  }
+  // with a joystick: its buttons in a column on the right, under a joystick
+  if (pads) {
+    padMark(296, 11);
+    triangle(290, 35, 0, AMBER); triangle(302, 35, 1, AMBER);  // emulator: left, right
+    triangle(290, 50, 2, AMBER); triangle(302, 50, 3, AMBER);  // version: up, down
+    static const struct { int row; const char * button; } BUTTONS[] = { { 4, "A" }, { 9, "START" }, { 11, "MODE" } };
+    for (auto const & b : BUTTONS) text(310 - (int) strlen(b.button) * 6, 30 + b.row * 15, b.button, AMBER, true);
   }
   centered(160, 212, tr(S_H_CLOSE), GREY, true);
   version();
@@ -332,46 +420,55 @@ void Ui::options(Config & c) {
   static const int AUTOBOOT_STEPS[] = { 0, 1, 2, 3, 5, 10, 15, 30 };
   const int STEPS = sizeof(AUTOBOOT_STEPS) / sizeof(AUTOBOOT_STEPS[0]);
   bool crt = VIDEO_SIGNAL[mode].w > 320;  // the position only moves the picture in the CRT modes
+  bool * value[ROWS] = { nullptr, &c.verify, &c.videoSync, &c.log, &c.updatePrereleases };
   int sel = 0;
+  // one row, over its own background: moving or changing a value only redraws the rows involved
+  auto row = [&](int i) {
+    int y = 34 + i * 18;
+    bool usable = crt || (i != CENTER_X && i != CENTER_Y);
+    if (i == sel) box(12, y - 4, 296, 17, DARK, CYAN);
+    else box(12, y - 4, 296, 17, BLACK, BLACK, 0);
+    if (i == LANGUAGE) {
+      image(24, y - 2, flags[c.lang]);  // 14 high, inside the 15 of the row
+      text(56, y + 1, tr(S_OPT_LANGUAGE), WHITE, true);
+    } else if (i <= PRERELEASES) {
+      checkbox(26, y, *value[i]);
+      text(44, y + 1, tr(i == PRERELEASES ? S_OPT_PRERELEASES : (Str)(S_OPT_VERIFY + i - 1)), *value[i] ? WHITE : GREY, true);
+      return;
+    } else text(26, y + 1, tr((Str)(S_OPT_AUTOBOOT + i - AUTOBOOT)), usable ? WHITE : GREY, true);
+    std::string v;
+    if (i == LANGUAGE) v = LANG_NAME[c.lang];
+    else if (i == AUTOBOOT) v = c.autoboot ? format("%d s", c.autoboot) : tr(S_OFF);
+    else if (i == SCAN) v = format("%d s", c.scanSeconds);
+    else v = format("%+d", i == CENTER_X ? c.centerX : c.centerY);
+    v = "< " + v + " >";
+    text(300 - (int)latin1(v).size() * 6, y + 1, v, usable ? CYAN : GREY, true);
+  };
+  bool full = true;
   for (;;) {
-    lang = c.lang;  // the screen itself follows the language being chosen
-    setOrigin(c.centerX, c.centerY);
-    clear();
-    centered(160, 10, tr(S_OPTIONS), AMBER);
-    bool * value[ROWS] = { nullptr, &c.verify, &c.videoSync, &c.log, &c.updatePrereleases };
-    for (int i = 0; i < ROWS; ++i) {
-      int y = 34 + i * 18;
-      bool usable = crt || (i != CENTER_X && i != CENTER_Y);
-      if (i == sel) box(12, y - 4, 296, 17, DARK, CYAN);
-      if (i == LANGUAGE) {
-        image(24, y - 2, flags[c.lang]);  // 14 high, inside the 15 of the row
-        text(56, y + 1, tr(S_OPT_LANGUAGE), WHITE, true);
-      } else if (i <= PRERELEASES) {
-        checkbox(26, y, *value[i]);
-        text(44, y + 1, tr(i == PRERELEASES ? S_OPT_PRERELEASES : (Str)(S_OPT_VERIFY + i - 1)), *value[i] ? WHITE : GREY, true);
-        continue;
-      } else text(26, y + 1, tr((Str)(S_OPT_AUTOBOOT + i - AUTOBOOT)), usable ? WHITE : GREY, true);
-      std::string v;
-      if (i == LANGUAGE) v = LANG_NAME[c.lang];
-      else if (i == AUTOBOOT) v = c.autoboot ? format("%d s", c.autoboot) : tr(S_OFF);
-      else if (i == SCAN) v = format("%d s", c.scanSeconds);
-      else v = format("%+d", i == CENTER_X ? c.centerX : c.centerY);
-      v = "< " + v + " >";
-      text(300 - (int)latin1(v).size() * 6, y + 1, v, usable ? CYAN : GREY, true);
+    if (full) {
+      // the language (every text) or the position of the picture changed: all again
+      lang = c.lang;  // the screen itself follows the language being chosen
+      setOrigin(c.centerX, c.centerY);
+      clear();
+      centered(160, 10, tr(S_OPTIONS), AMBER);
+      for (int i = 0; i < ROWS; ++i) row(i);
+      centered(160, 200, tr(S_OPT_HELP), GREY, true);
+      version();
+      full = false;
     }
-    centered(160, 200, tr(S_OPT_HELP), GREY, true);
-    version();
     bool down = false;
     auto k = ps2->keyboard()->getNextVirtualKey(&down, -1);
     if (!down) continue;
     bool change = k == fabgl::VK_SPACE || k == fabgl::VK_RETURN || k == fabgl::VK_KP_ENTER;
     int dir = k == fabgl::VK_LEFT ? -1 : (k == fabgl::VK_RIGHT || change) ? 1 : 0;
+    int was = sel;
     if (k == fabgl::VK_UP) sel = (sel + ROWS - 1) % ROWS;
     else if (k == fabgl::VK_DOWN) sel = (sel + 1) % ROWS;
     else if (k == fabgl::VK_ESCAPE || k == fabgl::VK_o || k == fabgl::VK_O) return;
     else if (sel >= VERIFY && sel <= PRERELEASES) { if (change) *value[sel] = !*value[sel]; }
     else if (!dir) continue;
-    else if (sel == LANGUAGE) c.lang = (Lang)((c.lang + LANG_COUNT + dir) % LANG_COUNT);
+    else if (sel == LANGUAGE) { c.lang = (Lang)((c.lang + LANG_COUNT + dir) % LANG_COUNT); full = true; }
     else if (sel == AUTOBOOT) {
       // the next step up or down; a value from loader.ini between two steps goes to one of them
       int at = 0;
@@ -380,42 +477,53 @@ void Ui::options(Config & c) {
       else if (dir < 0) at = at > 0 ? at - 1 : 0;
       c.autoboot = AUTOBOOT_STEPS[at];
     } else if (sel == SCAN) c.scanSeconds = std::max(2, std::min(10, c.scanSeconds + dir));
-    else if (crt && sel == CENTER_X) c.centerX = std::max(-16, std::min(16, c.centerX + dir));
-    else if (crt && sel == CENTER_Y) c.centerY = std::max(-16, std::min(16, c.centerY + dir));
+    else if (crt && sel == CENTER_X) { c.centerX = std::max(-16, std::min(16, c.centerX + dir)); full = true; }
+    else if (crt && sel == CENTER_Y) { c.centerY = std::max(-16, std::min(16, c.centerY + dir)); full = true; }
+    if (full) continue;
+    if (was != sel) row(was);
+    row(sel);
   }
 }
 
 int Ui::chooseVideo() {
   int sel = mode;
-  for (;;) {
-    clear();
-    centered(160, 14, tr(S_VIDEO_TITLE), AMBER);
-    // 2+E is the same mode as 1+E: shown on that line
-    for (int i = 0, row = 0; i < VIDEO_COUNT; ++i) {
-      if (i == V_CRT384_2E) continue;
-      int y = 36 + row++ * 15;
-      bool on = i == sel || (i == V_CRT384 && sel == V_CRT384_2E);
-      bool current = i == mode || (i == V_CRT384 && mode == V_CRT384_2E);
-      if (on) box(24, y - 2, 272, 14, DARK, CYAN);
-      text(36, y, i == V_CRT384 ? "1+E 2+E" : VIDEO_INFO[i].keys, on ? CYAN : GREY, true);
-      text(96, y, VIDEO_INFO[i].name, current ? GREEN : WHITE, true);
-    }
-    // checkbox: write the mode into the emulator settings before booting
+  // a mode per line; 2+E is the same mode as 1+E: shown on that line
+  auto line = [&](int i) {
+    if (i == V_CRT384_2E) i = V_CRT384;
+    int y = 36 + (i > V_CRT384_2E ? i - 1 : i) * 15;
+    bool on = i == sel || (i == V_CRT384 && sel == V_CRT384_2E);
+    bool current = i == mode || (i == V_CRT384 && mode == V_CRT384_2E);
+    if (on) box(24, y - 2, 272, 14, DARK, CYAN);
+    else box(24, y - 2, 272, 14, BLACK, BLACK, 0);
+    text(36, y, i == V_CRT384 ? "1+E 2+E" : VIDEO_INFO[i].keys, on ? CYAN : GREY, true);
+    text(96, y, VIDEO_INFO[i].name, current ? GREEN : WHITE, true);
+  };
+  // checkbox: write the mode into the emulator settings before booting
+  auto sync = [&]() {
+    box(28, 176, 264, 12, BLACK, BLACK, 0);
     checkbox(30, 178, videoSync);
     text(48, 179, tr(S_VIDEO_SYNC), videoSync ? WHITE : GREY, true);
-    centered(160, 198, tr(S_VIDEO_HELP), GREY, true);
-    centered(160, 212, tr(S_VIDEO_BOOTKEYS), GREY, true);
-    version();
+  };
+  clear();
+  centered(160, 14, tr(S_VIDEO_TITLE), AMBER);
+  for (int i = 0; i < VIDEO_COUNT; ++i) if (i != V_CRT384_2E) line(i);
+  sync();
+  centered(160, 198, tr(S_VIDEO_HELP), GREY, true);
+  centered(160, 212, tr(S_VIDEO_BOOTKEYS), GREY, true);
+  version();
+  for (;;) {
     bool down = false;
     auto k = ps2->keyboard()->getNextVirtualKey(&down, -1);
     if (!down) continue;
     if (sel == V_CRT384_2E) sel = V_CRT384;
+    int was = sel;
     if (k == fabgl::VK_UP) sel = (sel + VIDEO_COUNT - 1) % VIDEO_COUNT;
     else if (k == fabgl::VK_DOWN) sel = (sel + 1) % VIDEO_COUNT;
     if (sel == V_CRT384_2E) sel = k == fabgl::VK_UP ? V_CRT384 : V_CRT768;
     else if (k == fabgl::VK_RETURN || k == fabgl::VK_KP_ENTER) return sel;
     else if (k == fabgl::VK_ESCAPE) return -1;
-    else if (k == fabgl::VK_a || k == fabgl::VK_A || k == fabgl::VK_SPACE) videoSync = !videoSync;
+    else if (k == fabgl::VK_a || k == fabgl::VK_A || k == fabgl::VK_SPACE) { videoSync = !videoSync; sync(); }
+    if (was != sel) { line(was); line(sel); }
   }
 }
 

@@ -11,7 +11,8 @@ class Ui : public Screen, public SwapUi {
 public:
   void help();
   void credits();  // thanks demo, until a key is pressed
-  void countdown(int seconds);  // updates only the auto boot line
+  void countdown(int seconds);  // the auto boot countdown, or "Select an emulator" when 0
+  void versionArrows(int lit);  // lit: 2 up, 3 down (white), -1 none
   void scanScreen(int seconds);  // "can you see this?" screen of the mode search
   // asks to keep the current video mode; false on ESC or after a timeout
   bool confirmVideoMode();
@@ -21,6 +22,8 @@ public:
   void loadImages(std::vector<Emulator> const & list);
   void message(Str s);
   // start-up screen: what is ready, one row at a time (value empty: still working on it)
+  void padMark(int x, int y);
+  void keyboardMark(int x, int y);
   void splash();
   void splashRow(int row, Str label, std::string const & value, RGB888 color = GREEN);
   // full: whole screen; otherwise only what changed (cards, version box), without clearing
@@ -39,6 +42,8 @@ public:
   bool videoSync = true;  // checkbox of the video screen
   bool verify = true;     // show fingerprint checks
   std::string board;  // short name of the board, empty if unknown
+  int pads = 0;       // joysticks seen (input.h): a mark after the board name
+  bool keyboard = false;  // PS/2 keyboard found (input.h): a mark before the joysticks
   std::string pinned;  // version shown whatever the filter says (default= in loader.ini)
 
 private:
@@ -46,6 +51,12 @@ private:
   void icon(int x, int y, int kind, RGB888 color);
   int cardKey[3] = { -1, -1, -1 };  // what each card slot shows, to redraw only changes
   int barDrawn = -1;                // progress bar (Screen::bar)
+  int subtitle = -1;                // countdown shown in place of the subtitle (0: the subtitle)
+  int filterX = -1, filterChars_ = 0, filterShown = -1;  // the filter cell of the grid
+  bool arrowsShown = false;         // the version box has arrows (more than one version)
+  void keysGrid();
+  void filterCell();
+  const char * filterName(int f);
 
   Image flags[LANG_COUNT];
   std::vector<Image> art;  // one per emulator

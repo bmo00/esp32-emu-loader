@@ -1,0 +1,25 @@
+// Keyboards and joysticks, for the loader and the network app.
+//   PS/2 port 0 (GPIO 33/32, the keyboard port, the USB-A one on ESPectrum boards): a keyboard or
+//     an ESPjoy
+//   PS/2 port 1 (GPIO 26/27, the mouse port of the TTGO VGA32): an ESPjoy (or a second keyboard),
+//     only on boards where those GPIO are free (not ESPectrum: membrane, not ESPectrum+: MCP23017)
+// The joystick buttons become the keys of pad.h in the keyboard queue, which every screen reads.
+// An ESPjoy does not answer the reset of a keyboard, so it is found when its first code arrives.
+#pragma once
+#include "fabgl.h"
+#include "board.h"
+#include "pad.h"
+
+void inputBegin(fabgl::PS2Controller & ps2, BoardInfo const & board);
+
+// pads seen so far: bit 0 pad 1, bit 1 pad 2
+int inputPads();
+// a PS/2 keyboard is there: it answered its reset at start-up, or one of its keys arrived since
+bool inputKeyboard();
+// the last key came from a joystick (true) or from a keyboard: the screens name its keys
+bool inputPadLast();
+// a keyboard that does not go through the PS/2 ports (the ZX membrane) was used
+void inputKeyboardUsed();
+
+// a source other than PS/2 (Bluetooth later) reports a button of pad 0 or 1
+void inputPadButton(int pad, PadButton b, bool down);

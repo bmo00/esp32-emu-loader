@@ -24,12 +24,13 @@ bool NetUi::nextKey(fabgl::VirtualKeyItem & item) {
 }
 
 const char * NetUi::t(NStr s) {
-  if (!membrane) return NSTRINGS[s][lang];
-  // the texts with the key names of the membrane keyboard, made once: only with that keyboard
-  struct Entry { std::string text; Lang lang; bool filled = false; };
+  if (!membrane && !pad) return NSTRINGS[s][lang];
+  // the texts with the key names of the membrane or the joystick, made once: only when needed
+  struct Entry { std::string text; int key = 0; };
   static Entry * cache = new Entry[N_COUNT];
   Entry & e = cache[s];
-  if (!e.filled || e.lang != lang) { e.text = keys(NSTRINGS[s][lang]); e.lang = lang; e.filled = true; }
+  int key = lang * 4 + membrane * 2 + pad + 1;
+  if (e.key != key) { e.text = keys(NSTRINGS[s][lang]); e.key = key; }
   return e.text.c_str();
 }
 

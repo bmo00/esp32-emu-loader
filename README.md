@@ -17,6 +17,7 @@ without taking the card out.
 - [SD card](#sd-card)
 - [Menu](#menu)
   - [Boards](#boards)
+  - [Joysticks (ESPjoy)](#joysticks-espjoy)
 - [WiFi transfer](#wifi-transfer)
   - [Updates over WiFi](#updates-over-wifi)
   - [Versions from GitHub](#versions-from-github)
@@ -159,7 +160,11 @@ cached in `/.loader/cache`. `tools/check_firmware.py` reports which images fit (
 | Ctrl+Alt+Delete, F12 | Restart the loader |
 
 When an emulator is already loaded, or `default=` is set in `loader.ini`, it starts after
-`autoboot` seconds unless a key is pressed.
+`autoboot` seconds unless a key is pressed; the countdown shows in place of "Select an emulator".
+
+Under the version box, the main keys and what they do, with the filter in use (amber when it hides
+versions); the arrows of the box light up when the version changes. Below a Spectrum stripe, the
+foot: keyboard and joysticks found, board and loader version, video mode and site.
 
 ### Options (O)
 <img src="docs/images/options.png" width="480" alt="Options screen">
@@ -206,6 +211,29 @@ app, together with a PS/2 keyboard, and the screens name its keys (BREAK, EDIT, 
 | CAPS SHIFT + SYMBOL SHIFT (EXTEND MODE) | show or hide a password (TAB) |
 | letters and digits, CAPS SHIFT for capitals | the same |
 | SYMBOL SHIFT + key | the red symbol of the 48K (`! @ # $ % & ' ( ) _ < > ; " = + - ^ : ? / * , .`) |
+
+#### Joysticks (ESPjoy)
+DB9 joysticks (Atari, Mega Drive with 3 or 6 buttons) work in the loader and in the network app through
+a DB9 to PS/2 adapter such as the ESPjoy, which ESPectrum supports too: two joysticks, each one with
+its own codes. It is found by its first button pressed (it does not answer as a keyboard does); the
+log says `joystick 1 found (ESPjoy)` and a joystick shows after the board name at the foot of the
+menu, one for each joystick; a PS/2 keyboard has its mark too, before them (found when it answers at
+start-up or when one of its keys arrives). While the joystick is the last thing used, the texts name its buttons
+(A, B, START, MODE instead of ENTER, ESC, O, W); a key of the keyboard brings the keys back. The
+help (F1) adds a column with the buttons of the joystick.
+
+| Board | Where the adapter goes |
+|---|---|
+| Lilygo TTGO VGA32 and the other boards with two PS/2 ports | second PS/2 port (the mouse one, GPIO 26/27), the keyboard stays on the first; or the first port alone |
+| ESPectrum, ESPectrum+ | the PS/2 port (USB-A socket, GPIO 32/33): the membrane is the keyboard |
+
+| Joystick | Does |
+|---|---|
+| directions | arrows |
+| A (fire), X | Enter: boot, choose, yes |
+| B, C, Y | ESC: back, cancel, no |
+| START | options (O) |
+| MODE | WiFi transfer (W) |
 
 ## WiFi transfer
 W starts the network app, which shows how to reach the board and what it receives. Firmware files

@@ -1,4 +1,5 @@
 #include "zxkeyboard.h"
+#include "input.h"
 #include <stdio.h>
 #include "driver/gpio.h"
 #include "driver/i2c.h"
@@ -136,6 +137,7 @@ static void send(fabgl::VirtualKey vk, uint8_t ascii, bool down) {
   item.vk = vk;
   item.down = down;
   item.ASCII = ascii;
+  inputKeyboardUsed();  // the screens name the keys of the keyboard again
   target->injectVirtualKey(item);
 }
 

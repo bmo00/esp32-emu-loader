@@ -10,6 +10,7 @@
 //            /.loader/cache/                      fingerprints and compatibility
 //            /.loader/network.bin                 network app (W key), installed into esp1
 #include <stdio.h>
+#include <algorithm>
 #include "esp_ota_ops.h"
 #include "esp_timer.h"
 #include "fabgl.h"
@@ -20,6 +21,7 @@
 #include "fingerprint.h"
 #include "sdcard.h"
 #include "board.h"
+#include "input.h"
 #include "zxkeyboard.h"
 #include "restart.h"
 #include "swap.h"
@@ -138,7 +140,7 @@ static int bootKeys(int64_t until) {
 
 extern "C" void app_main() {
   BoardInfo board = detectBoard();  // before PS/2: it uses GPIO 26 and 27 for a moment
-  PS2.begin(fabgl::PS2Preset::KeyboardPort0);
+  inputBegin(PS2, board);  // keyboard and joysticks (ESPjoy)
   if (board.zxKeyboard || board.mcpKeyboard) zxStart(PS2.keyboard(), board.zxKeyboard ? ZX_SHIFT_REGISTER : ZX_MCP23017);  // the membrane too, into the same queue
   int64_t keyboardStart = nowMs();
 
@@ -162,6 +164,8 @@ extern "C" void app_main() {
   classifyBoard(board);
   ui.board = boardShortName(board.board) ? boardShortName(board.board) : "";
   ui.membrane = board.zxKeyboard || board.mcpKeyboard;
+  ui.keyboard = inputKeyboard();  // port 0 answered its reset (port 1 may tell later)
+  LOG("PS/2 keyboard %s", ui.keyboard ? "found" : "not found yet");
   hostBoard.psramKB = board.psramKB;
   hostBoard.espectrumPlus = board.board == BOARD_ESPECTRUM_PLUS;
   LOG("%s", boardSummary(board).c_str());
@@ -274,11 +278,15 @@ extern "C" void app_main() {
   deadline = nowMs() + countdown * 1000;
 
   FingerprintWorker fingerprints;
+  int64_t arrowUntil = 0;  // an arrow of the version box is lit until then
   for (;;) {
     bool down = false;
     // fingerprints are computed in small steps while no key is waiting
     bool working = !fingerprints.idle(list);
-    fabgl::VirtualKey k = PS2.keyboard()->getNextVirtualKey(&down, working ? 0 : countdown > 0 ? 100 : -1);
+    int wait = working ? 0 : countdown > 0 ? 100 : -1;
+    if (arrowUntil) wait = std::max<int>(0, std::min<int64_t>(wait < 0 ? 1000 : wait, arrowUntil - nowMs()));
+    fabgl::VirtualKey k = PS2.keyboard()->getNextVirtualKey(&down, wait);
+    if (arrowUntil && nowMs() >= arrowUntil) { arrowUntil = 0; ui.versionArrows(-1); }
     if (working && k == fabgl::VK_NONE) {
       Version const & shown = list[sel].versions[ver[sel]];
       Version const * finished = fingerprints.step(list, &shown);
@@ -287,6 +295,17 @@ extern "C" void app_main() {
             finished->dbVersion ? " " : "", finished->dbVersion ? finished->dbVersion : "");
         if (finished == &shown) ui.menu(list, ver, sel, loaded, countdown, false);
       }
+    }
+    // a joystick shows itself with its first button: logged and marked at the foot of the menu
+    // and the texts name the keys of what was used last, joystick or keyboard
+    if (inputPads() != ui.pads || inputPadLast() != ui.pad || inputKeyboard() != ui.keyboard) {
+      int fresh = inputPads() & ~ui.pads;
+      for (int p = 0; p < 2; ++p) if (fresh >> p & 1) LOG("joystick %d found (ESPjoy)", p + 1);
+      ui.pads = inputPads();
+      ui.pad = inputPadLast();
+      if (inputKeyboard() && !ui.keyboard) LOG("PS/2 keyboard found");
+      ui.keyboard = inputKeyboard();
+      ui.menu(list, ver, sel, loaded, countdown, true);
     }
     bool boot = false;
     static int logged = 0;  // the first keys, to check keyboards (PS/2 and membrane)
@@ -357,6 +376,10 @@ extern "C" void app_main() {
       if (!boot) {
         PS2.keyboard()->emptyVirtualKeyQueue();
         ui.menu(list, ver, sel, loaded, 0, !partial);
+        // the arrow of the way the version moved lights up for a moment, so the key is seen
+        bool upKey = k == fabgl::VK_UP || k == fabgl::VK_PAGEUP || k == fabgl::VK_KP_PAGEUP || k == fabgl::VK_HOME || k == fabgl::VK_KP_HOME;
+        bool downKey = k == fabgl::VK_DOWN || k == fabgl::VK_PAGEDOWN || k == fabgl::VK_KP_PAGEDOWN || k == fabgl::VK_END || k == fabgl::VK_KP_END;
+        if (upKey || downKey) { ui.versionArrows(upKey ? 2 : 3); arrowUntil = nowMs() + 150; }
       }
     } else if (countdown > 0) {
       // measured against the clock, so key releases or slow redraws cannot stall it

@@ -18,6 +18,7 @@
 #include "releases.h"
 #include "offers.h"
 #include "versions.h"
+#include "pad.h"
 #include "video.h"
 #include "sha256.h"
 
@@ -691,6 +692,26 @@ static void testOffers() {
   CHECK(o.size() == 2 && o[1].state == OFFER_ON_CARD);
 }
 
+static void testPads() {
+  int pad;
+  PadButton b;
+  // ESPjoy: 0xE2 0x40..0x4B pad 1, 0x4C..0x57 pad 2, in PadButton order
+  CHECK(espjoyButton(0x40, pad, b) && pad == 0 && b == PAD_LEFT);
+  CHECK(espjoyButton(0x46, pad, b) && pad == 0 && b == PAD_A);
+  CHECK(espjoyButton(0x4B, pad, b) && pad == 0 && b == PAD_Z);
+  CHECK(espjoyButton(0x4C, pad, b) && pad == 1 && b == PAD_LEFT);
+  CHECK(espjoyButton(0x50, pad, b) && pad == 1 && b == PAD_START);
+  CHECK(espjoyButton(0x57, pad, b) && pad == 1 && b == PAD_Z);
+  CHECK(!espjoyButton(0x3F, pad, b) && !espjoyButton(0x58, pad, b) && !espjoyButton(0x75, pad, b));
+  // what each button does on the screens
+  CHECK(padKey(PAD_UP) == PADKEY_UP && padKey(PAD_DOWN) == PADKEY_DOWN);
+  CHECK(padKey(PAD_LEFT) == PADKEY_LEFT && padKey(PAD_RIGHT) == PADKEY_RIGHT);
+  CHECK(padKey(PAD_A) == PADKEY_ENTER && padKey(PAD_X) == PADKEY_ENTER);
+  CHECK(padKey(PAD_B) == PADKEY_ESCAPE && padKey(PAD_C) == PADKEY_ESCAPE && padKey(PAD_Y) == PADKEY_ESCAPE);
+  CHECK(padKey(PAD_START) == PADKEY_OPTIONS && padKey(PAD_MODE) == PADKEY_WIFI && padKey(PAD_Z) == PADKEY_NONE);
+  CHECK(padKey(PAD_BUTTONS) == PADKEY_NONE && std::string(padButtonName(PAD_A)) == "A");
+}
+
 int main() {
   testCatalog();
   testConfig();
@@ -702,6 +723,7 @@ int main() {
   testFiles();
   testReleases();
   testOffers();
+  testPads();
   printf(failures ? "%d checks failed\n" : "all tests passed\n", failures);
   return failures != 0;
 }

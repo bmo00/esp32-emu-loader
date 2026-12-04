@@ -104,7 +104,7 @@ function icon(s, x, y, mark, c) {
   else for (let i = 0; i < 3; i++) s.fill(x + i * 3, y + 6, 1, 1, c);
 }
 
-function menu(s, { sel, ver, loaded, countdown, video = 'VGA 400x300 60Hz', board = 'TTGO VGA32', check }) {
+function menu(s, { sel, ver, loaded, countdown, video = 'VGA 400x300 60Hz', board = 'TTGO VGA32', check, keyboard = false, pads = 0, keys = 'kbd', filter }) {
   [RED, YELLOW, GREEN, CYAN].forEach((c, i) => s.fill(0, i * 2, 320, 2, c));
   const logo = img('logo');
   s.image(Math.floor((320 - logo.w) / 2), 14, logo);
@@ -133,16 +133,7 @@ function menu(s, { sel, ver, loaded, countdown, video = 'VGA 400x300 60Hz', boar
     if (mark) icon(s, x + 2, 172, mark, c); else s.text(x, 171, t, c, true);
     x += t.length * 6;
   });
-  if (countdown) s.centered(160, 188, s.tr('S_AUTOBOOT').replace('%d', countdown), YELLOW, true);
-  const help = s.tr('S_HELP'), hx = 160 - Math.floor((help.length * 6 + 28) / 2) + 28, gap = help.indexOf('     ');
-  s.tri(hx - 22, 203, 0, WHITE); s.tri(hx - 12, 203, 1, WHITE);
-  s.text(hx, 198, help, GREY, true);
-  s.tri(hx + (gap + 1) * 6 + 2, 203, 2, WHITE); s.tri(hx + (gap + 3) * 6 + 2, 203, 3, WHITE);
-  s.centered(160, 209, s.tr('S_HELP2').replace('%s', video), GREY, true);
-  s.centered(160, 226, 'www.retroespmachine.com', CYAN, true);
-  s.text(2, 229, board, GREY, true);
-  const version = 'v' + read('version.txt').toString().trim();
-  s.text(318 - version.length * 6, 229, version, GREY, true);
+  footer(s, { layout: 'A', keys, board, video, keyboard, pads, filter, countdown });
 }
 const panel = s => s.box(20, 70, 280, 110, BLACK, CYAN, 2);
 function ask(s, from) {
@@ -154,7 +145,7 @@ function keepMode(s) {
   s.centered(160, 142, s.tr('S_YES_NO'), AMBER); s.centered(160, 163, '8 s', GREY, true);
 }
 
-function help(s) {
+function help(s, pads = false) {
   s.fill(0, 0, 320, 240, BLACK);
   s.centered(160, 10, s.tr('S_KEYS'), AMBER);
   const keys = ['', '', 'PgUp PgDn', 'Home End', 'ENTER', 'DEL', 'F', 'Ctrl+Alt+Del', 'V', 'O', 'C', 'W'];
@@ -165,6 +156,11 @@ function help(s) {
     else s.text(16, y, k, CYAN, true);
     s.text(96, y, s.tr(`S_H_${names[i]}`), WHITE, true);
   });
+  if (pads) {  // Ui::padMark and the column of joystick buttons
+    s.fill(298, 11, 3, 2, CYAN); s.fill(299, 13, 1, 4, GREY); s.fill(296, 17, 7, 3, CYAN); s.fill(301, 16, 1, 1, RED);
+    s.tri(290, 35, 0, AMBER); s.tri(302, 35, 1, AMBER); s.tri(290, 50, 2, AMBER); s.tri(302, 50, 3, AMBER);
+    [[4, 'A'], [9, 'START'], [11, 'MODE']].forEach(([r, b]) => s.text(310 - b.length * 6, 30 + r * 15, b, AMBER, true));
+  }
   s.centered(160, 212, s.tr('S_H_CLOSE'), GREY, true);
 }
 
@@ -316,6 +312,66 @@ function step(s, title, detail, percent) {
   s.centered(160, 150, percent + '%', WHITE);
 }
 
+// Proposal for the foot of the menu: keys and functions in a grid above a Spectrum stripe, then the
+// foot (marks of keyboard and joysticks, board, site, version; video mode and filter under them).
+// layout 'A': keys in cyan; 'B': keys drawn as key caps. keys: 'kbd', 'zx' (membrane) or 'pad'.
+function footer(s, { layout, keys, board, video, keyboard = false, pads = 0, filter, countdown }) {
+  s.fill(0, 186, 320, 54, BLACK);
+  if (countdown) {  // the auto boot countdown takes the place of "Select an emulator"
+    s.fill(0, 46, 320, 15, BLACK);
+    s.centered(160, 48, s.tr('S_AUTOBOOT').replace('%d', countdown), YELLOW);
+  }
+  const L = LANGS.indexOf(s.lang);
+  const short = { vid: ['Video', 'Vídeo', 'Vídeo', 'Video', 'Vidéo'][L], wifi: 'WiFi', help: ['Help', 'Ayuda', 'Ajuda', 'Aiuto', 'Aide'][L],
+                  filter: filter || s.tr('S_F_FILTER') };
+  const label = { emu: s.tr('S_H_EMULATOR'), ver: s.tr('S_H_VERSION'), boot: s.tr('S_H_BOOT'), opt: s.tr('S_H_OPTIONS'), ...short };
+  const enter = s.lang === 'fr' ? 'ENTRÉE' : 'ENTER';
+  const key = { emu: '<>', ver: '^v', boot: keys === 'pad' ? 'A' : enter, vid: 'V', opt: keys === 'pad' ? 'START' : 'O',
+                wifi: keys === 'pad' ? 'MODE' : 'W', help: keys === 'zx' ? 'EDIT' : 'F1', filter: 'F' };
+  const cols = [['emu', 'vid'], ['ver', 'opt'], ['boot', 'wifi'], ['help', 'filter']];
+  const cap = layout === 'B' ? 4 : 0;
+  const kw = k => (key[k].length === 2 && /[<^]/.test(key[k][0]) ? 14 : key[k].length * 6) + cap;
+  // the filter cell is as wide as its longest name (Ui::keysGrid): the grid does not move when it changes
+  const filterNames = [label.filter, s.tr('S_F_FILTER'), s.tr('S_STAGE_STABLE'), 'RC', 'PR', s.tr('S_STAGE_BETA'), s.tr('S_STAGE_ALPHA')];
+  const lw = x => x === 'filter' ? Math.max(...filterNames.map(n => n.length)) * 6 : label[x].length * 6;
+  const widths = cols.map(c => { const k = Math.max(...c.map(kw)), l = Math.max(...c.map(lw)); return [k, l, k + 4 + l]; });
+  const total = widths.reduce((n, w) => n + w[2], 0), gap = Math.floor((316 - total) / 3);
+  let x = 2 + Math.floor((316 - total - 3 * gap) / 2);
+  const rows = layout === 'B' ? [189, 201] : [190, 202];
+  cols.forEach((c, ci) => {
+    c.forEach((k, r) => {
+      const y = rows[r], w = kw(k);
+      let kx = x;
+      if (cap) { s.box(x, y - 2, w, 12, DARK, DIM); kx += 2; }
+      const color = cap ? WHITE : CYAN;
+      if (k === 'emu') { s.tri(kx + 3, y + 4, 0, color); s.tri(kx + 11, y + 4, 1, color); }
+      else if (k === 'ver') { s.tri(kx + 3, y + 4, 2, color); s.tri(kx + 11, y + 4, 3, color); }
+      else s.text(kx, y, key[k], color, true);
+      s.text(x + widths[ci][0] + 4, y, label[k], k === 'filter' && filter ? AMBER : GREY, true);
+    });
+    x += widths[ci][2] + gap;
+  });
+  [RED, YELLOW, GREEN, CYAN].forEach((c, i) => s.fill(0, 214 + i, 320, 1, c));
+  // foot: marks right-aligned before the board, which starts at x 38 on both lines
+  let mx = 34;
+  for (let p = 0; p < pads; p++) {
+    mx -= 7;
+    s.fill(mx + 2, 220, 3, 2, CYAN); s.fill(mx + 3, 222, 1, 4, GREY); s.fill(mx, 226, 7, 3, CYAN); s.fill(mx + 5, 225, 1, 1, RED);
+    mx -= 3;
+  }
+  if (keyboard) {
+    mx -= 12;
+    s.box(mx, 221, 12, 7, BLACK, CYAN);
+    for (let r = 0; r < 2; r++) for (let k = 0; k < 4; k++) s.fill(mx + 2 + k * 2 + r, 223 + r * 2, 1, 1, GREY);
+    s.fill(mx + 3, 226, 6, 1, GREY);
+  }
+  s.text(38, 220, board, WHITE, true);
+  s.text(38, 230, video, GREY, true);
+  const version = 'v' + read('version.txt').toString().trim();
+  s.text(318 - version.length * 6, 220, version, GREY, true);
+  s.text(318 - 19 * 6, 230, 'retroespmachine.com', CYAN, true);
+}
+
 // Ui::message: the logo and one line (no card, no files)
 function message(s, str) {
   const logo = img('logo');
@@ -359,6 +415,8 @@ function versions(s, offers, sel) {
 }
 
 const shots = [
+  ['15-marks-es', 'es', s => menu(s, { sel: 0, ver: index(0, '1.4.11'), loaded: 'espectrum-1.4.11', keyboard: true, pads: 2 })],
+  ['14-help-pad-it', 'it', s => help(s, true)],
   ['12-searching-es', 'es', s => searching(s, [['clock', 'pool.ntp.org', 'OK', GREEN],
     ['loader', 'bmo00/loader-retroespmachine', '2 nuevas de 7', GREEN], ['espectrum', 'EremusOne/ESPectrum', 'recibiendo 46 KB', AMBER],
     ['cpcesp', 'EremusOne/CPCESP_alpha', 'en espera', GREY]])],
@@ -397,9 +455,10 @@ for (const e of LIST) console.log(e.key + ': ' + e.versions.join(' | '));
   const browser = await chromium.launch();
   const page = await browser.newPage();
   const all = [];
-  const png = async (name, images, cols, scale) => {
-    const url = await page.evaluate(({ images, cols, scale }) => {
-      const c = document.createElement('canvas'), gap = 8, W = 320 * scale, H = 240 * scale;
+  // top: only the screen below that line (crops of the foot)
+  const png = async (name, images, cols, scale, top = 0) => {
+    const url = await page.evaluate(({ images, cols, scale, top }) => {
+      const c = document.createElement('canvas'), gap = 8, W = 320 * scale, H = (240 - top) * scale;
       c.width = cols * W + (cols - 1) * gap; c.height = Math.ceil(images.length / cols) * (H + gap) - gap;
       const g = c.getContext('2d');
       g.fillStyle = '#777'; g.fillRect(0, 0, c.width, c.height);
@@ -409,12 +468,34 @@ for (const e of LIST) console.log(e.key + ': ' + e.versions.join(' | '));
         const d = new ImageData(320, 240);
         for (let i = 0; i < 76800; i++) d.data.set([rgb[i * 3], rgb[i * 3 + 1], rgb[i * 3 + 2], 255], i * 4);
         t.getContext('2d').putImageData(d, 0, 0);
-        g.drawImage(t, (n % cols) * (W + gap), Math.floor(n / cols) * (H + gap), W, H);
+        g.drawImage(t, 0, top, 320, 240 - top, (n % cols) * (W + gap), Math.floor(n / cols) * (H + gap), W, H);
       });
       return c.toDataURL();
-    }, { images, cols, scale });
+    }, { images, cols, scale, top });
     fs.writeFileSync(path.join(out, `${name}.png`), Buffer.from(url.split(',')[1], 'base64'));
   };
+  if (process.env.FOOTER) {
+    for (const layout of ['A', 'B']) {
+      const sheet = [];
+      for (const lang of LANGS) {
+        const configs = [
+          { keys: 'kbd', board: 'TTGO VGA32', video: 'VGA 384x288 60Hz', keyboard: true, pads: 2, countdown: 3 },
+          { keys: 'zx', board: 'ESPectrum+', video: 'CRT 384x288 50Hz', filter: 'S_STAGE_STABLE' },
+          { keys: 'pad', board: 'Olimex SBC', video: 'VGA 720x576 50Hz', keyboard: true, pads: 1, filter: 'RC' },
+        ];
+        for (const c of configs) {
+          const s = screen(lang);
+          menu(s, { sel: 0, ver: index(0, '1.4.11'), loaded: 'espectrum-1.4.11', board: c.board, video: c.video });
+          footer(s, { layout, ...c, filter: c.filter && (c.filter.startsWith('S_') ? s.tr(c.filter) : c.filter) });
+          sheet.push([...s.px]);
+        }
+      }
+      await png(`footer-${layout}`, sheet, 3, 2, 140);
+      if (layout === 'A') await png('footer-A-full', sheet.slice(3, 6), 3, 2);  // Spanish, whole screen
+    }
+    await browser.close();
+    return;
+  }
   for (const [name, lang, draw] of shots) {
     const s = screen(lang); draw(s);
     all.push([...s.px]);
