@@ -155,6 +155,7 @@ cached in `/.loader/cache`. `tools/check_firmware.py` reports which images fit (
 | V | Video modes |
 | O | Options |
 | C | Thanks screen |
+| Print Screen | Screenshot: `/.loader/screenshots/screen-0001.bmp`, `-0002`... (any screen, also in the network app; the top left corner flashes when it is saved) |
 | W | WiFi transfer |
 | F1 | Help |
 | Ctrl+Alt+Delete, F12 | Restart the loader |
@@ -254,6 +255,7 @@ help (F1) adds a column with the buttons of the joystick.
 | B, C, Y | ESC: back, cancel, no |
 | START | options (O) |
 | MODE | WiFi transfer (W) |
+| Z | screenshot (Print Screen) |
 
 ## WiFi transfer
 W starts the network app, which shows how to reach the board and what it receives. Firmware files

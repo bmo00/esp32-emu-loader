@@ -17,6 +17,7 @@
 #include "sdcard.h"
 #include "board.h"
 #include "input.h"
+#include "capture.h"
 #include "zxkeyboard.h"
 #include "update.h"
 #include "updates.h"
@@ -180,6 +181,7 @@ extern "C" void app_main() {
   ui.keyboard = inputKeyboard();
   ui.begin(&PS2, config.video, config.centerX, config.centerY);
   ui.loadImages();
+  captureLock(cardLock, cardUnlock);  // screenshots share the card with the web server
   keyboard = keyboardFor(config.keyboard, config.lang);
   PS2.keyboard()->setLayout(KEYBOARDS[keyboard].layout);
   for (auto e : EMULATOR_KEYS) removePartial(e);  // left by an interrupted transfer

@@ -1,4 +1,5 @@
 #include "screen.h"
+#include "capture.h"
 #include "layout.h"
 #include <stdio.h>
 #include <string.h>
@@ -75,6 +76,7 @@ void Screen::begin(fabgl::PS2Controller * p, VideoMode m, int centerX, int cente
   // reserves 1024 by default, some KB of RAM)
   fabgl::BitmappedDisplayController::queueSize = 64;
   vga.begin();
+  captureBegin(&vga);  // Print Screen saves the picture (capture.h)
   setMode(m, centerX, centerY);
 }
 

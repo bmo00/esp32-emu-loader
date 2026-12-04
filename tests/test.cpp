@@ -708,7 +708,7 @@ static void testPads() {
   CHECK(padKey(PAD_LEFT) == PADKEY_LEFT && padKey(PAD_RIGHT) == PADKEY_RIGHT);
   CHECK(padKey(PAD_A) == PADKEY_ENTER && padKey(PAD_X) == PADKEY_ENTER);
   CHECK(padKey(PAD_B) == PADKEY_ESCAPE && padKey(PAD_C) == PADKEY_ESCAPE && padKey(PAD_Y) == PADKEY_ESCAPE);
-  CHECK(padKey(PAD_START) == PADKEY_OPTIONS && padKey(PAD_MODE) == PADKEY_WIFI && padKey(PAD_Z) == PADKEY_NONE);
+  CHECK(padKey(PAD_START) == PADKEY_OPTIONS && padKey(PAD_MODE) == PADKEY_WIFI && padKey(PAD_Z) == PADKEY_SCREENSHOT);
   CHECK(padKey(PAD_BUTTONS) == PADKEY_NONE && std::string(padButtonName(PAD_A)) == "A");
 }
 
