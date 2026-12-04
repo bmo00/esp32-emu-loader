@@ -191,7 +191,17 @@ extern "C" void app_main() {
     config.videoAuto = false;
     config.save();
   } else startVideo(mode);
-  ui.message(S_READING);
+  ui.splash();
+  {
+    uint64_t bytes = sdCapacity();
+    char size[24];
+    if (bytes >= 1000000000ull) snprintf(size, sizeof(size), "%u GB", (unsigned)((bytes + 500000000ull) / 1000000000ull));
+    else snprintf(size, sizeof(size), "%u MB", (unsigned)(bytes / 1000000));
+    ui.splashRow(0, S_SPLASH_CARD, bytes ? size : "OK");
+  }
+  ui.splashRow(1, S_SPLASH_BOARD, ui.board.empty() ? STRINGS[S_BOARD_SHORT_UNKNOWN][ui.lang] : ui.board, CYAN);
+  ui.splashRow(2, S_SPLASH_VIDEO, VIDEO_INFO[mode].name, CYAN);
+  ui.splashRow(3, S_SPLASH_EMULATORS, "");
 
   // everything is read before asking about the video mode, so the menu appears right after the answer
   int64_t t = nowMs();
@@ -202,6 +212,12 @@ extern "C" void app_main() {
     ui.message(S_NO_BIN);
     vTaskDelay(pdMS_TO_TICKS(5000));
     list = scanCatalog();
+  }
+  {
+    int versions = 0;
+    for (auto const & e : list) versions += e.versions.size();
+    ui.splashRow(3, S_SPLASH_EMULATORS, std::to_string(list.size()));
+    ui.splashRow(4, S_SPLASH_VERSIONS, std::to_string(versions));
   }
   ui.loadImages(list);
 

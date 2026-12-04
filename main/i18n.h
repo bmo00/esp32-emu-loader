@@ -14,10 +14,11 @@ enum Str {
   S_OPTIONS, S_OPT_LANGUAGE, S_OPT_VERIFY, S_OPT_SYNC, S_OPT_LOG, S_OPT_HELP, S_VIDEO_TITLE, S_VIDEO_HELP, S_VIDEO_BOOTKEYS, S_VIDEO_SYNC, S_VIDEO_SYNC_FAIL, S_Q_RESET, S_RESET_DONE, S_FILTER_ON, S_KEYS,
   S_H_EMULATOR, S_H_VERSION, S_H_JUMP, S_H_ENDS, S_H_BOOT, S_H_RESET, S_H_FILTER, S_H_RESTART, S_H_VIDEO, S_H_OPTIONS, S_H_CREDITS, S_H_WIFI, S_H_CLOSE,
   S_ERR_TOO_BIG, S_ERR_IMAGE, S_ERR_SDCHECK, S_ERR_READ, S_ERR_VERIFY, S_ERR_NVS,
-  S_CANCELLED, S_Q_NVS_DAMAGED, S_Q_APP_DAMAGED, S_USING_PREV, S_WAIT, S_READING, S_COPYING, S_HELP2, S_KEEP_MODE, S_STAGE_ALPHA, S_STAGE_BETA, S_STAGE_PRERELEASE, S_STAGE_RC, S_STAGE_STABLE, S_INCOMPATIBLE, S_ERR_NETWORK,
+  S_CANCELLED, S_Q_NVS_DAMAGED, S_Q_APP_DAMAGED, S_USING_PREV, S_WAIT, S_COPYING, S_HELP2, S_KEEP_MODE, S_STAGE_ALPHA, S_STAGE_BETA, S_STAGE_PRERELEASE, S_STAGE_RC, S_STAGE_STABLE, S_INCOMPATIBLE, S_ERR_NETWORK,
   S_STARTING, S_SETTINGS_EMPTY, S_FROM, S_SAVED_COPY, S_NET_INSTALL, S_NET_START, S_BOARD, S_UNKNOWN_BOARD,
   S_OPT_AUTOBOOT, S_OPT_SCAN, S_OPT_CENTER_X, S_OPT_CENTER_Y, S_OFF, S_BOARD_SHORT_UNKNOWN,
-  S_NO_VERSIONS, S_NEEDS_PSRAM, S_NO_ZX_KEYBOARD, S_OLD_LAYOUT, S_ERR_PSRAM, S_OPT_PRERELEASES, S_COUNT
+  S_NO_VERSIONS, S_NEEDS_PSRAM, S_NO_ZX_KEYBOARD, S_OLD_LAYOUT, S_ERR_PSRAM, S_OPT_PRERELEASES,
+  S_SPLASH_TITLE, S_SPLASH_CARD, S_SPLASH_BOARD, S_SPLASH_VIDEO, S_SPLASH_EMULATORS, S_SPLASH_VERSIONS, S_COUNT
 };
 
 static const char * const STRINGS[S_COUNT][LANG_COUNT] = {
@@ -93,7 +94,6 @@ static const char * const STRINGS[S_COUNT][LANG_COUNT] = {
   { "Saved firmware is damaged. Use original?", "Firmware guardado dañado. ¿Usar original?", "Firmware guardado danificado. Original?", "Firmware salvato rovinato. Originale?", "Firmware sauvé abîmé. Original ?" },
   { "Damaged copy: using the previous one", "Copia dañada: uso la anterior", "Cópia danificada: uso a anterior", "Copia rovinata: uso la precedente", "Copie abîmée : j'utilise la précédente" },
   { "Please wait...", "Espera un momento...", "Aguarde...", "Attendere...", "Patientez..." },
-  { "Reading the card...", "Leyendo la tarjeta...", "A ler o cartão...", "Lettura della scheda...", "Lecture de la carte..." },
   { "Copying settings...", "Copiando configuración...", "A copiar configurações...", "Copia delle impostazioni...", "Copie des réglages..." },
   { "V %s  O Options  W WiFi  F1 Help", "V %s  O Opciones  W WiFi  F1 Ayuda", "V %s  O Opções  W WiFi  F1 Ajuda", "V %s  O Opzioni  W WiFi  F1 Aiuto", "V %s  O Options  W WiFi  F1 Aide" },
   { "Keep this video mode?", "¿Mantener este modo de vídeo?", "Manter este modo de vídeo?", "Mantenere questa modalità?", "Garder ce mode vidéo ?" },
@@ -124,4 +124,10 @@ static const char * const STRINGS[S_COUNT][LANG_COUNT] = {
   { "old partitions", "particiones antiguas", "partições antigas", "partizioni vecchie", "partitions anciennes" },
   { "This version needs PSRAM", "Esta versión necesita PSRAM", "Esta versão precisa de PSRAM", "Questa versione richiede PSRAM", "Cette version requiert la PSRAM" },
   { "Offer test versions from GitHub (beta, rc)", "Ofrecer versiones de prueba de GitHub", "Oferecer versões de teste do GitHub", "Offri versioni di prova da GitHub", "Proposer les versions de test de GitHub" },
+  { "Starting up", "Iniciando", "A iniciar", "Avvio in corso", "Démarrage" },
+  { "SD card", "Tarjeta SD", "Cartão SD", "Scheda SD", "Carte SD" },
+  { "Board", "Placa", "Placa", "Scheda", "Carte" },
+  { "Video", "Vídeo", "Vídeo", "Video", "Vidéo" },
+  { "Emulators", "Emuladores", "Emuladores", "Emulatori", "Émulateurs" },
+  { "Versions", "Versiones", "Versões", "Versioni", "Versions" },
 };

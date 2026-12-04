@@ -30,6 +30,31 @@ void Ui::message(Str s) {
   version();
 }
 
+void Ui::splash() {
+  clear();
+  const RGB888 stripes[4] = { RED, YELLOW, GREEN, CYAN };
+  for (int i = 0; i < 4; ++i) {
+    box(0, i * 2, 320, 2, stripes[i], stripes[i], 0);
+    box(0, 216 + i * 2, 320, 2, stripes[3 - i], stripes[3 - i], 0);
+  }
+  image((320 - logo.w) / 2, 14, logo);
+  centered(160, 50, tr(S_SPLASH_TITLE), AMBER);
+  box(28, 72, 264, 130, BLACK, RGB888(85, 85, 85), 1);
+  version();
+}
+
+void Ui::splashRow(int row, Str label, std::string const & value, RGB888 color) {
+  // "label ........ value": the value at the right, dots between them
+  const int X0 = 40, X1 = 280, y = 82 + row * 22;
+  std::string name = latin1(tr(label)), shown = latin1(value.empty() ? "..." : value);
+  if (shown.size() > 18) shown.resize(18);
+  int vx = X1 - (int) shown.size() * 8, dx = X0 + (int) name.size() * 8 + 8;
+  box(X0, y, X1 - X0, 13, BLACK, BLACK, 0);
+  text(X0, y, tr(label), WHITE);
+  if (vx - 8 > dx) text(dx, y, std::string((vx - 8 - dx) / 8, '.'), RGB888(85, 85, 85));
+  text(vx, y, shown, value.empty() ? AMBER : color);
+}
+
 void Ui::menu(std::vector<Emulator> const & list, std::vector<int> const & ver, int sel,
               std::string const & loaded, int seconds, bool full) {
   if (full) {
@@ -319,7 +344,7 @@ void Ui::options(Config & c) {
       bool usable = crt || (i != CENTER_X && i != CENTER_Y);
       if (i == sel) box(12, y - 4, 296, 17, DARK, CYAN);
       if (i == LANGUAGE) {
-        image(24, y - 3, flags[c.lang]);
+        image(24, y - 2, flags[c.lang]);  // 14 high, inside the 15 of the row
         text(56, y + 1, tr(S_OPT_LANGUAGE), WHITE, true);
       } else if (i <= PRERELEASES) {
         checkbox(26, y, *value[i]);

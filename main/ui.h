@@ -20,6 +20,9 @@ public:
   void options(Config & c);
   void loadImages(std::vector<Emulator> const & list);
   void message(Str s);
+  // start-up screen: what is ready, one row at a time (value empty: still working on it)
+  void splash();
+  void splashRow(int row, Str label, std::string const & value, RGB888 color = GREEN);
   // full: whole screen; otherwise only what changed (cards, version box), without clearing
   void menu(std::vector<Emulator> const & list, std::vector<int> const & ver, int sel,
             std::string const & loaded, int countdown, bool full = true);

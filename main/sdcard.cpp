@@ -72,3 +72,7 @@ void sdUnmount() {
 int sdClockKHz() { return clockKHz; }
 
 int sdMisoPin() { return miso; }
+
+uint64_t sdCapacity() {
+  return card ? (uint64_t) card->csd.capacity * card->csd.sector_size : 0;
+}

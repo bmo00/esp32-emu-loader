@@ -76,7 +76,7 @@ function mspxSvg() {
     // the site paints the blue of the Union Jack with CSS: added here
     let svg = m[1];
     if (lang === 'en' && !/#012169/i.test(svg)) svg = svg.replace(/(<svg[^>]*>)/, '$1<rect width="60" height="30" fill="#012169"/>');
-    jobs.push([`flag_${lang}`, svgUrl(svg, 240, 160), 24, 16, 0, true]);
+    jobs.push([`flag_${lang}`, svgUrl(svg, 210, 140), 21, 14, 0, true]);  // inside an options row (15 pixels)
   }
   fs.mkdirSync(OUT, { recursive: true });
   fs.mkdirSync(path.dirname(INC), { recursive: true });
