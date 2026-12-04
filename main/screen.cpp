@@ -137,7 +137,7 @@ void Screen::box(int x, int y, int w, int h, RGB888 fill, RGB888 border, int thi
   cv.waitCompletion(false);
 }
 
-void Screen::image(int x, int y, Image const & img) {
+void Screen::image(int x, int y, Image const & img, bool opaque) {
   if (!img.data) return;
   fabgl::Canvas cv(&vga);
   cv.waitCompletion(false);  // nothing queued: the pixels go straight into the frame buffer
@@ -150,6 +150,7 @@ void Screen::image(int x, int y, Image const & img) {
       uint8_t v;
       if (!p.next(v)) return;
       if (v >> 6) line[(ox + x + col) ^ 2] = raw[v & 63];  // alpha 0: transparent
+      else if (opaque) line[(ox + x + col) ^ 2] = raw[0];
     }
   }
 }

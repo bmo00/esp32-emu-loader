@@ -199,6 +199,7 @@ The first line is the version selected; the second one says, separated by dashes
 | Write the log file (`/loader.log`) | on / off |
 | Offer test versions from GitHub | on / off (`update_channel`: prereleases among the [versions from GitHub](#versions-from-github)) |
 | Auto boot | off, 1, 2, 3, 5, 10, 15 or 30 seconds (`autoboot`) |
+| Screen saver | off, 1, 2, 5, 10, 15, 30 or 60 minutes without a key in the menu (`screensaver`): the logo moves over a black screen; any key brings the menu back and does nothing else |
 | Seconds on each mode (video search) | 2 to 10 (`scan_seconds`) |
 | Picture position, horizontal and vertical (CRT) | -16 to 16 (`center_x`, `center_y`); the picture moves while it is changed. Only in the CRT modes |
 
@@ -473,6 +474,7 @@ every option.
 | `scan_seconds` | time on each mode during the mode search, 2 to 10 | 3 |
 | `video_sync` | 1 writes the video mode into the emulator settings | 1 |
 | `joystick_sync` | 1 turns the joystick adapter on in ESPectrum when the loader found one | 1 |
+| `screensaver` | minutes without a key before the screen saver, 0 never | 5 |
 | `ps2_port2` | `auto` listens on the second PS/2 port where it is free, `off` leaves it alone | `auto` |
 | `center_x`, `center_y` | position of the menu in the CRT modes, -16 to 16 | 0 |
 | `language` | `en`, `es`, `pt`, `it`, `fr` | `en` |

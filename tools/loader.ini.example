@@ -83,6 +83,12 @@ video_sync=1
 ; Default: 1
 joystick_sync=1
 
+; Minutes without a key in the menu before the screen saver (the logo moving over a black
+; screen; any key brings the menu back). Also in the O screen.
+;   0 = never, 1..60
+; Default: 5
+screensaver=5
+
 ; Second PS/2 port (GPIO 26/27, the mouse port of the TTGO VGA32): a joystick adapter or a second
 ; keyboard. Only used on boards where those pins are free (not ESPectrum or ESPectrum+, where the
 ; adapter goes on the first port).

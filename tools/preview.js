@@ -185,33 +185,36 @@ const checkbox = (s, x, y, on) => { s.box(x, y, 10, 10, BLACK, WHITE); if (on) s
 
 // options screen (O), as Ui::options
 // options (O), as Ui::options; values: [verify, sync, log, prereleases, autoboot, scan seconds, centre x, centre y]
+// values: verify, video sync, joystick sync, log, prereleases, autoboot s, screen saver min, scan s,
+// center x, center y (as Ui::options)
 function options(s, sel, values, crt = false) {
   s.fill(0, 0, 320, 240, BLACK);
   s.centered(160, 10, s.tr('S_OPTIONS'), AMBER);
   const NAMES = { en: 'English', es: 'Español', pt: 'Português', it: 'Italiano', fr: 'Français' };
-  const checks = ['S_OPT_VERIFY', 'S_OPT_SYNC', 'S_OPT_LOG', 'S_OPT_PRERELEASES'];
-  const named = ['S_OPT_AUTOBOOT', 'S_OPT_SCAN', 'S_OPT_CENTER_X', 'S_OPT_CENTER_Y'];
-  for (let i = 0; i < 9; i++) {
-    const y = 34 + i * 18, usable = crt || i < 7;
-    if (i === sel) s.box(12, y - 4, 296, 17, DARK, CYAN);
+  const checks = ['S_OPT_VERIFY', 'S_OPT_SYNC', 'S_OPT_JOYSYNC', 'S_OPT_LOG', 'S_OPT_PRERELEASES'];
+  const named = ['S_OPT_AUTOBOOT', 'S_OPT_SAVER', 'S_OPT_SCAN', 'S_OPT_CENTER_X', 'S_OPT_CENTER_Y'];
+  for (let i = 0; i < 11; i++) {
+    const y = 32 + i * 16, usable = crt || i < 9;
+    if (i === sel) s.box(12, y - 4, 296, 16, DARK, CYAN);
     let v;
     if (i === 0) {
-      s.image(24, y - 2, img(`flag_${s.lang}`));
+      s.image(24, y - 3, img(`flag_${s.lang}`));
       s.text(56, y + 1, s.tr('S_OPT_LANGUAGE'), WHITE, true);
       v = NAMES[s.lang];
-    } else if (i <= 4) {
+    } else if (i <= 5) {
       checkbox(s, 26, y, values[i - 1]);
       s.text(44, y + 1, s.tr(checks[i - 1]), values[i - 1] ? WHITE : GREY, true);
       continue;
     } else {
-      s.text(26, y + 1, s.tr(named[i - 5]), usable ? WHITE : GREY, true);
+      s.text(26, y + 1, s.tr(named[i - 6]), usable ? WHITE : GREY, true);
       const n = values[i - 1];
-      v = i === 5 ? (n ? n + ' s' : s.tr('S_OFF')) : i === 6 ? n + ' s' : (n >= 0 ? '+' : '') + n;
+      v = i === 6 ? (n ? n + ' s' : s.tr('S_OFF')) : i === 7 ? (n ? s.tr('S_MINUTES').replace('%d', n) : s.tr('S_OFF'))
+        : i === 8 ? n + ' s' : (n >= 0 ? '+' : '') + n;
     }
     v = `< ${v} >`;
     s.text(300 - v.length * 6, y + 1, v, usable ? CYAN : GREY, true);
   }
-  s.centered(160, 200, s.tr('S_OPT_HELP'), GREY, true);
+  s.centered(160, 212, s.tr('S_OPT_HELP'), GREY, true);
   versionLabel(s);
 }
 
@@ -441,7 +444,7 @@ const shots = [
   ['9-wifi-es', 'es', s => wifi(s, { ssid: 'Casa', ip: '192.168.1.57', events: [['N_RECEIVED', 'MSPX.0.28.alpha.bin']] })],
   ['readme-menu', 'en', s => menu(s, { sel: 0, ver: index(0, '1.4.11'), loaded: 'espectrum-1.4.11', countdown: 3, check: 'ok' })],
   ['readme-sd', 'en', s => message(s, 'S_INSERT_SD')],
-  ['readme-options', 'en', s => options(s, 5, [false, true, false, false, 3, 3, 0, 0])],
+  ['readme-options', 'en', s => options(s, 7, [false, true, true, false, false, 3, 5, 3, 0, 0])],
   ['readme-video', 'en', s => videoModes(s, 6, 1, true)],
   ['8-scan-es', 'es', scan],
   ['7-help-es', 'es', help],

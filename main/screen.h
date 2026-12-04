@@ -51,7 +51,8 @@ protected:
   void line(int x, int y, int chars, std::string const & utf8, RGB888 color, bool small);
   void centered(int cx, int y, std::string const & utf8, RGB888 color, bool small = false);
   void box(int x, int y, int w, int h, RGB888 fill, RGB888 border, int thickness = 1);
-  void image(int x, int y, Image const & img);
+  // opaque: transparent pixels painted black (an image that moves leaves nothing behind)
+  void image(int x, int y, Image const & img, bool opaque = false);
   void triangle(int cx, int cy, int dir, RGB888 color);  // dir: 0 left, 1 right, 2 up, 3 down
   void panel();
   // centred in the big font, or in the small one if it does not fit in a panel

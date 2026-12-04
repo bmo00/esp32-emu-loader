@@ -73,6 +73,33 @@ void Ui::versionArrows(int lit) {
 }
 
 
+void Ui::screensaver() {
+  if (!logo.data) return;
+  fabgl::Canvas cv(&vga);
+  int w = cv.getWidth(), h = cv.getHeight();
+  cv.setBrushColor(BLACK);
+  cv.clear();
+  cv.waitCompletion(false);
+  // whole screen coordinates (image() adds the origin of the layout)
+  int x = (w - logo.w) / 2, y = (h - logo.h) / 2, dx = 1, dy = 1;
+  ps2->keyboard()->emptyVirtualKeyQueue();
+  for (;;) {
+    image(x - ox, y - oy, logo, true);
+    bool down = false;
+    auto k = ps2->keyboard()->getNextVirtualKey(&down, 40);
+    if (k != fabgl::VK_NONE && down) break;
+    // one pixel a step; the opaque image covers its old place but for the line it leaves
+    if (x + dx < 0 || x + dx + logo.w > w) dx = -dx;
+    if (y + dy < 0 || y + dy + logo.h > h) dy = -dy;
+    cv.fillRectangle(dx > 0 ? x : x + logo.w - 1, y, dx > 0 ? x : x + logo.w - 1, y + logo.h - 1);
+    cv.fillRectangle(x, dy > 0 ? y : y + logo.h - 1, x + logo.w - 1, dy > 0 ? y : y + logo.h - 1);
+    cv.waitCompletion(false);
+    x += dx;
+    y += dy;
+  }
+  ps2->keyboard()->emptyVirtualKeyQueue();  // the key up, and anything else pressed
+}
+
 void Ui::splash() {
   clear();
   const RGB888 stripes[4] = { RED, YELLOW, GREEN, CYAN };
@@ -366,11 +393,12 @@ bool Ui::confirmVideoMode() {
 
 
 void Ui::options(Config & c) {
-  enum { LANGUAGE, VERIFY, SYNC, JOYSYNC, LOG_FILE, PRERELEASES, AUTOBOOT, SCAN, CENTER_X, CENTER_Y, ROWS };
+  enum { LANGUAGE, VERIFY, SYNC, JOYSYNC, LOG_FILE, PRERELEASES, AUTOBOOT, SAVER, SCAN, CENTER_X, CENTER_Y, ROWS };
   // checkboxes first, then values; each row with its text
   static const Str LABEL[ROWS] = { S_OPT_LANGUAGE, S_OPT_VERIFY, S_OPT_SYNC, S_OPT_JOYSYNC, S_OPT_LOG, S_OPT_PRERELEASES,
-                                   S_OPT_AUTOBOOT, S_OPT_SCAN, S_OPT_CENTER_X, S_OPT_CENTER_Y };
+                                   S_OPT_AUTOBOOT, S_OPT_SAVER, S_OPT_SCAN, S_OPT_CENTER_X, S_OPT_CENTER_Y };
   static const int AUTOBOOT_STEPS[] = { 0, 1, 2, 3, 5, 10, 15, 30 };
+  static const int SAVER_STEPS[] = { 0, 1, 2, 5, 10, 15, 30, 60 };
   bool crt = VIDEO_SIGNAL[mode].w > 320;  // the position only moves the picture in the CRT modes
   bool * value[ROWS] = { nullptr, &c.verify, &c.videoSync, &c.joystickSync, &c.log, &c.updatePrereleases };
   int sel = 0;
@@ -399,6 +427,7 @@ void Ui::options(Config & c) {
     std::string v;
     if (i == LANGUAGE) v = LANG_NAME[c.lang];
     else if (i == AUTOBOOT) v = c.autoboot ? format("%d s", c.autoboot) : tr(S_OFF);
+    else if (i == SAVER) v = c.screensaver ? format(tr(S_MINUTES), c.screensaver) : tr(S_OFF);
     else if (i == SCAN) v = format("%d s", c.scanSeconds);
     else v = format("%+d", i == CENTER_X ? c.centerX : c.centerY);
     v = "< " + v + " >";
@@ -430,6 +459,7 @@ void Ui::options(Config & c) {
     else if (!dir) continue;
     else if (sel == LANGUAGE) { c.lang = (Lang)((c.lang + LANG_COUNT + dir) % LANG_COUNT); full = true; }
     else if (sel == AUTOBOOT) c.autoboot = step(c.autoboot, AUTOBOOT_STEPS, 8, dir);
+    else if (sel == SAVER) c.screensaver = step(c.screensaver, SAVER_STEPS, 8, dir);
     else if (sel == SCAN) c.scanSeconds = std::max(2, std::min(10, c.scanSeconds + dir));
     else if (crt && sel == CENTER_X) { c.centerX = std::max(-16, std::min(16, c.centerX + dir)); full = true; }
     else if (crt && sel == CENTER_Y) { c.centerY = std::max(-16, std::min(16, c.centerY + dir)); full = true; }
