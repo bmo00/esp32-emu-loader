@@ -1,19 +1,24 @@
 # loader-retroespmachine
 
-Boot menu for the **TTGO VGA32** (ESP32, 4 MB flash, PS/2 keyboard, VGA, microSD) that runs the
-emulators of [www.retroespmachine.com](https://www.retroespmachine.com): ESPectrum (ZX Spectrum),
-CPCESP (Amstrad CPC) and MSPX (MSX).
+Boot menu for ESP32 boards with VGA and an SD card slot (Lilygo TTGO VGA32, ESPectrum, ESPectrum+,
+Olimex ESP32-SBC-FabGL, RobGo-RG+; see [Boards](#boards)) that runs the emulators of
+[www.retroespmachine.com](https://www.retroespmachine.com): ESPectrum (ZX Spectrum), CPCESP (Amstrad
+CPC) and MSPX (MSX).
 
-The emulator images are kept on the microSD card. Choosing one flashes it into the emulator slot of
+The emulator images are kept on the SD card. Choosing one flashes it into the emulator slot of
 the board, restores the settings it had the last time it ran and starts it. Pressing the reset button
-or powering the board on returns to the menu.
+or powering the board on returns to the menu. New images can also be sent over WiFi from a browser,
+without taking the card out.
 
 <img src="docs/images/menu.png" width="480" alt="Main menu">
 
 ## Contents
 - [Installation](#installation)
-- [microSD card](#microsd-card)
+- [SD card](#sd-card)
 - [Menu](#menu)
+  - [Boards](#boards)
+- [WiFi transfer](#wifi-transfer)
+  - [Updates over WiFi](#updates-over-wifi)
 - [Video modes](#video-modes)
 - [Emulator settings](#emulator-settings)
 - [loader.ini](#loaderini)
@@ -23,6 +28,7 @@ or powering the board on returns to the menu.
 - [Building](#building)
 - [Tools](#tools)
 - [Limitations](#limitations)
+- [Licenses](#licenses)
 - [Thanks](#thanks)
 
 ## Installation
@@ -40,27 +46,51 @@ Updates, keeping the settings and the loaded emulator:
 
     esptool.py --chip esp32 --baud 460800 write_flash 0x220000 loader-update-<version>.bin
 
+and copy `.loader/network.bin` from `sd.zip` to the card: the loader installs the new network app
+from it the next time W is pressed. Both can also be updated from the web page of the WiFi transfer,
+without a USB cable (see [Updates over WiFi](#updates-over-wifi)).
+
 | File | Address | Use |
 |---|---|---|
 | `loader-full-<version>.bin` | `0x0` | first installation, after `erase_flash` |
 | `bootloader.bin` | `0x1000` | only when a release changes the bootloader |
 | `loader-update-<version>.bin` | `0x220000` | loader updates |
+| `network-<version>.bin` | `0x2A0000` | network app (WiFi transfer); the same file as `/.loader/network.bin` in `sd.zip` |
 | `loader.ini.example` | | every option of `loader.ini` |
-| `sd.zip` | | folders for the microSD card |
+| `sd.zip` | | folders for the SD card |
 
 Then unzip `sd.zip` in the root of the card (FAT32) and copy the emulator images into their folders.
 The loader version is shown in the bottom right corner of the menu.
 
-## microSD card
+## SD card
+The loader needs an SD card (a microSD card works through an adapter on boards with a full-size
+slot): the emulator images and their saved settings are kept there. Without it
+the loader waits with this message and starts as soon as a card is inserted.
 
-    /loader.ini                              settings (created on the first start)
-    /.loader/firmwares/espectrum/*.bin       ESPectrum images
-    /.loader/firmwares/cpcesp/*.bin          CPCESP images
-    /.loader/firmwares/mspx/*.bin            MSPX images
-    /.loader/settings/<emulator>/<version>/  settings saved by the loader for each version
-    /.loader/settings/<emulator>/            also: last (version saved last), selected (version
-                                             booted last), arch (CPCESP model)
-    /.loader/cache/                          fingerprints and compatibility; rebuilt when missing
+<img src="docs/images/sd.png" width="480" alt="Insert the SD card">
+
+What you put on the card (unzip `sd.zip` of the release in its root to get the folders):
+
+    /
+    |-- loader.ini                      settings; optional, created on the first start
+    `-- .loader/
+        |-- network.bin                 network app (WiFi transfer), from sd.zip
+        `-- firmwares/                  the emulator images, as .bin or .zip files
+            |-- espectrum/              ESPectrum images, e.g. ESPectrum.1.4.11.bin
+            |-- cpcesp/                 CPCESP images, e.g. CPCESP-1.0.bin, CPCESP.0.85.zip
+            `-- mspx/                   MSPX images, e.g. MSPX.0.27.683.alpha.bin
+
+What the loader writes there by itself (do not edit; it can be deleted to start again):
+
+    .loader/
+    |-- settings/<emulator>/<version>/  settings saved for each version (nvs.bin), and the image if
+    |                                   the emulator updated itself (app.bin)
+    |-- settings/<emulator>/            last (version saved last), selected (version booted last),
+    |                                   arch (CPCESP model)
+    |-- cache/                          fingerprints, compatibility and what each image needs;
+    |                                   rebuilt when missing
+    `-- loader.bin                      last loader received over WiFi, kept to repair the loader
+    loader.log                          messages, with log=1 (loader.old.log, the previous ones)
 
 The firmware folders may contain subfolders (for example `Releases/` and `Prereleases/`), up to three
 levels. Files other than `.bin` and `.zip` (such as `.upg`) are ignored. Any other folder inside
@@ -97,9 +127,18 @@ release candidate, prerelease, beta, alpha; a `hotfix` goes before the plain bui
 stable version that can run is preselected, unless another one was booted last.
 
 ### Compatibility
-Images of ESPectrum 1.0 and earlier use a SPIFFS partition and another partition table, which this
-layout does not have. They are listed in red and are not flashed. `tools/check_firmware.py` reports
-which images fit (see [Tools](#tools)).
+The loader reads each image and marks, next to its version, what keeps it from running on the board:
+
+| Mark | When | Boots |
+|---|---|---|
+| old partitions (red) | the image has a SPIFFS partition and another partition table (ESPectrum 1.0 and earlier), which this layout does not have | no |
+| needs PSRAM (red) | the image stops at start-up without PSRAM (it contains the ESP-IDF message `Failed to init external RAM!`) and the board has none | no |
+| no ZX keyboard (amber) | the board is an ESPectrum+ and the image does not read its membrane keyboard (no `MCP23017` in it): only a PS/2 keyboard works | yes |
+| not compatible (red) | a zip entry that is encrypted or not stored nor deflated, or a ZIP64 file | no |
+
+The partition table is read when the version is first shown; the texts are searched while the menu
+waits for keys, together with the fingerprint (see [Fingerprints](#fingerprints)), and both are
+cached in `/.loader/cache`. `tools/check_firmware.py` reports which images fit (see [Tools](#tools)).
 
 ## Menu
 | Key | Action |
@@ -110,10 +149,11 @@ which images fit (see [Tools](#tools)).
 | Home / End | Newest / oldest version |
 | Enter | Boot the selected version |
 | Delete | Delete the saved settings of the selected version (asks first) |
-| F | Filter: all, stable, release candidate, prerelease, beta, alpha |
+| F | Filter: all, stable, release candidate, prerelease, beta, alpha (the cards count the versions it lets through; an emulator with none says so) |
 | V | Video modes |
 | O | Options |
 | C | Thanks screen |
+| W | WiFi transfer |
 | F1 | Help |
 | Ctrl+Alt+Delete, F12 | Restart the loader |
 
@@ -129,8 +169,118 @@ When an emulator is already loaded, or `default=` is set in `loader.ini`, it sta
 | Verify firmwares (SHA-256 fingerprint) | on / off |
 | Apply the video mode to the emulators | on / off |
 | Write the log file (`/loader.log`) | on / off |
+| Auto boot | off, 1, 2, 3, 5, 10, 15 or 30 seconds (`autoboot`) |
+| Seconds on each mode (video search) | 2 to 10 (`scan_seconds`) |
+| Picture position, horizontal and vertical (CRT) | -16 to 16 (`center_x`, `center_y`); the picture moves while it is changed. Only in the CRT modes |
 
-Leaving the screen saves the options to `loader.ini` and applies them at once.
+Leaving the screen saves the options to `loader.ini` and applies them at once. The board the loader
+runs on is shown in the bottom left corner of the menu (see [Boards](#boards)).
+
+### Boards
+Found at start-up, in this order:
+
+| Board | How it is recognised |
+|---|---|
+| ESPectrum+ | its keyboard chip (MCP23017) answers on the I2C bus |
+| RobGo-RG+ | the card answers on the Olimex pins and the board sends a clock on GPIO 2 |
+| Olimex ESP32-SBC-FabGL | the card answers on its pins (MISO on GPIO 35) |
+| ESPectrum (Antonio Villena), with or without PSRAM | a ZX Spectrum membrane keyboard is connected to the board |
+| Lilygo TTGO VGA32 | the card answers on its pins (MISO on GPIO 2); also with no card on older ESP32 chips |
+
+The name is shown in the bottom left corner of the menu and on the web page; the values read are in
+the log (`board ...` line). The RobGo-RG (without +) is not told apart from the other boards.
+
+#### ZX Spectrum keyboard
+On the ESPectrum and ESPectrum+ boards the membrane keyboard works in the loader and in the network
+app, together with a PS/2 keyboard, and the screens name its keys (BREAK, EDIT, EXT):
+
+| Membrane | Does |
+|---|---|
+| CAPS SHIFT + 5 6 7 8 | arrows (repeated while held) |
+| ENTER, SPACE | Enter, space |
+| CAPS SHIFT + SPACE (BREAK) | back, cancel (ESC) |
+| CAPS SHIFT + 0 (DELETE) | delete a character; in the menu, delete the saved settings |
+| CAPS SHIFT + 1 (EDIT) | help (F1) |
+| CAPS SHIFT + SYMBOL SHIFT (EXTEND MODE) | show or hide a password (TAB) |
+| letters and digits, CAPS SHIFT for capitals | the same |
+| SYMBOL SHIFT + key | the red symbol of the 48K (`! @ # $ % & ' ( ) _ < > ; " = + - ^ : ? / * , .`) |
+
+## WiFi transfer
+W starts the network app, which shows how to reach the board and what it receives. Firmware files
+are managed from a web page in any browser of the same network, at `http://retroespmachine.local`
+or at the address on the screen. The name is announced with mDNS (multicast DNS, the `.local` names
+of Bonjour and Avahi) and can be changed with `hostname` in `loader.ini`; Windows 10 and later, macOS,
+iOS and Linux with Avahi resolve it, while some Android versions and networks that block multicast
+do not: then use the address.
+ESC, F12 or Ctrl+Alt+Delete go back to the menu.
+
+<img src="docs/images/wifi.png" width="480" alt="WiFi transfer screen">
+
+The page has one tab per emulator and works on the folders of the card:
+- **Upload** `.bin` and `.zip` files (choose them or drop them on the page), optionally into a
+  subfolder. Each file is written as `<name>.upload`, checked (an app image, or a zip with a `.bin`
+  the loader can read) and only then renamed, replacing the old file if confirmed. The date of the
+  original file is kept, so the loader notices a replaced image. Partial files of an interrupted
+  transfer are deleted the next time the app starts.
+- **Download**, **rename** (also into another folder, up to three levels) and **delete**. Empty
+  folders are removed.
+- **Zip files** open as a subtree with the files inside. Each one can be downloaded (decompressed
+  as it is sent), renamed or deleted: the zip is copied to a new file with that change, the other
+  entries untouched (their compressed data is not decompressed), and replaces the old one; a zip
+  left empty is deleted.
+
+<img src="docs/images/web-zip.png" width="640" alt="Entries of a zip">
+
+<img src="docs/images/web.png" width="640" alt="Web page">
+
+### Updates over WiFi
+The *Loader and network app* part of the page shows both versions and takes the files of the
+releases: `loader-update-<version>.bin` or `network-<version>.bin` (the page reads the version from
+the file and asks first; older versions are accepted too).
+- **Loader**: the file is saved as `/.loader/loader.bin` and checked whole (image header, segments
+  and the SHA-256 that ESP-IDF appends) before the loader partition is touched; then only the
+  sectors that differ are written, the result is verified and the new loader starts when the WiFi
+  screen is left. Writing takes a few seconds: do not switch the board off meanwhile. If it is cut
+  short and a reset brings the network app up, it writes the loader again from `loader.bin`; after
+  a power cut the board may start the emulator instead, and the loader has to be written by USB.
+- **Network app**: it cannot overwrite itself, so the file becomes `/.loader/network.bin` and the
+  board restarts; the loader installs it and starts it at once (marker `/.loader/network.start`),
+  and the page waits for it and reloads the versions.
+
+**Network.** The first time, and with N, the screen lists the networks around; Enter on one asks for
+its password, typed with the PS/2 keyboard (Tab shows or hides it, F2 changes the keyboard layout).
+*Other network* is for hidden networks: its name is typed too. *Own network* starts an access point
+`retroespmachine-XXXX` (WPA2) for places without WiFi; its password is generated, saved as
+`ap_password` and shown on the screen, and the page is at `http://192.168.4.1`. The choice is saved
+in `loader.ini` (`wifi_ssid`, `wifi_password`, `wifi_mode`), where it can also be written by hand;
+names with characters other than plain ASCII can only be written there.
+
+<img src="docs/images/networks.png" width="480" alt="List of networks">
+
+**Safety.** The page has no password: anyone on the same network can change the files of the card,
+so use it on your own network or the own network of the board. The WiFi password is stored in plain
+text in `loader.ini`. The network app does not use the NVS partition (WiFi and radio calibration data
+stay in memory), so the settings of the loaded emulator are not touched.
+
+**How it runs.** The network app (`network/`) is a separate ESP-IDF app in `esp1`. W installs it
+from `/.loader/network.bin` when that file is another build, points otadata to it and restarts;
+leaving it, or any reset, comes back to the loader, which points otadata to the emulator again.
+`esp1` is also where an emulator writes its own updates: if the loaded emulator runs from there, its
+settings and image are saved to the card first, and booting it again flashes the saved image.
+
+API, used by the page (paths relative to `/.loader/firmwares`):
+
+| Request | Use |
+|---|---|
+| `GET /api/info` | version, language, free space, emulators |
+| `GET /api/list?emu=<emulator>` | files of an emulator, with the entries of each zip |
+| `POST /api/upload?path=<path>&mtime=<seconds>[&replace=1]` | the body is the file |
+| `GET /api/download?path=<path>[&entry=<name>]` | the file, or an entry of a zip decompressed |
+| `POST /api/rename?path=<path>&to=<path>` | rename or move |
+| `POST /api/rename?path=<zip>&entry=<name>&to=<name>` | rename an entry of a zip |
+| `POST /api/delete?path=<path>[&entry=<name>]` | delete a file, or an entry of a zip |
+| `GET /api/log` | `/loader.old.log` and `/loader.log` (with `log=1`), for diagnosis |
+| `POST /api/system?mtime=<seconds>` | the body is `loader-update-<version>.bin` or `network-<version>.bin` |
 
 ## Video modes
 The loader uses the video modes of CPCESP 1.0: the same numbers, the same keys to hold at power on and
@@ -173,7 +323,8 @@ Each emulator keeps its settings in the NVS partition, in a namespace of its own
 |---|---|---|
 | ESPectrum | 1.1 to 1.4.x | `storage` |
 | ESPectrum | 1.5 | `espectrum` |
-| CPCESP | 0.84.1 and later | `cpcesp` |
+| CPCESP | 0.84.1 to 0.90.pr4 | `storage` |
+| CPCESP | 0.90.pr5 and later | `cpcesp` |
 | MSPX | all | `espectrum` |
 
 ### Value written for each loader mode
@@ -229,7 +380,12 @@ every option.
 | `filter` | `all`, `stable`, `rc`, `prerelease`, `beta`, `alpha` | `all` |
 | `verify` | 1 checks the SHA-256 fingerprint of each image | 0 |
 | `sd_khz` | SD card clock in kHz, 400 to 40000; 19000 is the value ESPectrum uses | 19000 |
-| `log` | 1 writes `/loader.log` | 0 |
+| `log` | 1 writes `/loader.log` (the network app too) | 0 |
+| `wifi_ssid`, `wifi_password` | network to join; the value is everything after `=`, `;` and `#` included | empty |
+| `wifi_mode` | `station` (join `wifi_ssid`) or `ap` (own network) | `station` |
+| `ap_password` | password of the own network, 8 to 63 characters; generated if empty | empty |
+| `hostname` | name on the network, announced with mDNS: `http://<hostname>.local` | `retroespmachine` |
+| `keyboard` | layout for typing: `us`, `uk`, `es`, `it`, `fr`, `de`, `be`, `no` (empty: from the language) | empty |
 
 ## Saved settings
 - Before flashing another version, the NVS partition of the running emulator is saved to
@@ -247,9 +403,10 @@ Flashing reads the image once, from start to end, and writes only the flash sect
 from it; when the first sector of a 64 KB block changes, the whole block is erased.
 
 ## Fingerprints
-With `verify=1` the loader computes the SHA-256 of each image while the menu waits for keys (the
-selected version first), caches it in `/.loader/cache/sha256.cache` and compares it with a database built
-into the firmware ([`tools/firmware_db.csv`](tools/firmware_db.csv)).
+The loader computes the SHA-256 of each image while the menu waits for keys (the selected version
+first), caches it in `/.loader/cache/sha256.cache` and compares it with a database built into the
+firmware ([`tools/firmware_db.csv`](tools/firmware_db.csv)). With *Verify firmwares* (`verify=1`) the
+result is shown next to the version.
 
 The database holds 54 confirmed images: the ESPectrum releases on GitHub, CPCESP 0.84.1 and 0.85
 (repository CPCESP_alpha), CPCESP 1.0 and MSPX 0.1 alpha from the web pages, and the pre-releases
@@ -259,11 +416,10 @@ confirms them.
 
 | Mark | Meaning |
 |---|---|
-| verified | a confirmed copy: official download, or an image supplied for this project |
-| known | added with `tools/make_db.py add`, not confirmed yet |
-| unknown | not in the database |
-| does not match | the name or the folder says a version of the database, but the contents differ; the loader asks before booting it |
-| checking | not computed yet |
+| green tick | verified: a confirmed copy (official download, or an image supplied for this project) |
+| amber tick | known: added with `tools/make_db.py add`, not confirmed yet |
+| red cross | not verified: not in the database, or the name or the folder says a version of the database but the contents differ (the loader asks before booting it) |
+| grey dots | not computed yet |
 
 A file in the database is shown with its real version, whatever its name.
 
@@ -285,7 +441,7 @@ A file in the database is shown with its real version, whatever its name.
     0x220000  +----------------+---------+
               | loader         |  512 KB | this menu (factory partition)
     0x2A0000  +----------------+---------+
-              | esp1           | 1344 KB | spare slot, for updates made by an emulator
+              | esp1           | 1344 KB | network app (W), or an update made by an emulator
     0x3F0000  +----------------+---------+
               | ldrstate       |   64 KB | what is loaded in esp0
     0x400000  +----------------+---------+
@@ -303,7 +459,8 @@ ESP-IDF 4.4.8 with Arduino-ESP32 2.0.17 and FabGL as components:
     git -C components/fabgl apply ../../patches/fabgl-keyboard-boot-keys.patch
     npm install playwright && npx playwright install chromium
     node tools/make_assets.js
-    idf.py build
+    idf.py build                 # the loader
+    idf.py -C network build      # the network app, network/build/loader-network.bin
 
 - `patches/fabgl-keyboard-boot-keys.patch` removes the "set scancode set 2" command FabGL sends after
   resetting the keyboard; many keyboards forget the keys held down after it (ESPectrum's FabGL does
@@ -311,6 +468,8 @@ ESP-IDF 4.4.8 with Arduino-ESP32 2.0.17 and FabGL as components:
 - `tools/make_assets.js` downloads the logos and flags from the official sites and writes
   `main/generated/assets.inc`. They belong to their authors and only appear in this repository in
   the screenshots of `docs/images`; without them the firmware builds and the menu shows text.
+- The network app shares the sources of `main/` and adds `network/sdkconfig.defaults` (no WiFi data
+  in NVS, smaller WiFi buffers). Its page is `network/main/page.html`, built into the app.
 - `sdkconfig.defaults` selects newlib-nano formatting, no IDF log or error name strings and silent
   assertions, to keep the image small.
 - Releases are built by the GitHub Actions workflow `.github/workflows/release.yml` (Actions ->
@@ -320,7 +479,7 @@ ESP-IDF 4.4.8 with Arduino-ESP32 2.0.17 and FabGL as components:
   run ("Release 1.0.0") and must match `version.txt`. An existing release is only rebuilt with the
   `replace` option.
 - `tests/run.sh` builds the parts that do not depend on the ESP32 (catalogue, `loader.ini`, card
-  storage, flash writing, fingerprints, video modes, zip reading) for the PC and runs them, with the
+  storage, flash writing, fingerprints, video modes, zip reading, file names of the web page) for the PC and runs them, with the
   copy of miniz in ESP-IDF for inflate and zips made by `tests/make_zips.py`. It uses `c++`, or
   `CXX="python -m ziglang c++"` after `pip install ziglang`.
 
@@ -330,20 +489,59 @@ ESP-IDF 4.4.8 with Arduino-ESP32 2.0.17 and FabGL as components:
 | `tools/check_firmware.py <files or folders>` | which emulator images (`.bin`, or inside `.zip`) fit the emulator slot |
 | `tools/video_modes.py <files or folders>` | prints the video mode table, size and SHA-256 of each image (`.bin`, or inside `.zip`) |
 | `tools/make_db.py add <folders>` | adds images to the fingerprint database; `tools/make_db.py` regenerates `main/firmware_db.inc` |
-| `tools/preview.js` | renders the menu screens into `out/preview` (the images in `docs/images` come from it) |
+| `tools/preview.js` | renders the menu and WiFi screens into `out/preview` (the images in `docs/images` come from it) |
+| `tools/web_preview.js [language]` | serves the web page with a simulated API, tests uploads, renames and deletions in a browser and saves `out/preview/web-<language>.png` |
 | `tools/demo_preview.sh` | renders frames of the thanks screen into `out/preview/demo.png` |
 | `tools/release_notes.py <version>` | prints the section of `CHANGELOG.md` for a version |
 
 ## Limitations
 - `esp1` has 1344 KB, so the update function of the emulators does not fit for ESPectrum and CPCESP
-  images larger than that. To update, add the new image to the card.
+  images larger than that. To update, add the new image to the card (or send it over WiFi). An
+  update made by an emulator replaces the network app, which W installs again from the card.
+- WiFi transfer uses 2.4 GHz networks (the ESP32 has no 5 GHz radio).
 - ESPectrum 1.0 and earlier cannot run with this partition layout.
 - The menu only reads the PS/2 keyboard on the first port.
+
+## Licenses
+This project is licensed under the GNU General Public License version 3 ([`LICENSE`](LICENSE)).
+
+Software built into the firmware:
+
+| Component | Use | License |
+|---|---|---|
+| [ESP-IDF](https://github.com/espressif/esp-idf) 4.4.8 | framework of both apps; `bootloader_components/main` is based on its bootloader | Apache 2.0 |
+| [FabGL](https://github.com/fdivitto/FabGL) (commit 484eeac) | VGA output, fonts, PS/2 keyboard; patched by `patches/fabgl-keyboard-boot-keys.patch` | GPL v3 |
+| [Arduino-ESP32](https://github.com/espressif/arduino-esp32) 2.0.17 | needed by FabGL | LGPL 2.1 |
+| mbedTLS, lwIP, FatFs, wpa_supplicant, mDNS, esp_http_server (in ESP-IDF) | TLS support, network stack, card file system, WiFi, `.local` name, web server | Apache 2.0, BSD 3-clause, FatFs (BSD style), BSD, Apache 2.0, Apache 2.0 |
+| tinfl / miniz (in the ESP32 ROM; for the PC tests, the copy in ESP-IDF's esptool) | inflate of zip entries | MIT |
+
+Code written after other projects:
+
+| Source | What | License |
+|---|---|---|
+| [ESPectrum](https://github.com/EremusOne/ZX-ESPectrum-IDF) | board detection, reading the ZX Spectrum membrane (shift register and MCP23017), the hard reset used to start the emulators, SD card clock setting | GPL v3 |
+| CPCESP, ESPectrum and MSPX images | video mode tables, NVS namespaces and keys (read from the official images, `tools/video_modes.py`) | facts about the images; the images are not included |
+
+Tools, only to build, test or make the screenshots (not in the firmware):
+
+| Tool | Use | License |
+|---|---|---|
+| [esptool](https://github.com/espressif/esptool) | merging the release images | GPL v2 |
+| [Playwright](https://github.com/microsoft/playwright) and Chromium | artwork, screenshots, web page tests | Apache 2.0, BSD 3-clause |
+| [Zig](https://ziglang.org) (`ziglang` package) | C++ compiler of the PC tests in the release workflow | MIT |
+| GitHub Actions: `actions/checkout`, `actions/setup-node`, `softprops/action-gh-release` | release workflow | MIT |
+
+Artwork: the logos of RetroESPMachine and CPCESP and the flags are downloaded from
+[retroespmachine.com](https://www.retroespmachine.com), and the ESPectrum logo from
+[zxespectrum.speccy.org](https://zxespectrum.speccy.org), by `tools/make_assets.js` when building;
+the MSPX logo is drawn by the script after the original. They belong to their authors and appear in
+this repository only in the screenshots of `docs/images`.
+The firmware fingerprint database (`tools/firmware_db.csv`) holds SHA-256 digests of the emulator
+images, not the images.
 
 ## Thanks
 To Eremus, author of ESPectrum, CPCESP and MSPX: this loader only exists because of his work. And to
 everyone who helped build them, the patrons, donors, beta testers and the RetroESPMachine community.
 The C key shows a small demo dedicated to them (`main/demo.cpp`).
 
-`bootloader_components/main` is based on the ESP-IDF bootloader (Apache 2.0). Emulator images are
-not included.
+Emulator images are not included.

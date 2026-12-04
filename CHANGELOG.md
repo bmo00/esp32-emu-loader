@@ -1,17 +1,32 @@
 # Changelog
 
-## [1.1.0] - unreleased
+## [1.1.0] - 2026-12-04
 
 ### Added
-- Firmware images in `.zip` files, alone or several in one file: each `.bin` inside is a version,
-  decompressed while it is flashed (inflate from the ESP32 ROM, about 44 KB of memory). Stored and
-  deflate entries; encrypted entries and ZIP64 are listed as not compatible.
-- Fingerprints, compatibility and saved settings of an image in a zip are those of its `.bin`.
-- `check_firmware.py`, `video_modes.py` and `make_db.py add` read zips too.
+- **Zip files**: emulator images can be kept in `.zip` files, alone or several in one file. Each
+  `.bin` inside is a version, decompressed while it is flashed.
+- **Network app** (W key): a web page to upload, download, rename and delete firmware files, also
+  the `.bin` files inside a zip, without taking the card out, and to update the loader and the
+  network app itself. Every transfer is checked (CRC32 of what is sent and of what the card holds).
+  It joins a WiFi network chosen on the screen (hidden ones too) or starts an own one.
+- **Board detection**: Lilygo TTGO VGA32, ESPectrum (with or without PSRAM), ESPectrum+, Olimex
+  ESP32-SBC-FabGL and RobGo-RG+, shown in the menu. Versions that cannot run on the board are marked:
+  old partition layout, PSRAM needed on a board without it, or no support for the ESPectrum+
+  keyboard.
+- **Keyboards**: the ZX Spectrum membrane keyboard of the ESPectrum and ESPectrum+ boards works
+  together with a PS/2 keyboard, and the screens name its keys (BREAK, EDIT).
+- **Options**: auto boot time, time on each mode of the video search and position of the picture in
+  the CRT modes can be changed on the options screen, without editing `loader.ini`.
 
 ### Changed
-- Flashing reads the image once, forwards, and no longer needs a 64 KB buffer: when the first sector
-  of a 64 KB block changes the whole block is erased, otherwise single sectors.
+- The messages while a version is flashed say what is flashed and from where (zip, copy saved by
+  the emulator), and long file names use two lines.
+- The fingerprint check is shown as a mark (green tick, red cross) instead of a word.
+- The filter shows only the versions of the chosen kind; the cards count them.
+
+### Fixed
+- Video mode of CPCESP up to 0.90.pr4, which keeps its settings in another place than later
+  versions: those versions started in VGA, out of sync on a CRT.
 
 ## [1.0.0] - 2026-12-04
 
