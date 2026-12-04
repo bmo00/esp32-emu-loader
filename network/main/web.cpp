@@ -586,7 +586,8 @@ static esp_err_t githubTest(httpd_req_t * r) {
 }
 
 static std::string offersJson() {
-  ScanResult res = updatesResult();
+  ScanResult res;
+  if (updatesState() != SCAN_RUNNING) res = updatesResult();  // while it runs: only its steps
   std::string s = "{\"running\":" + std::string(updatesState() == SCAN_RUNNING ? "true" : "false") + ",\"fresh\":" +
                   decimal(res.fresh) + ",\"offers\":[";
   for (size_t i = 0; i < res.offers.size(); ++i) {
@@ -599,13 +600,23 @@ static std::string offersJson() {
   }
   s += "],\"errors\":[";
   for (size_t i = 0; i < res.errors.size(); ++i) s += std::string(i ? "," : "") + jsonString(res.errors[i]);
+  // the steps of the search running (or of the last one)
+  static const char * const STEP_KEY[] = { "waiting", "working", "done", "failed" };
+  s += "],\"steps\":[";
+  std::vector<ScanStep> steps = updatesSteps();
+  for (size_t i = 0; i < steps.size(); ++i)
+    s += std::string(i ? "," : "") + "{\"what\":\"" + (steps[i].kind == TARGET_COUNT ? "clock" : TARGET_KEY[steps[i].kind]) +
+         "\",\"repo\":" + jsonString(steps[i].repo) + ",\"state\":\"" + STEP_KEY[steps[i].state] + "\",\"bytes\":" +
+         decimal(steps[i].bytes) + ",\"offers\":" + decimal(steps[i].offers) + ",\"fresh\":" + decimal(steps[i].fresh) + "}";
   return s + "]}";
 }
 
 static esp_err_t versionsScan(httpd_req_t * r) {
-  // peek=1: what was found already, without searching
+  // peek=1: what was found already (and the steps of a search running), without searching
   if (query(r, "peek") == "1") return json(r, offersJson());
   if (query(r, "cached") != "1" || updatesState() == SCAN_NONE) updatesScan();
+  // start=1: answers at once; the page follows the search with peek=1
+  if (query(r, "start") == "1") return json(r, offersJson());
   while (updatesState() == SCAN_RUNNING) vTaskDelay(pdMS_TO_TICKS(200));
   return json(r, offersJson());
 }

@@ -200,7 +200,7 @@ function options(s, sel, values, crt = false) {
     if (i === sel) s.box(12, y - 4, 296, 17, DARK, CYAN);
     let v;
     if (i === 0) {
-      s.image(24, y - 3, img(`flag_${s.lang}`));
+      s.image(24, y - 2, img(`flag_${s.lang}`));
       s.text(56, y + 1, s.tr('S_OPT_LANGUAGE'), WHITE, true);
       v = NAMES[s.lang];
     } else if (i <= 4) {
@@ -248,6 +248,30 @@ function netFrame(s) {
   s.centered(160, 226, 'www.retroespmachine.com', CYAN, true);
   versionLabel(s);
 }
+// NetUi::searching: the steps of a search on GitHub
+function searching(s, steps) {
+  netFrame(s);
+  s.fill(0, 48, 320, 13, BLACK);
+  s.centered(160, 48, s.tr('N_SEARCHING'), AMBER);
+  s.box(20, 64, 280, 150, BLACK, [85, 85, 85]);
+  const TITLE = { clock: s.tr('N_SCAN_CLOCK'), loader: 'Loader', espectrum: 'ESPectrum', cpcesp: 'CPCESP', mspx: 'MSPX' };
+  steps.forEach(([what, repo, text, color], i) => {
+    const y = 70 + i * 29;
+    s.text(30, y, TITLE[what], WHITE);
+    s.text(286 - text.length * 8, y, text, color);
+    s.text(30, y + 14, repo, GREY, true);
+  });
+}
+
+// a download from the versions screen: NetUi::message, then NetUi::transfer
+function download(s, name, percent, line) {
+  netFrame(s);
+  s.centered(160, 110, s.tr('N_DOWNLOADING').replace('%s', name), WHITE);
+  s.box(40, 140, 240, 12, BLACK, WHITE);
+  s.fill(42, 142, Math.floor(236 * percent / 100), 8, GREEN);
+  s.centered(160, 158, line, GREY);
+}
+
 function wifi(s, { ssid, ip, host = 'retroespmachine', receiving, percent, events = [] }) {
   netFrame(s);
   s.centered(160, 212, s.tr('N_HELP'), GREY, true);
@@ -300,6 +324,23 @@ function message(s, str) {
   versionLabel(s);
 }
 
+// Ui::splash and Ui::splashRow: the start-up screen, rows done so far (value '' : still working)
+function splash(s, rows) {
+  const logo = img('logo'), DIMC = [85, 85, 85], stripes = [RED, YELLOW, GREEN, CYAN];
+  stripes.forEach((c, i) => { s.fill(0, i * 2, 320, 2, c); s.fill(0, 216 + i * 2, 320, 2, stripes[3 - i]); });
+  s.image(Math.floor((320 - logo.w) / 2), 14, logo);
+  s.centered(160, 50, s.tr('S_SPLASH_TITLE'), AMBER);
+  s.box(28, 72, 264, 130, BLACK, DIMC);
+  rows.forEach(([label, value, color], row) => {
+    const y = 82 + row * 22, name = s.tr(label), shown = value === '' ? '...' : value;
+    const vx = 280 - shown.length * 8, dx = 40 + name.length * 8 + 8;
+    s.text(40, y, name, WHITE);
+    if (vx - 8 > dx) s.text(dx, y, '.'.repeat(Math.floor((vx - 8 - dx) / 8)), DIMC);
+    s.text(vx, y, shown, value === '' ? AMBER : color || GREEN);
+  });
+  versionLabel(s);
+}
+
 // versions on GitHub (U key of the network app), as NetUi::chooseOffer
 function versions(s, offers, sel) {
   s.fill(0, 0, 320, 240, BLACK);
@@ -318,6 +359,14 @@ function versions(s, offers, sel) {
 }
 
 const shots = [
+  ['12-searching-es', 'es', s => searching(s, [['clock', 'pool.ntp.org', 'OK', GREEN],
+    ['loader', 'bmo00/loader-retroespmachine', '2 nuevas de 7', GREEN], ['espectrum', 'EremusOne/ESPectrum', 'recibiendo 46 KB', AMBER],
+    ['cpcesp', 'EremusOne/CPCESP_alpha', 'en espera', GREY]])],
+  ['13-download-es', 'es', s => download(s, 'ESPectrum.1.4.15.bin', 38, '620 KB / 1.5 MB   124 KB/s')],
+  ['0-splash-es', 'es', s => splash(s, [['S_SPLASH_CARD', '16 GB'], ['S_SPLASH_BOARD', 'TTGO VGA32', CYAN],
+    ['S_SPLASH_VIDEO', 'CRT 384x288 50Hz', CYAN], ['S_SPLASH_EMULATORS', '3'], ['S_SPLASH_VERSIONS', '54']])],
+  ['0-splash-reading-fr', 'fr', s => splash(s, [['S_SPLASH_CARD', '16 GB'], ['S_SPLASH_BOARD', 'TTGO VGA32', CYAN],
+    ['S_SPLASH_VIDEO', 'VGA 640x480 60Hz', CYAN], ['S_SPLASH_EMULATORS', '']])],
   ['readme-versions', 'en', s => versions(s, [['Loader', '1.2.0', 'new'], ['Network', '1.2.0', 'new'], ['Loader', '1.1.0', 'installed'],
     ['ESPectrum', '1.4.15', 'new'], ['ESPectrum', '1.4.11', 'on_card'], ['ESPectrum', '1.3.2', 'on_card'], ['CPCESP', '0.85', 'on_card'],
     ['CPCESP', '0.84.1', 'new']], 3)],

@@ -29,6 +29,9 @@ button.tree { background: none; border: 0; color: #ddd; font: inherit; padding: 
 tr.entry td:first-child { padding-left: 28px; color: #bbb; }
 tr.entry td:first-child::before { content: "\2514 "; color: #666; }
 .bad { color: #f55; }
+.ok { color: #5d5; }
+.dim { color: #888; }
+table.steps td { padding: 2px 12px 2px 0; }
 #queue div { margin: 4px 0; }
 progress { width: 100%; height: 10px; }
 #github { margin-top: 28px; padding-top: 12px; border-top: 1px solid #333; }
@@ -78,7 +81,7 @@ footer a { color: #0ff; }
 <footer><a href="https://www.retroespmachine.com">www.retroespmachine.com</a></footer>
 <script>
 const T = {
-  en: { vtitle: 'Versions on GitHub', vhint: 'Releases of the repositories of loader.ini (update_repo, repo_espectrum, repo_cpcesp, repo_mspx), downloaded and checked by the board.', vscan: 'Look for versions', vall: 'Get all the new ones', vsearching: 'Looking...', vnone: 'No versions found', vget: 'Get', vinstall: 'Install', vagain: 'Again', v_new: 'new', v_on_card: 'on the card', v_installed: 'installed', v_older: 'older', vversion: 'Version', vfile: 'File', vfrom: 'From', vstatus: 'State', vdone: '%1 saved', vloader: 'Loader %1 installed. It starts when you leave the WiFi screen.', e_sha256: 'the file does not match its SHA-256 on GitHub', e_download: 'download failed', loader_t: 'Loader', network_t: 'Network app',
+  en: { vtitle: 'Versions on GitHub', vhint: 'Releases of the repositories of loader.ini (update_repo, repo_espectrum, repo_cpcesp, repo_mspx), downloaded and checked by the board.', vscan: 'Look for versions', vall: 'Get all the new ones', vsearching: 'Looking...', vclock: 'Clock', vwaiting: 'waiting', vconnecting: 'connecting...', vreceiving: 'receiving %1', vfound: '%1 versions, %2 new', vnothing: '%1 versions, none new', verr: 'error', vnone: 'No versions found', vget: 'Get', vinstall: 'Install', vagain: 'Again', v_new: 'new', v_on_card: 'on the card', v_installed: 'installed', v_older: 'older', vversion: 'Version', vfile: 'File', vfrom: 'From', vstatus: 'State', vdone: '%1 saved', vloader: 'Loader %1 installed. It starts when you leave the WiFi screen.', e_sha256: 'the file does not match its SHA-256 on GitHub', e_download: 'download failed', loader_t: 'Loader', network_t: 'Network app',
         board: 'board %1', unknown: 'unknown',
         e_crc_net: 'the file arrived damaged (CRC32), send it again', e_crc_card: 'the copy on the card does not match (CRC32): card error, try again', e_crc_zip: 'the file inside the zip is damaged (CRC32)', verified: 'checked',
         newentry: 'New name inside the zip (folders allowed):', inzip: '%1 files inside', e_zipedit: 'the zip could not be changed (name taken?)',
@@ -88,7 +91,7 @@ const T = {
         sure: 'Delete %1?', replace: '%1 already exists. Replace it?', done: 'done', error: 'Error',
         e_path: 'name not allowed (.bin or .zip, up to 3 folders)', e_exists: 'already exists', e_space: 'not enough space on the card',
         e_content: 'not a firmware image', e_zip: 'the zip has no .bin the loader can read', e_missing: 'not found', e_write: 'could not write to the card', e_net: 'connection lost' },
-  es: { vtitle: 'Versiones en GitHub', vhint: 'Releases de los repositorios de loader.ini (update_repo, repo_espectrum, repo_cpcesp, repo_mspx), descargadas y comprobadas por la placa.', vscan: 'Buscar versiones', vall: 'Descargar todas las nuevas', vsearching: 'Buscando...', vnone: 'No se encontraron versiones', vget: 'Descargar', vinstall: 'Instalar', vagain: 'Otra vez', v_new: 'nueva', v_on_card: 'en la tarjeta', v_installed: 'instalada', v_older: 'anterior', vversion: 'Versión', vfile: 'Fichero', vfrom: 'Origen', vstatus: 'Estado', vdone: '%1 guardado', vloader: 'Loader %1 instalado. Arranca al salir de la pantalla WiFi.', e_sha256: 'el fichero no coincide con su SHA-256 de GitHub', e_download: 'falló la descarga', loader_t: 'Loader', network_t: 'App de red',
+  es: { vtitle: 'Versiones en GitHub', vhint: 'Releases de los repositorios de loader.ini (update_repo, repo_espectrum, repo_cpcesp, repo_mspx), descargadas y comprobadas por la placa.', vscan: 'Buscar versiones', vall: 'Descargar todas las nuevas', vsearching: 'Buscando...', vclock: 'Hora', vwaiting: 'en espera', vconnecting: 'conectando...', vreceiving: 'recibiendo %1', vfound: '%1 versiones, %2 nuevas', vnothing: '%1 versiones, ninguna nueva', verr: 'error', vnone: 'No se encontraron versiones', vget: 'Descargar', vinstall: 'Instalar', vagain: 'Otra vez', v_new: 'nueva', v_on_card: 'en la tarjeta', v_installed: 'instalada', v_older: 'anterior', vversion: 'Versión', vfile: 'Fichero', vfrom: 'Origen', vstatus: 'Estado', vdone: '%1 guardado', vloader: 'Loader %1 instalado. Arranca al salir de la pantalla WiFi.', e_sha256: 'el fichero no coincide con su SHA-256 de GitHub', e_download: 'falló la descarga', loader_t: 'Loader', network_t: 'App de red',
         board: 'placa %1', unknown: 'desconocida',
         e_crc_net: 'el fichero llegó dañado (CRC32), vuelve a enviarlo', e_crc_card: 'la copia en la tarjeta no coincide (CRC32): error de la tarjeta, inténtalo otra vez', e_crc_zip: 'el fichero dentro del zip está dañado (CRC32)', verified: 'comprobado',
         newentry: 'Nombre nuevo dentro del zip (se admiten carpetas):', inzip: '%1 ficheros dentro', e_zipedit: 'no se pudo cambiar el zip (¿nombre repetido?)',
@@ -98,7 +101,7 @@ const T = {
         sure: '¿Borrar %1?', replace: '%1 ya existe. ¿Reemplazarlo?', done: 'hecho', error: 'Error',
         e_path: 'nombre no válido (.bin o .zip, hasta 3 carpetas)', e_exists: 'ya existe', e_space: 'no hay sitio en la tarjeta',
         e_content: 'no es una imagen de firmware', e_zip: 'el zip no tiene ningún .bin que el loader pueda leer', e_missing: 'no existe', e_write: 'no se pudo escribir en la tarjeta', e_net: 'conexión perdida' },
-  pt: { vtitle: 'Versões no GitHub', vhint: 'Releases dos repositórios do loader.ini (update_repo, repo_espectrum, repo_cpcesp, repo_mspx), descarregadas e verificadas pela placa.', vscan: 'Procurar versões', vall: 'Descarregar todas as novas', vsearching: 'A procurar...', vnone: 'Nenhuma versão encontrada', vget: 'Descarregar', vinstall: 'Instalar', vagain: 'Outra vez', v_new: 'nova', v_on_card: 'no cartão', v_installed: 'instalada', v_older: 'anterior', vversion: 'Versão', vfile: 'Ficheiro', vfrom: 'Origem', vstatus: 'Estado', vdone: '%1 guardado', vloader: 'Loader %1 instalado. Arranca ao sair do ecrã WiFi.', e_sha256: 'o ficheiro não confere com o SHA-256 do GitHub', e_download: 'falhou a descarga', loader_t: 'Loader', network_t: 'App de rede',
+  pt: { vtitle: 'Versões no GitHub', vhint: 'Releases dos repositórios do loader.ini (update_repo, repo_espectrum, repo_cpcesp, repo_mspx), descarregadas e verificadas pela placa.', vscan: 'Procurar versões', vall: 'Descarregar todas as novas', vsearching: 'A procurar...', vclock: 'Hora', vwaiting: 'em espera', vconnecting: 'a ligar...', vreceiving: 'a receber %1', vfound: '%1 versões, %2 novas', vnothing: '%1 versões, nenhuma nova', verr: 'erro', vnone: 'Nenhuma versão encontrada', vget: 'Descarregar', vinstall: 'Instalar', vagain: 'Outra vez', v_new: 'nova', v_on_card: 'no cartão', v_installed: 'instalada', v_older: 'anterior', vversion: 'Versão', vfile: 'Ficheiro', vfrom: 'Origem', vstatus: 'Estado', vdone: '%1 guardado', vloader: 'Loader %1 instalado. Arranca ao sair do ecrã WiFi.', e_sha256: 'o ficheiro não confere com o SHA-256 do GitHub', e_download: 'falhou a descarga', loader_t: 'Loader', network_t: 'App de rede',
         board: 'placa %1', unknown: 'desconhecida',
         e_crc_net: 'o ficheiro chegou danificado (CRC32), envie de novo', e_crc_card: 'a cópia no cartão não confere (CRC32): erro do cartão, tente de novo', e_crc_zip: 'o ficheiro dentro do zip está danificado (CRC32)', verified: 'verificado',
         newentry: 'Nome novo dentro do zip (pastas permitidas):', inzip: '%1 ficheiros dentro', e_zipedit: 'não foi possível alterar o zip (nome repetido?)',
@@ -108,7 +111,7 @@ const T = {
         sure: 'Apagar %1?', replace: '%1 já existe. Substituir?', done: 'feito', error: 'Erro',
         e_path: 'nome inválido (.bin ou .zip, até 3 pastas)', e_exists: 'já existe', e_space: 'sem espaço no cartão',
         e_content: 'não é uma imagem de firmware', e_zip: 'o zip não tem nenhum .bin que o loader possa ler', e_missing: 'não existe', e_write: 'não foi possível escrever no cartão', e_net: 'ligação perdida' },
-  it: { vtitle: 'Versioni su GitHub', vhint: 'Release dei repository di loader.ini (update_repo, repo_espectrum, repo_cpcesp, repo_mspx), scaricate e verificate dalla scheda.', vscan: 'Cerca versioni', vall: 'Scarica tutte le nuove', vsearching: 'Ricerca...', vnone: 'Nessuna versione trovata', vget: 'Scarica', vinstall: 'Installa', vagain: 'Di nuovo', v_new: 'nuova', v_on_card: 'sulla scheda', v_installed: 'installata', v_older: 'precedente', vversion: 'Versione', vfile: 'File', vfrom: 'Origine', vstatus: 'Stato', vdone: '%1 salvato', vloader: 'Loader %1 installato. Si avvia uscendo dalla schermata WiFi.', e_sha256: 'il file non coincide con il suo SHA-256 su GitHub', e_download: 'download non riuscito', loader_t: 'Loader', network_t: 'App di rete',
+  it: { vtitle: 'Versioni su GitHub', vhint: 'Release dei repository di loader.ini (update_repo, repo_espectrum, repo_cpcesp, repo_mspx), scaricate e verificate dalla scheda.', vscan: 'Cerca versioni', vall: 'Scarica tutte le nuove', vsearching: 'Ricerca...', vclock: 'Ora', vwaiting: 'in attesa', vconnecting: 'connessione...', vreceiving: 'ricezione %1', vfound: '%1 versioni, %2 nuove', vnothing: '%1 versioni, nessuna nuova', verr: 'errore', vnone: 'Nessuna versione trovata', vget: 'Scarica', vinstall: 'Installa', vagain: 'Di nuovo', v_new: 'nuova', v_on_card: 'sulla scheda', v_installed: 'installata', v_older: 'precedente', vversion: 'Versione', vfile: 'File', vfrom: 'Origine', vstatus: 'Stato', vdone: '%1 salvato', vloader: 'Loader %1 installato. Si avvia uscendo dalla schermata WiFi.', e_sha256: 'il file non coincide con il suo SHA-256 su GitHub', e_download: 'download non riuscito', loader_t: 'Loader', network_t: 'App di rete',
         board: 'scheda %1', unknown: 'sconosciuta',
         e_crc_net: 'il file è arrivato danneggiato (CRC32), invialo di nuovo', e_crc_card: 'la copia sulla scheda non coincide (CRC32): errore della scheda, riprova', e_crc_zip: 'il file nello zip è danneggiato (CRC32)', verified: 'verificato',
         newentry: 'Nuovo nome nello zip (cartelle ammesse):', inzip: '%1 file all\'interno', e_zipedit: 'impossibile modificare lo zip (nome già usato?)',
@@ -118,7 +121,7 @@ const T = {
         sure: 'Eliminare %1?', replace: '%1 esiste già. Sostituirlo?', done: 'fatto', error: 'Errore',
         e_path: 'nome non valido (.bin o .zip, fino a 3 cartelle)', e_exists: 'esiste già', e_space: 'spazio insufficiente sulla scheda',
         e_content: 'non è un\'immagine firmware', e_zip: 'lo zip non contiene un .bin leggibile dal loader', e_missing: 'non trovato', e_write: 'impossibile scrivere sulla scheda', e_net: 'connessione persa' },
-  fr: { vtitle: 'Versions sur GitHub', vhint: 'Releases des dépôts de loader.ini (update_repo, repo_espectrum, repo_cpcesp, repo_mspx), téléchargées et vérifiées par la carte.', vscan: 'Chercher des versions', vall: 'Télécharger toutes les nouvelles', vsearching: 'Recherche...', vnone: 'Aucune version trouvée', vget: 'Télécharger', vinstall: 'Installer', vagain: 'À nouveau', v_new: 'nouvelle', v_on_card: 'sur la carte', v_installed: 'installée', v_older: 'plus ancienne', vversion: 'Version', vfile: 'Fichier', vfrom: 'Origine', vstatus: 'État', vdone: '%1 enregistré', vloader: 'Loader %1 installé. Il démarre en quittant l\'écran WiFi.', e_sha256: 'le fichier ne correspond pas à son SHA-256 sur GitHub', e_download: 'échec du téléchargement', loader_t: 'Loader', network_t: 'Appli réseau',
+  fr: { vtitle: 'Versions sur GitHub', vhint: 'Releases des dépôts de loader.ini (update_repo, repo_espectrum, repo_cpcesp, repo_mspx), téléchargées et vérifiées par la carte.', vscan: 'Chercher des versions', vall: 'Télécharger toutes les nouvelles', vsearching: 'Recherche...', vclock: 'Heure', vwaiting: 'en attente', vconnecting: 'connexion...', vreceiving: 'réception %1', vfound: '%1 versions, %2 nouvelles', vnothing: '%1 versions, aucune nouvelle', verr: 'erreur', vnone: 'Aucune version trouvée', vget: 'Télécharger', vinstall: 'Installer', vagain: 'À nouveau', v_new: 'nouvelle', v_on_card: 'sur la carte', v_installed: 'installée', v_older: 'plus ancienne', vversion: 'Version', vfile: 'Fichier', vfrom: 'Origine', vstatus: 'État', vdone: '%1 enregistré', vloader: 'Loader %1 installé. Il démarre en quittant l\'écran WiFi.', e_sha256: 'le fichier ne correspond pas à son SHA-256 sur GitHub', e_download: 'échec du téléchargement', loader_t: 'Loader', network_t: 'Appli réseau',
         board: 'carte %1', unknown: 'inconnue',
         e_crc_net: 'le fichier est arrivé abîmé (CRC32), renvoyez-le', e_crc_card: 'la copie sur la carte ne correspond pas (CRC32) : erreur de carte, réessayez', e_crc_zip: 'le fichier dans le zip est abîmé (CRC32)', verified: 'vérifié',
         newentry: 'Nouveau nom dans le zip (dossiers acceptés) :', inzip: '%1 fichiers à l\'intérieur', e_zipedit: 'impossible de modifier le zip (nom déjà pris ?)',
@@ -360,10 +363,36 @@ function showVersions(v) {
   $('vall').onclick = async () => { for (const o of fresh) await getVersion(o, null); };
 }
 
+// the steps of a search running: clock, then each repository with what it is doing
+function showSteps(v) {
+  const box = $('vstate');
+  box.textContent = '';
+  box.append(el('div', L.vsearching));
+  const names = { clock: L.vclock, ...titles, espectrum: 'ESPectrum', cpcesp: 'CPCESP', mspx: 'MSPX' };
+  const table = el('table', undefined, 'steps');
+  for (const s of v.steps) {
+    const r = el('tr');
+    r.append(el('td', names[s.what] || s.what), el('td', s.repo, 'dim'));
+    const text = s.state === 'waiting' ? L.vwaiting : s.state === 'failed' ? L.verr :
+                 s.state === 'working' ? (s.bytes ? tr('vreceiving', size(s.bytes)) : L.vconnecting) :
+                 s.what === 'clock' ? 'OK' : tr(s.fresh ? 'vfound' : 'vnothing', s.offers, s.fresh);
+    r.append(el('td', text, s.state === 'failed' ? 'bad' : s.state === 'done' && s.fresh ? 'ok' : ''));
+    table.append(r);
+  }
+  box.append(table);
+}
+
 async function scanVersions(peek) {
   $('vstate').textContent = L.vsearching;
-  try { showVersions(await api('GET', '/api/github/scan' + (peek ? '?peek=1' : ''), 300000)); }
-  catch (e) { $('vstate').textContent = L.error + ': ' + e.message; }
+  try {
+    let v = await api('GET', '/api/github/scan?' + (peek ? 'peek=1' : 'start=1'), 30000);
+    while (v.running) {
+      showSteps(v);
+      await new Promise(r => setTimeout(r, 1500));
+      v = await api('GET', '/api/github/scan?peek=1', 30000);
+    }
+    showVersions(v);
+  } catch (e) { $('vstate').textContent = L.error + ': ' + e.message; }
 }
 
 async function getVersion(o, button) {

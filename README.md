@@ -259,9 +259,11 @@ that GitHub gives (older releases have none: then only the checks of an upload a
 images are saved to their folder with their official name, and the loader and the network app are
 installed as in [Updates over WiFi](#updates-over-wifi).
 
-- **On the screen**: U opens the list; Enter gets the selected version, R searches again.
-- **On the web page**: *Look for versions*, a button for each version, and *Get all the new ones*
-  for the emulator images.
+- **On the screen**: U opens the list; Enter gets the selected version, R searches again. While it
+  searches, each step shows what it is doing (clock, then each repository: connecting, KB received,
+  how many versions are new), and a download shows its size and speed.
+- **On the web page**: *Look for versions* (with the same steps while it searches), a button for
+  each version, and *Get all the new ones* for the emulator images.
 - With `update_check=start` the search runs when the network app joins the network, and the screen
   says how many versions are new. `update_channel=prerelease` (or *Offer test versions from GitHub* in the options of the loader) also
   offers prereleases; so does a board that runs one already (a version such as 1.2.0-beta1).

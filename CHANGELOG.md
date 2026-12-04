@@ -10,6 +10,10 @@
   screen, *Look for versions* on the web page; optionally a search when the network app starts.
 
 ### Changed
+- Start-up screen: the logo and what is ready (SD card and its size, board, video mode, emulators,
+  versions) instead of "Reading the SD card".
+- The search for versions shows each step on the screen and on the web page (clock, each repository
+  with the KB received and what it found), and a download from the screen its size and speed.
 - Less memory and flash used: the artwork is drawn straight from flash, buffers are reserved only
   while they are used, the CRC32 comes from the ROM and the web page is stored compressed. The
   network app is 40 KB smaller and keeps the 64 colour screen while it downloads over HTTPS.
@@ -20,6 +24,9 @@
 - A version in a zip file was shown as "old layout" for good when it could not be read once (no
   memory to decompress it): it is read again later. Versions marked by mistake are checked again.
 - The fingerprint mark of a version line too long for the box stayed on the screen.
+- The flag of the language went out of its row in the options (now 21x14).
+- A search for versions right after another one could fail to connect for lack of memory: the
+  last result is let go when a new search starts.
 
 ## [1.1.0] - 2026-12-04
 

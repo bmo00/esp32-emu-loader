@@ -105,9 +105,15 @@ static void versionsScreen() {
   int sel = 0;
   for (;;) {
     if (search) {
-      ui.message(N_SEARCHING);
       updatesScan();
-      while (updatesState() == SCAN_RUNNING) vTaskDelay(pdMS_TO_TICKS(100));
+      bool full = true;
+      while (updatesState() == SCAN_RUNNING) {
+        ui.searching(updatesSteps(), full);
+        full = false;
+        vTaskDelay(pdMS_TO_TICKS(200));
+      }
+      ui.searching(updatesSteps(), full);  // how it ended, a moment
+      vTaskDelay(pdMS_TO_TICKS(800));
       search = false;
     }
     PS2.keyboard()->emptyVirtualKeyQueue();
@@ -118,7 +124,13 @@ static void versionsScreen() {
     Offer o = updatesResult().offers[c];
     ui.message(format(NSTRINGS[N_DOWNLOADING][ui.lang], o.asset.c_str()));
     std::string err;
-    GetResult got = updatesGet(c, [](uint32_t done, uint32_t total) { ui.progress(total ? (int)((uint64_t) done * 100 / total) : 0); }, err);
+    int64_t start = esp_timer_get_time() / 1000, shown = 0;
+    GetResult got = updatesGet(c, [&](uint32_t done, uint32_t total) {
+      int64_t now = esp_timer_get_time() / 1000;
+      if (now - shown < 250 && done < total) return;  // four times a second is enough
+      shown = now;
+      ui.transfer(done, total, (int)(now - start));
+    }, err);
     if (got == GET_NETWORK_SAVED) backToMenu();  // the loader installs it and starts it again
     if (got == GET_FAILED) {
       ui.message(format(NSTRINGS[N_GET_FAILED][ui.lang], (o.asset + " (" + err + ")").c_str()), RED);
@@ -200,11 +212,14 @@ extern "C" void app_main() {
     static bool searched = false;
     if (!searched && config.updateCheck == 2 && w.state == WIFI_CONNECTED) { searched = true; updatesScan(); }
     ScanState vs = updatesState();
-    uint32_t vserial = updatesResult().serial * 4 + vs;
+    uint32_t rserial;
+    int fresh;
+    updatesSummary(rserial, fresh);
+    uint32_t vserial = rserial * 4 + vs;
     static uint32_t shownVersions = ~0u;
     if (vserial != shownVersions) { shownVersions = vserial; changed = true; }
     if (full || changed || (a.serial != serial && now >= redraw)) {
-      ui.status(w, config.apPassword, config.hostname, a, full, config.updateCheck ? ui.versionsLine(vs, updatesResult()) : "");
+      ui.status(w, config.apPassword, config.hostname, a, full, config.updateCheck ? ui.versionsLine(vs, fresh) : "");
       full = false;
       last = w;
       serial = a.serial;

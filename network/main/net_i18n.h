@@ -9,7 +9,8 @@ enum NStr {
   N_ERR_SAVE, N_NO_NETWORK, N_BACK, N_NO_MEMORY,
   N_UPDATING, N_LOADER_UPDATED, N_LOADER_FAILED, N_NETWORK_RECEIVED, N_REPAIRING, N_SENDING, N_REWRITING, N_RECEIVING_LOADER, N_RECEIVING_NETWORK, N_DOWNLOADING,
   N_VERSIONS, N_SEARCHING, N_FOUND_NEW, N_NONE_NEW, N_STATE_NEW, N_STATE_ON_CARD, N_STATE_INSTALLED, N_STATE_OLDER,
-  N_VERSIONS_HELP, N_GET_FAILED, N_NO_INTERNET, N_VERSIONS_EMPTY, N_COUNT
+  N_VERSIONS_HELP, N_GET_FAILED, N_NO_INTERNET, N_VERSIONS_EMPTY,
+  N_SCAN_CLOCK, N_SCAN_WAITING, N_SCAN_CONNECTING, N_SCAN_RECEIVING, N_SCAN_FOUND, N_SCAN_ERROR, N_SEARCHING_IN, N_COUNT
 };
 
 static const char * const NSTRINGS[N_COUNT][LANG_COUNT] = {
@@ -64,4 +65,11 @@ static const char * const NSTRINGS[N_COUNT][LANG_COUNT] = {
   { "Could not get %s", "No se pudo descargar %s", "Não foi possível descarregar %s", "Impossibile scaricare %s", "Téléchargement impossible : %s" },
   { "No Internet connection (own network)", "Sin conexión a Internet (red propia)", "Sem ligação à Internet (rede própria)", "Nessuna connessione a Internet (rete propria)", "Pas de connexion Internet (réseau propre)" },
   { "No versions found", "No se encontraron versiones", "Nenhuma versão encontrada", "Nessuna versione trovata", "Aucune version trouvée" },
+  { "Clock", "Hora", "Hora", "Ora", "Heure" },
+  { "waiting", "en espera", "em espera", "in attesa", "en attente" },
+  { "connecting...", "conectando...", "a ligar...", "connessione...", "connexion..." },
+  { "receiving %s", "recibiendo %s", "a receber %s", "ricezione %s", "réception %s" },
+  { "%d new of %d", "%d nuevas de %d", "%d novas de %d", "%d nuove su %d", "%d nouvelles sur %d" },
+  { "error", "error", "erro", "errore", "erreur" },
+  { "Looking for versions: %s", "Buscando versiones: %s", "A procurar versões: %s", "Ricerca versioni: %s", "Recherche des versions : %s" },
 };

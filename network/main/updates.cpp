@@ -21,10 +21,34 @@ static std::mutex lock;
 static UpdateSettings settings;
 static ScanResult result;
 static volatile ScanState state = SCAN_NONE;
+static std::vector<ScanStep> steps;
+static HttpsStats * live = nullptr;  // of the request running, for its bytes
+
+std::vector<ScanStep> updatesSteps() {
+  std::lock_guard<std::mutex> g(lock);
+  std::vector<ScanStep> s = steps;
+  for (auto & x : s) if (x.state == STEP_WORKING && live) x.bytes = live->bytes;
+  return s;
+}
+
+static void setStep(size_t i, StepState st, int offers = 0, int fresh = 0) {
+  std::lock_guard<std::mutex> g(lock);
+  if (i >= steps.size()) return;
+  steps[i].state = st;
+  steps[i].offers = offers;
+  steps[i].fresh = fresh;
+  if (live) steps[i].bytes = live->bytes;
+}
 
 void updatesConfigure(UpdateSettings const & s) { settings = s; }
 
 ScanState updatesState() { return state; }
+
+void updatesSummary(uint32_t & serial, int & fresh) {
+  std::lock_guard<std::mutex> g(lock);
+  serial = result.serial;
+  fresh = result.fresh;
+}
 
 ScanResult updatesResult() {
   std::lock_guard<std::mutex> g(lock);
@@ -58,21 +82,46 @@ static Installed installed() {
 
 static void scan() {
   ScanResult r;
+  struct { std::string repo; Target kind; } sources[] = {
+    { settings.loaderRepo, TARGET_LOADER },
+    { settings.emulatorRepo[0], TARGET_ESPECTRUM },
+    { settings.emulatorRepo[1], TARGET_CPCESP },
+    { settings.emulatorRepo[2], TARGET_MSPX },
+  };
+  {
+    // the last result goes now: its memory is for TLS (a search running offers nothing)
+    std::lock_guard<std::mutex> g(lock);
+    uint32_t serial = result.serial;
+    result = ScanResult();
+    result.serial = serial;
+    steps.clear();
+    ScanStep clock;
+    clock.kind = TARGET_COUNT;
+    clock.repo = "pool.ntp.org";
+    steps.push_back(clock);
+    for (auto const & s : sources)
+      if (!s.repo.empty()) { ScanStep x; x.kind = s.kind; x.repo = s.repo; steps.push_back(x); }
+  }
+  setStep(0, STEP_WORKING);
   Installed have = installed();
-  if (!githubClock(15000)) r.errors.push_back("clock: no answer from pool.ntp.org");
-  else {
-    struct { std::string repo; Target kind; } sources[] = {
-      { settings.loaderRepo, TARGET_LOADER },
-      { settings.emulatorRepo[0], TARGET_ESPECTRUM },
-      { settings.emulatorRepo[1], TARGET_CPCESP },
-      { settings.emulatorRepo[2], TARGET_MSPX },
-    };
+  if (!githubClock(15000)) {
+    r.errors.push_back("clock: no answer from pool.ntp.org");
+    setStep(0, STEP_FAILED);
+  } else {
+    setStep(0, STEP_DONE);
+    size_t step = 0;
     for (auto const & s : sources) {
       if (s.repo.empty()) continue;
+      ++step;
       std::vector<Release> releases;
       HttpsStats stats;
       std::string err;
-      if (!githubReleases(s.repo, 10, releases, stats, err)) {
+      { std::lock_guard<std::mutex> g(lock); live = &stats; }
+      setStep(step, STEP_WORKING);
+      bool ok = githubReleases(s.repo, 10, releases, stats, err);
+      if (!ok) {
+        setStep(step, STEP_FAILED);
+        { std::lock_guard<std::mutex> g(lock); live = nullptr; }
         r.errors.push_back(s.repo + ": " + err);
         LOG("versions: %s failed, %s", s.repo.c_str(), err.c_str());
         continue;
@@ -80,6 +129,10 @@ static void scan() {
       // prereleases too with update_channel=prerelease, or when the board runs one already (a beta)
       bool pre = settings.prereleases || have.loader.find('-') != std::string::npos || have.network.find('-') != std::string::npos;
       std::vector<Offer> o = offersOf(s.repo, s.kind, releases, pre, have);
+      int fresh = 0;
+      for (auto const & x : o) if (x.state == OFFER_NEW) ++fresh;
+      setStep(step, STEP_DONE, o.size(), fresh);
+      { std::lock_guard<std::mutex> g(lock); live = nullptr; }
       LOG("versions: %s, %d releases, %d files, lowest free %u", s.repo.c_str(), (int) releases.size(), (int) o.size(),
           (unsigned) stats.lowestFree);
       r.offers.insert(r.offers.end(), o.begin(), o.end());

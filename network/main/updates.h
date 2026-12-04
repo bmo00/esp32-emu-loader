@@ -25,6 +25,19 @@ struct ScanResult {
   uint32_t serial = 0;                 // changes with each search
 };
 ScanResult updatesResult();
+// of the last search, without copying its list: serial and how many offers are new
+void updatesSummary(uint32_t & serial, int & fresh);
+
+// what the search is doing, to show it while it runs: the clock first, then each repository
+enum StepState { STEP_WAITING, STEP_WORKING, STEP_DONE, STEP_FAILED };
+struct ScanStep {
+  Target kind = TARGET_LOADER;  // TARGET_COUNT: the clock (pool.ntp.org)
+  std::string repo;
+  StepState state = STEP_WAITING;
+  uint32_t bytes = 0;           // received so far
+  int offers = 0, fresh = 0;    // when done
+};
+std::vector<ScanStep> updatesSteps();
 
 enum GetResult { GET_SAVED, GET_LOADER_INSTALLED, GET_NETWORK_SAVED, GET_FAILED };
 // downloads offer 'index' of the last search, checking its SHA-256, and saves or installs it.

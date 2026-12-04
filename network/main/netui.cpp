@@ -52,10 +52,29 @@ void NetUi::message(std::string const & text, RGB888 color) {
   else wrapped(106, text, color);
 }
 
-std::string NetUi::versionsLine(ScanState state, ScanResult const & r) {
-  if (state == SCAN_RUNNING) return t(N_SEARCHING);
+static const char * const TARGET_TITLE[TARGET_COUNT] = { "Loader", "Network", "ESPectrum", "CPCESP", "MSPX" };
+
+// "640 KB", "1.6 MB"
+static std::string size(uint32_t n) {
+  char b[16];
+  if (n < 1000000) snprintf(b, sizeof(b), "%u KB", (unsigned)((n + 512) / 1024));
+  else snprintf(b, sizeof(b), "%u.%u MB", (unsigned)(n / 1048576), (unsigned)(n % 1048576 * 10 / 1048576));
+  return b;
+}
+
+std::string NetUi::versionsLine(ScanState state, int fresh) {
+  if (state == SCAN_RUNNING) {
+    // the step running and how far: "Looking for versions: CPCESP (3/5)"
+    std::vector<ScanStep> steps = updatesSteps();
+    for (size_t i = 0; i < steps.size(); ++i)
+      if (steps[i].state == STEP_WORKING) {
+        std::string what = steps[i].kind == TARGET_COUNT ? t(N_SCAN_CLOCK) : TARGET_TITLE[steps[i].kind];
+        return format(t(N_SEARCHING_IN), (what + " (" + std::to_string(i + 1) + "/" + std::to_string(steps.size()) + ")").c_str());
+      }
+    return t(N_SEARCHING);
+  }
   if (state != SCAN_DONE) return "";
-  return r.fresh ? format(t(N_FOUND_NEW), r.fresh) : std::string(t(N_NONE_NEW));
+  return fresh ? format(t(N_FOUND_NEW), fresh) : std::string(t(N_NONE_NEW));
 }
 
 int NetUi::chooseOffer(ScanResult const & r, int sel) {
@@ -158,6 +177,47 @@ void NetUi::status(WifiStatus const & w, std::string const & apPassword, std::st
 }
 
 void NetUi::progress(int percent) { bar(40, 140, 240, 12, percent, messageBar); }
+
+void NetUi::transfer(uint32_t done, uint32_t total, int ms) {
+  progress(total ? (int)((uint64_t) done * 100 / total) : 0);
+  std::string s = size(done) + (total ? " / " + size(total) : "");
+  if (ms > 500) s += "   " + std::to_string((unsigned)((uint64_t) done * 1000 / ms / 1024)) + " KB/s";
+  line(40, 158, 30, s, GREY, false);
+}
+
+void NetUi::searching(std::vector<ScanStep> const & steps, bool full) {
+  if (full) {
+    frame(t(N_SEARCHING));
+    box(20, 64, 280, 150, BLACK, RGB888(85, 85, 85), 1);
+  }
+  // per step: title and state, the repository under them in small letters
+  for (size_t i = 0; i < steps.size() && i < 5; ++i) {
+    ScanStep const & st = steps[i];
+    int y = 70 + i * 29;
+    std::string title = st.kind == TARGET_COUNT ? t(N_SCAN_CLOCK) : TARGET_TITLE[st.kind];
+    std::string state;
+    RGB888 color = GREY;
+    char b[64];
+    switch (st.state) {
+      case STEP_WAITING: state = t(N_SCAN_WAITING); break;
+      case STEP_WORKING:
+        state = st.bytes ? format(t(N_SCAN_RECEIVING), size(st.bytes).c_str()) : std::string(t(N_SCAN_CONNECTING));
+        color = AMBER;
+        break;
+      case STEP_DONE:
+        if (st.kind == TARGET_COUNT) { state = "OK"; color = GREEN; break; }
+        snprintf(b, sizeof(b), t(N_SCAN_FOUND), st.fresh, st.offers);
+        state = b;
+        color = st.fresh ? GREEN : CYAN;
+        break;
+      case STEP_FAILED: state = t(N_SCAN_ERROR); color = RED; break;
+    }
+    line(30, y, 13, title, WHITE, false);
+    int n = latin1(state).size();
+    line(134, y, 19, std::string(std::max(0, 19 - n), ' ') + state, color, false);
+    line(30, y + 14, 44, st.repo, GREY, true);
+  }
+}
 
 // signal strength as four bars
 static int bars(int rssi) { return rssi > -55 ? 4 : rssi > -65 ? 3 : rssi > -75 ? 2 : 1; }

@@ -25,8 +25,12 @@ public:
   // versions found on GitHub: index of the chosen one, CHOOSE_SCAN or -1 (ESC)
   int chooseOffer(ScanResult const & r, int selected);
   // the line of the main screen about versions (search running, how many are new), "" for none
-  std::string versionsLine(ScanState state, ScanResult const & r);
+  std::string versionsLine(ScanState state, int fresh);
   void progress(int percent);  // under a message
+  // a download: bar, bytes so far and speed (ms since it started)
+  void transfer(uint32_t done, uint32_t total, int ms);
+  // the search running: each step with what it is doing; full draws the frame too
+  void searching(std::vector<ScanStep> const & steps, bool full);
   // list of networks: index of the chosen one, CHOOSE_HIDDEN, CHOOSE_OWN, CHOOSE_SCAN or -1 (ESC)
   int chooseNetwork(std::vector<Network> const & list, std::string const & current);
   // one line of text, typed with the keyboard layout chosen with F2 (it may change here)

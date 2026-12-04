@@ -37,7 +37,7 @@ const offers = [
   { target: 'cpcesp', repo: 'EremusOne/CPCESP_alpha', tag: '0.85', version: '0.85', asset: 'CPCESP.0.85.bin', size: 926128, date: '2025-06-13', prerelease: false, sha256: true, state: 'on_card' },
   { target: 'cpcesp', repo: 'EremusOne/CPCESP_alpha', tag: '0.84.1', version: '0.84.1', asset: 'CPCESP.0.84.1.bin', size: 930096, date: '2024-07-07', prerelease: false, sha256: false, state: 'new' },
 ].map((o, id) => ({ id, ...o }));
-let scanned = false;
+let scanned = false, scanning = 0;
 let version = '1.1.0', loader = '1.1.0', down = 0;  // down: the board is restarting until then
 const json = (res, code, body) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(body)); };
 
@@ -97,9 +97,15 @@ const server = http.createServer((req, res) => {
     return;
   }
   if (u.pathname === '/api/github/scan') {
-    if (q('peek') !== '1') scanned = true;
-    return json(res, 200, { running: false, fresh: offers.filter(o => o.state === 'new').length,
-                            offers: scanned ? offers : [], errors: [] });
+    // start=1 starts a search that takes two more questions (peek=1), with its steps
+    if (q('start') === '1') { scanning = 2; scanned = true; }
+    const running = q('peek') === '1' && scanning > 0 ? scanning-- > 0 : q('start') === '1';
+    const steps = [{ what: 'clock', repo: 'pool.ntp.org', state: 'done', bytes: 0, offers: 0, fresh: 0 },
+      { what: 'loader', repo: 'bmo00/loader-retroespmachine', state: 'done', bytes: 21000, offers: 2, fresh: 2 },
+      { what: 'espectrum', repo: 'EremusOne/ESPectrum', state: running ? 'working' : 'done', bytes: 46000, offers: 2, fresh: 1 },
+      { what: 'cpcesp', repo: 'EremusOne/CPCESP_alpha', state: running ? 'waiting' : 'done', bytes: 0, offers: 2, fresh: 1 }];
+    return json(res, 200, { running, fresh: offers.filter(o => o.state === 'new').length,
+                            offers: scanned ? offers : [], errors: [], steps });
   }
   if (u.pathname === '/api/github/get') {
     const o = offers[Number(q('id'))];
