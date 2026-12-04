@@ -30,6 +30,22 @@ void Ui::message(Str s) {
   version();
 }
 
+// 7x9 joystick: knob, stick and base
+void Ui::padMark(int x, int y) {
+  box(x + 2, y, 3, 2, CYAN, CYAN, 0);
+  box(x + 3, y + 2, 1, 4, GREY, GREY, 0);
+  box(x, y + 6, 7, 3, CYAN, CYAN, 0);
+  box(x + 5, y + 5, 1, 1, RED, RED, 0);  // fire button
+}
+
+// 12x7 keyboard: frame, three rows of keys
+void Ui::keyboardMark(int x, int y) {
+  box(x, y, 12, 7, BLACK, CYAN);
+  for (int r = 0; r < 2; ++r)
+    for (int k = 0; k < 4; ++k) box(x + 2 + k * 2 + r, y + 2 + r * 2, 1, 1, GREY, GREY, 0);
+  box(x + 3, y + 5, 6, 1, GREY, GREY, 0);  // space bar
+}
+
 void Ui::splash() {
   clear();
   const RGB888 stripes[4] = { RED, YELLOW, GREEN, CYAN };
@@ -71,9 +87,27 @@ void Ui::menu(std::vector<Emulator> const & list, std::vector<int> const & ver, 
     size_t gap = latin1(help).find("     ");
     text(hx, 198, help, GREY, true);
     triangle(hx + (gap + 1) * 6 + 2, 203, 2, WHITE); triangle(hx + (gap + 3) * 6 + 2, 203, 3, WHITE);
-    centered(160, 209, format(tr(S_HELP2), VIDEO_INFO[mode].name), GREY, true);
-    centered(160, 226, "www.retroespmachine.com", CYAN, true);
-    text(2, 229, board.empty() ? tr(S_BOARD_SHORT_UNKNOWN) : board, GREY, true);
+    std::string help2 = format(tr(S_HELP2), VIDEO_INFO[mode].name);
+    if (pad) {
+      // the buttons of the joystick for options and WiFi; one space between parts if it gets too long
+      auto name = [&](const char * key, const char * button) {
+        size_t at = help2.find(std::string("  ") + key + " ");
+        if (at != std::string::npos) help2.replace(at + 2, 1, button);
+      };
+      name("O", "START");
+      name("W", "MODE");
+      for (size_t at; latin1(help2).size() > 53 && (at = help2.find("  ")) != std::string::npos; ) help2.erase(at, 1);
+    }
+    centered(160, 209, help2, GREY, true);
+    // without "www.": room for the marks of keyboard and joysticks after the board name
+    centered(160, 226, "retroespmachine.com", CYAN, true);
+    std::string name = board.empty() ? tr(S_BOARD_SHORT_UNKNOWN) : board;
+    text(2, 229, name, GREY, true);
+    // a keyboard if a PS/2 one answered or was used, then a joystick for each pad seen (ESPjoy)
+    int x = 2 + (int) latin1(name).size() * 6 + 5;
+    if (keyboard) { keyboardMark(x, 229); x += 15; }
+    for (int p = 0; p < 2; ++p)
+      if (pads >> p & 1) { padMark(x, 228); x += 10; }
     version();
     for (auto & k : cardKey) k = -1;
   }
@@ -247,6 +281,14 @@ void Ui::help() {
       triangle(32, y + 5, i == 0 ? 1 : 3, CYAN);
     } else text(16, y, KEY[i], CYAN, true);
     text(96, y, tr((Str)(S_H_EMULATOR + i)), WHITE, true);
+  }
+  // with a joystick: its buttons in a column on the right, under a joystick
+  if (pads) {
+    padMark(296, 11);
+    triangle(290, 35, 0, AMBER); triangle(302, 35, 1, AMBER);  // emulator: left, right
+    triangle(290, 50, 2, AMBER); triangle(302, 50, 3, AMBER);  // version: up, down
+    static const struct { int row; const char * button; } BUTTONS[] = { { 4, "A" }, { 9, "START" }, { 11, "MODE" } };
+    for (auto const & b : BUTTONS) text(310 - (int) strlen(b.button) * 6, 30 + b.row * 15, b.button, AMBER, true);
   }
   centered(160, 212, tr(S_H_CLOSE), GREY, true);
   version();

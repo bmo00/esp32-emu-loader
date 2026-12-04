@@ -104,7 +104,7 @@ function icon(s, x, y, mark, c) {
   else for (let i = 0; i < 3; i++) s.fill(x + i * 3, y + 6, 1, 1, c);
 }
 
-function menu(s, { sel, ver, loaded, countdown, video = 'VGA 400x300 60Hz', board = 'TTGO VGA32', check }) {
+function menu(s, { sel, ver, loaded, countdown, video = 'VGA 400x300 60Hz', board = 'TTGO VGA32', check, keyboard = false, pads = 0 }) {
   [RED, YELLOW, GREEN, CYAN].forEach((c, i) => s.fill(0, i * 2, 320, 2, c));
   const logo = img('logo');
   s.image(Math.floor((320 - logo.w) / 2), 14, logo);
@@ -139,8 +139,19 @@ function menu(s, { sel, ver, loaded, countdown, video = 'VGA 400x300 60Hz', boar
   s.text(hx, 198, help, GREY, true);
   s.tri(hx + (gap + 1) * 6 + 2, 203, 2, WHITE); s.tri(hx + (gap + 3) * 6 + 2, 203, 3, WHITE);
   s.centered(160, 209, s.tr('S_HELP2').replace('%s', video), GREY, true);
-  s.centered(160, 226, 'www.retroespmachine.com', CYAN, true);
+  s.centered(160, 226, 'retroespmachine.com', CYAN, true);
   s.text(2, 229, board, GREY, true);
+  // Ui::keyboardMark and Ui::padMark after the board name
+  let mx = 2 + board.length * 6 + 5;
+  if (keyboard) {
+    s.box(mx, 229, 12, 7, BLACK, CYAN);
+    for (let r = 0; r < 2; r++) for (let k = 0; k < 4; k++) s.fill(mx + 2 + k * 2 + r, 231 + r * 2, 1, 1, GREY);
+    s.fill(mx + 3, 234, 6, 1, GREY);
+    mx += 15;
+  }
+  for (let p = 0; p < pads; p++, mx += 10) {
+    s.fill(mx + 2, 228, 3, 2, CYAN); s.fill(mx + 3, 230, 1, 4, GREY); s.fill(mx, 234, 7, 3, CYAN); s.fill(mx + 5, 233, 1, 1, RED);
+  }
   const version = 'v' + read('version.txt').toString().trim();
   s.text(318 - version.length * 6, 229, version, GREY, true);
 }
@@ -154,7 +165,7 @@ function keepMode(s) {
   s.centered(160, 142, s.tr('S_YES_NO'), AMBER); s.centered(160, 163, '8 s', GREY, true);
 }
 
-function help(s) {
+function help(s, pads = false) {
   s.fill(0, 0, 320, 240, BLACK);
   s.centered(160, 10, s.tr('S_KEYS'), AMBER);
   const keys = ['', '', 'PgUp PgDn', 'Home End', 'ENTER', 'DEL', 'F', 'Ctrl+Alt+Del', 'V', 'O', 'C', 'W'];
@@ -165,6 +176,11 @@ function help(s) {
     else s.text(16, y, k, CYAN, true);
     s.text(96, y, s.tr(`S_H_${names[i]}`), WHITE, true);
   });
+  if (pads) {  // Ui::padMark and the column of joystick buttons
+    s.fill(298, 11, 3, 2, CYAN); s.fill(299, 13, 1, 4, GREY); s.fill(296, 17, 7, 3, CYAN); s.fill(301, 16, 1, 1, RED);
+    s.tri(290, 35, 0, AMBER); s.tri(302, 35, 1, AMBER); s.tri(290, 50, 2, AMBER); s.tri(302, 50, 3, AMBER);
+    [[4, 'A'], [9, 'START'], [11, 'MODE']].forEach(([r, b]) => s.text(310 - b.length * 6, 30 + r * 15, b, AMBER, true));
+  }
   s.centered(160, 212, s.tr('S_H_CLOSE'), GREY, true);
 }
 
@@ -359,6 +375,8 @@ function versions(s, offers, sel) {
 }
 
 const shots = [
+  ['15-marks-es', 'es', s => menu(s, { sel: 0, ver: index(0, '1.4.11'), loaded: 'espectrum-1.4.11', keyboard: true, pads: 2 })],
+  ['14-help-pad-it', 'it', s => help(s, true)],
   ['12-searching-es', 'es', s => searching(s, [['clock', 'pool.ntp.org', 'OK', GREEN],
     ['loader', 'bmo00/loader-retroespmachine', '2 nuevas de 7', GREEN], ['espectrum', 'EremusOne/ESPectrum', 'recibiendo 46 KB', AMBER],
     ['cpcesp', 'EremusOne/CPCESP_alpha', 'en espera', GREY]])],

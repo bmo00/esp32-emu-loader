@@ -21,6 +21,8 @@ public:
   void loadImages(std::vector<Emulator> const & list);
   void message(Str s);
   // start-up screen: what is ready, one row at a time (value empty: still working on it)
+  void padMark(int x, int y);
+  void keyboardMark(int x, int y);
   void splash();
   void splashRow(int row, Str label, std::string const & value, RGB888 color = GREEN);
   // full: whole screen; otherwise only what changed (cards, version box), without clearing
@@ -39,6 +41,8 @@ public:
   bool videoSync = true;  // checkbox of the video screen
   bool verify = true;     // show fingerprint checks
   std::string board;  // short name of the board, empty if unknown
+  int pads = 0;       // joysticks seen (input.h): a mark after the board name
+  bool keyboard = false;  // PS/2 keyboard found (input.h): a mark before the joysticks
   std::string pinned;  // version shown whatever the filter says (default= in loader.ini)
 
 private:

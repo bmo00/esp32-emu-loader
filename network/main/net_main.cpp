@@ -16,6 +16,7 @@
 #include "restart.h"
 #include "sdcard.h"
 #include "board.h"
+#include "input.h"
 #include "zxkeyboard.h"
 #include "update.h"
 #include "updates.h"
@@ -155,7 +156,7 @@ static void versionsScreen() {
 
 extern "C" void app_main() {
   BoardInfo board = detectBoard();  // before PS/2: it uses GPIO 26 and 27 for a moment
-  PS2.begin(fabgl::PS2Preset::KeyboardPort0);
+  inputBegin(PS2, board);  // keyboard and joysticks (ESPjoy)
   if (board.zxKeyboard || board.mcpKeyboard) zxStart(PS2.keyboard(), board.zxKeyboard ? ZX_SHIFT_REGISTER : ZX_MCP23017);
   if (!sdMount(CARD_KHZ)) restartToMenu();  // the loader asks for the card
   config.load();
@@ -206,6 +207,12 @@ extern "C" void app_main() {
   for (;;) {
     WifiStatus w = wifiStatus();
     Activity a = webActivity();
+    static int pads = 0;
+    if (inputPads() != pads) {
+      for (int p = 0; p < 2; ++p) if ((inputPads() & ~pads) >> p & 1) LOG("joystick %d found (ESPjoy)", p + 1);
+      pads = inputPads();
+    }
+    if (inputPadLast() != ui.pad) { ui.pad = inputPadLast(); full = true; }  // key names of what was used
     int64_t now = esp_timer_get_time() / 1000;
     bool changed = w.state != last.state || w.ip != last.ip || w.ssid != last.ssid || w.lost != last.lost;
     // update_check=start: one search once the network is joined

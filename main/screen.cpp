@@ -3,6 +3,7 @@
 #include <string.h>
 #include <ctype.h>
 #include <algorithm>
+#include <vector>
 #include "esp_ota_ops.h"
 
 // UTF-8 to Latin-1 (the fonts used are codepage 1252)
@@ -180,25 +181,32 @@ void Screen::checkbox(int x, int y, bool on) {
 
 std::string Screen::keys(const char * text) {
   std::string s = text;
-  if (!membrane) return s;
-  static const char * const NAMES[][2] = { { "ESC", "BREAK" }, { "F1", "EDIT" }, { "TAB", "EXT" } };
-  for (auto const & n : NAMES)
-    for (size_t at = 0; (at = s.find(n[0], at)) != std::string::npos; at += strlen(n[1])) {
+  if (!membrane && !pad) return s;
+  static const char * const MEMBRANE[][2] = { { "ESC", "BREAK" }, { "F1", "EDIT" }, { "TAB", "EXT" } };
+  const char * const PAD[][2] = { { "ENTER", "A" }, { "ENTRÉE", "A" }, { "INVIO", "A" }, { "ESC", "B" },
+    { "SPACE", "A" }, { "ESPACIO", "A" }, { "ESPAÇO", "A" }, { "SPAZIO", "A" }, { "ESPACE", "A" },
+    { "F1", membrane ? "EDIT" : "F1" }, { "TAB", membrane ? "EXT" : "TAB" } };
+  std::vector<std::pair<const char *, const char *>> names;
+  if (pad) for (auto const & n : PAD) names.push_back({ n[0], n[1] });
+  else for (auto const & n : MEMBRANE) names.push_back({ n[0], n[1] });
+  for (auto const & n : names)
+    for (size_t at = 0; (at = s.find(n.first, at)) != std::string::npos; ) {
       // whole words only
-      size_t end = at + strlen(n[0]);
+      size_t end = at + strlen(n.first);
       bool word = (at == 0 || !isalnum((unsigned char) s[at - 1])) && (end >= s.size() || !isalnum((unsigned char) s[end]));
-      if (word) s.replace(at, strlen(n[0]), n[1]);
+      if (word) { s.replace(at, strlen(n.first), n.second); at += strlen(n.second); }
+      else at = end;
     }
   return s;
 }
 
 const char * Screen::tr(Str s) {
-  if (!membrane) return STRINGS[s][lang];
-  // with the membrane: built once per string and language
+  if (!membrane && !pad) return STRINGS[s][lang];
+  // with other key names: built once per string, language and keyboard
   static std::string cache[S_COUNT];
-  static Lang cached[S_COUNT];
-  static bool filled[S_COUNT];
-  if (!filled[s] || cached[s] != lang) { cache[s] = keys(STRINGS[s][lang]); cached[s] = lang; filled[s] = true; }
+  static int cached[S_COUNT];
+  int key = lang * 4 + membrane * 2 + pad + 1;
+  if (cached[s] != key) { cache[s] = keys(STRINGS[s][lang]); cached[s] = key; }
   return cache[s].c_str();
 }
 

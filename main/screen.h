@@ -28,6 +28,9 @@ public:
   Lang lang = LANG_EN;
   // a ZX Spectrum membrane is the keyboard: texts name its keys (BREAK, EDIT, EXT for ESC, F1, TAB)
   bool membrane = false;
+  // the last key came from a joystick (input.h): texts name its buttons (A for ENTER and SPACE, B for
+  // ESC)
+  bool pad = false;
 
 protected:
   const char * tr(Str s);
