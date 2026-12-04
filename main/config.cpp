@@ -50,7 +50,9 @@ static const char * const TEMPLATE =
   "; name of the board on the network: http://<hostname>.local\n"
   "hostname=retroespmachine\n"
   "; keyboard layout for typing passwords: us, uk, es, it, fr, de (empty: from the language)\n"
-  "keyboard=\n";
+  "keyboard=\n"
+  "; GitHub repository (owner/repo) of the releases of the loader and the network app\n"
+  "update_repo=bmo00/loader-retroespmachine\n";
 
 static std::string trim(std::string const & s) {
   size_t a = 0, b = s.size();
@@ -160,6 +162,8 @@ void Config::load() {
         std::string h;
         for (char c : value) if (isalnum((unsigned char)c) || c == '-') h += tolower((unsigned char)c);
         if (!h.empty()) hostname = h.substr(0, 32);
+      } else if (key == "update_repo") {
+        if (!value.empty()) updateRepo = value;
       } else if (key == "keyboard") {
         keyboard = value;
       } else if (key == "sd_khz") {

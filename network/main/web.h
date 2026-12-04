@@ -7,6 +7,8 @@
 //   POST /api/rename?path=P&to=Q
 //   GET  /api/download?path=P
 //   GET  /api/log                /loader.old.log and /loader.log, for diagnosis
+//   GET  /api/github/test?repo=owner/repo[&asset=text][&save=1][&count=N]
+//                                HTTPS test: lists releases, downloads one file and checks it
 //   POST /api/system?mtime=T     body: loader-update-<v>.bin or network-<v>.bin (update.h)
 // Paths are relative to /.loader/firmwares (files.h). Errors: JSON {"error": "<code>"}.
 #pragma once
@@ -29,6 +31,7 @@ struct Activity {
 // cardKHz: clock to mount the card again with if it stops answering
 bool webStart(Lang lang, int cardKHz);
 void webSetBoard(std::string const & name);  // shown on the page, empty if unknown
+void webSetUpdateRepo(std::string const & repo);  // default of /api/github/test
 void webStop();  // waits for the request in progress
 Activity webActivity();
 // the card is shared with the screen task (loader.ini)

@@ -306,6 +306,7 @@ const shots = [
                                        events: [['N_DELETED', 'ESPectrum.1.4.pr1.bin'], ['N_RECEIVED', 'CPCESP-1.0.zip']] })],
   ['readme-networks', 'en', s => networks(s, [['Home', -48, false], ['Home-5G', -61, false], ['Neighbours', -79, false],
                                               ['Cafe guests', -70, true]], 0, 'Home')],
+  ['11-wifi-es-16', 'es', s => wifi(s, { ssid: 'Casa', ip: '192.168.1.57', events: [['N_RECEIVED', 'MSPX.0.28.alpha.bin']] })],
   ['9-wifi-es', 'es', s => wifi(s, { ssid: 'Casa', ip: '192.168.1.57', events: [['N_RECEIVED', 'MSPX.0.28.alpha.bin']] })],
   ['readme-menu', 'en', s => menu(s, { sel: 0, ver: index(0, '1.4.11'), loaded: 'espectrum-1.4.11', countdown: 3, check: 'ok' })],
   ['readme-sd', 'en', s => message(s, 'S_INSERT_SD')],
@@ -346,8 +347,20 @@ for (const e of LIST) console.log(e.key + ': ' + e.versions.join(' | '));
     }, { images, cols, scale });
     fs.writeFileSync(path.join(out, `${name}.png`), Buffer.from(url.split(',')[1], 'base64'));
   };
+  // the 16 colour palette of the network app (main/screen.cpp), nearest colour in RGB
+  const PALETTE16 = [BLACK, WHITE, GREY, DARK, CYAN, AMBER, RED, YELLOW, GREEN, DIM, [0,170,255], [0,170,170],
+                     [0,85,255], [0,85,85], [255,85,0], [170,170,0]];
+  const to16 = px => {
+    for (let i = 0; i < px.length; i += 3) {
+      let best = 0, bd = 1e9;
+      PALETTE16.forEach((c, k) => { const d = (px[i]-c[0])**2 + (px[i+1]-c[1])**2 + (px[i+2]-c[2])**2; if (d < bd) { bd = d; best = k; } });
+      px.set(PALETTE16[best], i);
+    }
+  };
   for (const [name, lang, draw] of shots) {
-    const s = screen(lang); draw(s); all.push([...s.px]);
+    const s = screen(lang); draw(s);
+    if (name.endsWith('-16')) to16(s.px);
+    all.push([...s.px]);
     await png(name, [all.at(-1)], 1, 3);
   }
   await png('all', all, 2, 2);

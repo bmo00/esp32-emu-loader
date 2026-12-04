@@ -61,6 +61,15 @@ void Screen::setMode(VideoMode m, int centerX, int centerY) {
   mode = m;
   // in the CRT modes the 320x240 layout moves inside a bigger area with center_x / center_y
   vga.setResolution(VIDEO_SIGNAL[m].modeline, VIDEO_SIGNAL[m].w, VIDEO_SIGNAL[m].h);
+#ifdef SCREEN_VGA16
+  // the colours of the screens, then the most used ones of the logo; others go to the nearest
+  static const RGB888 PALETTE[16] = {
+    BLACK, WHITE, GREY, DARK, CYAN, AMBER, RED, YELLOW, GREEN, RGB888(85, 85, 85),
+    RGB888(0, 170, 255), RGB888(0, 170, 170), RGB888(0, 85, 255), RGB888(0, 85, 85),
+    RGB888(255, 85, 0), RGB888(170, 170, 0),
+  };
+  for (int i = 0; i < 16; ++i) vga.setPaletteItem(i, PALETTE[i]);
+#endif
   setOrigin(centerX, centerY);
   clear();
 }

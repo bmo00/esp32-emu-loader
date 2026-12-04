@@ -118,6 +118,7 @@ extern "C" void app_main() {
   classifyBoard(board);
   LOG("%s", boardSummary(board).c_str());
   webSetBoard(boardName(board) ? boardName(board) : "");
+  webSetUpdateRepo(config.updateRepo);
   ui.lang = config.lang;
   ui.membrane = board.zxKeyboard || board.mcpKeyboard;
   ui.begin(&PS2, config.video, config.centerX, config.centerY);

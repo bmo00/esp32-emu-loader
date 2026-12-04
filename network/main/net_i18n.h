@@ -7,7 +7,7 @@ enum NStr {
   N_HELP, N_NETWORKS, N_SCANNING, N_NONE_FOUND, N_HIDDEN, N_ACCESS_POINT, N_LIST_HELP, N_NAME_PROMPT,
   N_PASS_PROMPT, N_INPUT_HELP, N_LAYOUT, N_RECEIVING, N_RECEIVED, N_DELETED, N_RENAMED, N_SENT, N_REJECTED,
   N_ERR_SAVE, N_NO_NETWORK, N_BACK, N_NO_MEMORY,
-  N_UPDATING, N_LOADER_UPDATED, N_LOADER_FAILED, N_NETWORK_RECEIVED, N_REPAIRING, N_SENDING, N_REWRITING, N_RECEIVING_LOADER, N_RECEIVING_NETWORK, N_COUNT
+  N_UPDATING, N_LOADER_UPDATED, N_LOADER_FAILED, N_NETWORK_RECEIVED, N_REPAIRING, N_SENDING, N_REWRITING, N_RECEIVING_LOADER, N_RECEIVING_NETWORK, N_DOWNLOADING, N_COUNT
 };
 
 static const char * const NSTRINGS[N_COUNT][LANG_COUNT] = {
@@ -49,4 +49,5 @@ static const char * const NSTRINGS[N_COUNT][LANG_COUNT] = {
   { "Rewriting %s", "Reescribiendo %s", "A reescrever %s", "Riscrittura di %s", "Réécriture de %s" },
   { "Receiving the loader %s", "Recibiendo el loader %s", "A receber o loader %s", "Ricezione del loader %s", "Réception du loader %s" },
   { "Receiving the network app %s", "Recibiendo la app de red %s", "A receber a app de rede %s", "Ricezione dell'app di rete %s", "Réception de l'appli réseau %s" },
+  { "Downloading %s", "Descargando %s", "A descarregar %s", "Download di %s", "Téléchargement de %s" },
 };

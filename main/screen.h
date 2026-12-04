@@ -48,7 +48,13 @@ protected:
   void clear();
   VideoMode mode = VIDEO_VGA;
   int ox = 0, oy = 0;  // origin of the 320x240 layout
-  fabgl::VGAController vga;
+#ifdef SCREEN_VGA16
+  // 16 colours, half the memory of the frame buffer (the network app needs it for HTTPS); the
+  // palette holds the colours of the screens and of the logo (Screen::setMode)
+  fabgl::VGA16Controller vga;
+#else
+  fabgl::VGAController vga;  // 64 colours
+#endif
   fabgl::PS2Controller * ps2 = nullptr;
   Image logo;
 };

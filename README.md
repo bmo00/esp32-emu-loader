@@ -279,6 +279,7 @@ API, used by the page (paths relative to `/.loader/firmwares`):
 | `POST /api/rename?path=<path>&to=<path>` | rename or move |
 | `POST /api/rename?path=<zip>&entry=<name>&to=<name>` | rename an entry of a zip |
 | `POST /api/delete?path=<path>[&entry=<name>]` | delete a file, or an entry of a zip |
+| `GET /api/github/test?repo=<owner/repo>[&asset=<text>][&save=1]` | HTTPS test (development): lists the releases of the repository (`update_repo` by default), downloads the first file whose name contains `asset` (`.bin` by default) checking its SHA-256, and with `save=1` writes it to the card, reads it back and deletes it; answers with times, speed and the lowest free memory |
 | `GET /api/log` | `/loader.old.log` and `/loader.log` (with `log=1`), for diagnosis |
 | `POST /api/system?mtime=<seconds>` | the body is `loader-update-<version>.bin` or `network-<version>.bin` |
 
@@ -385,6 +386,7 @@ every option.
 | `wifi_mode` | `station` (join `wifi_ssid`) or `ap` (own network) | `station` |
 | `ap_password` | password of the own network, 8 to 63 characters; generated if empty | empty |
 | `hostname` | name on the network, announced with mDNS: `http://<hostname>.local` | `retroespmachine` |
+| `update_repo` | GitHub repository (`owner/repo`) of the releases of the loader and the network app | `bmo00/loader-retroespmachine` |
 | `keyboard` | layout for typing: `us`, `uk`, `es`, `it`, `fr`, `de`, `be`, `no` (empty: from the language) | empty |
 
 ## Saved settings
@@ -456,12 +458,14 @@ ESP-IDF 4.4.8 with Arduino-ESP32 2.0.17 and FabGL as components:
     git clone --depth 1 -b 2.0.17 https://github.com/espressif/arduino-esp32 components/arduino
     git clone https://github.com/fdivitto/FabGL components/fabgl
     git -C components/fabgl checkout 484eeac
-    git -C components/fabgl apply ../../patches/fabgl-keyboard-boot-keys.patch
+    for p in patches/*.patch; do git -C components/fabgl apply "../../$p"; done
     npm install playwright && npx playwright install chromium
     node tools/make_assets.js
     idf.py build                 # the loader
     idf.py -C network build      # the network app, network/build/loader-network.bin
 
+- `patches/fabgl-palette-lut.patch`: the 16 colour mode (used by the network app) converts colours
+  with the palette that was set, not with the default one, choosing the nearest in RGB.
 - `patches/fabgl-keyboard-boot-keys.patch` removes the "set scancode set 2" command FabGL sends after
   resetting the keyboard; many keyboards forget the keys held down after it (ESPectrum's FabGL does
   the same).
@@ -510,7 +514,7 @@ Software built into the firmware:
 | Component | Use | License |
 |---|---|---|
 | [ESP-IDF](https://github.com/espressif/esp-idf) 4.4.8 | framework of both apps; `bootloader_components/main` is based on its bootloader | Apache 2.0 |
-| [FabGL](https://github.com/fdivitto/FabGL) (commit 484eeac) | VGA output, fonts, PS/2 keyboard; patched by `patches/fabgl-keyboard-boot-keys.patch` | GPL v3 |
+| [FabGL](https://github.com/fdivitto/FabGL) (commit 484eeac) | VGA output, fonts, PS/2 keyboard; patched by `patches/*.patch` | GPL v3 |
 | [Arduino-ESP32](https://github.com/espressif/arduino-esp32) 2.0.17 | needed by FabGL | LGPL 2.1 |
 | mbedTLS, lwIP, FatFs, wpa_supplicant, mDNS, esp_http_server (in ESP-IDF) | TLS support, network stack, card file system, WiFi, `.local` name, web server | Apache 2.0, BSD 3-clause, FatFs (BSD style), BSD, Apache 2.0, Apache 2.0 |
 | tinfl / miniz (in the ESP32 ROM; for the PC tests, the copy in ESP-IDF's esptool) | inflate of zip entries | MIT |

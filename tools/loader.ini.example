@@ -146,6 +146,12 @@ hostname=retroespmachine
 ; Default: empty
 keyboard=
 
+; GitHub repository ("owner/repo") with the releases of the loader and the network
+; app. The network app reads its releases over HTTPS (in development: only the
+; connection test of /api/github/test for now).
+; Default: bmo00/loader-retroespmachine
+update_repo=bmo00/loader-retroespmachine
+
 ; --- Advanced -------------------------------------------------------------------
 
 ; Clock of the SD card, in kHz. Higher may be faster with good cards.

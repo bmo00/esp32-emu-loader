@@ -28,6 +28,7 @@ struct Config {
   std::string apPassword;        // of the own network; generated the first time it is used
   std::string hostname = "retroespmachine";
   std::string keyboard;          // layout for typing: us, uk, es, it, fr, de; empty: from the language
+  std::string updateRepo = "bmo00/loader-retroespmachine";  // GitHub "owner/repo" of the loader releases
 
   void load();                   // creates the file if it does not exist
   bool save() const;             // keeps the comments written by the user

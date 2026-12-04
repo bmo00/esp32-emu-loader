@@ -1,0 +1,43 @@
+diff --git a/src/dispdrivers/vga16controller.cpp b/src/dispdrivers/vga16controller.cpp
+index d8a8cd8..100de32 100644
+--- a/src/dispdrivers/vga16controller.cpp
++++ b/src/dispdrivers/vga16controller.cpp
+@@ -117,6 +117,7 @@ void VGA16Controller::setPaletteItem(int index, RGB888 const & color)
+     m_packedPaletteIndexPair_to_signals[(i << 4) | index] &= 0x00FF;
+     m_packedPaletteIndexPair_to_signals[(i << 4) | index] |= (m_HVSync | packed222) << 8;
+   }
++  updateRGB2PaletteLUT();  // colours given later go to the new palette
+ }
+ 
+ 
+diff --git a/src/dispdrivers/vgapalettedcontroller.cpp b/src/dispdrivers/vgapalettedcontroller.cpp
+index b987df1..17ed1df 100644
+--- a/src/dispdrivers/vgapalettedcontroller.cpp
++++ b/src/dispdrivers/vgapalettedcontroller.cpp
+@@ -215,22 +215,17 @@ int VGAPalettedController::getPaletteSize()
+ // rebuild m_packedRGB222_to_PaletteIndex
+ void VGAPalettedController::updateRGB2PaletteLUT()
+ {
++  // nearest palette colour in RGB for each RGB222 value (the palette holds 8 bit components)
+   auto paletteSize = getPaletteSize();
+   for (int r = 0; r < 4; ++r)
+     for (int g = 0; g < 4; ++g)
+       for (int b = 0; b < 4; ++b) {
+-        double H1, S1, V1;
+-        rgb222_to_hsv(r, g, b, &H1, &S1, &V1);
+         int bestIdx = 0;
+         int bestDst = 1000000000;
+         for (int i = 0; i < paletteSize; ++i) {
+-          double H2, S2, V2;
+-          rgb222_to_hsv(m_palette[i].R, m_palette[i].G, m_palette[i].B, &H2, &S2, &V2);
+-          double AH = H1 - H2;
+-          double AS = S1 - S2;
+-          double AV = V1 - V2;
+-          int dst = AH * AH + AS * AS + AV * AV;
+-          if (dst <= bestDst) {  // "<=" to prioritize higher indexes
++          int dr = r * 85 - m_palette[i].R, dg = g * 85 - m_palette[i].G, db = b * 85 - m_palette[i].B;
++          int dst = dr * dr + dg * dg + db * db;
++          if (dst < bestDst) {
+             bestIdx = i;
+             bestDst = dst;
+             if (bestDst == 0)

@@ -15,6 +15,7 @@
 #include "binfile.h"
 #include "files.h"
 #include "zipedit.h"
+#include "releases.h"
 #include "video.h"
 #include "sha256.h"
 
@@ -621,6 +622,36 @@ static void testFiles() {
   CHECK(jsonString("a\"b\\c\n") == "\"a\\\"b\\\\c\\u000a\"");
 }
 
+static void testReleases() {
+  // the parts of a GitHub answer that matter, with others around that use the same keys
+  std::string json = R"([
+    {"url":"https://api.github.com/x","tag_name":"v1.5.0-rc1","name":"ignored \"quoted\" \u00e9",
+     "author":{"name":"someone","size":3},"draft":false,"prerelease":true,
+     "assets":[{"url":"u","name":"ESPectrum.1.5.0.bin","uploader":{"name":"bot"},"size":1878064,
+                "digest":"sha256:2a42cf5d","browser_download_url":"https://github.com/o/r/releases/download/v1.5.0-rc1/ESPectrum.1.5.0.bin"},
+               {"name":"firmware.upg","size":12,"digest":null,"browser_download_url":"https://x/f.upg"}],
+     "body":"notes with [brackets] and {braces}, \n escaped"},
+    {"tag_name":"0.84.1","prerelease":false,"draft":true,"assets":[]}
+  ])";
+  for (size_t piece : { (size_t) 1, (size_t) 7, json.size() }) {
+    ReleaseParser p;
+    for (size_t i = 0; i < json.size(); i += piece) p.feed(json.data() + i, std::min(piece, json.size() - i));
+    CHECK(p.ok() && p.releases.size() == 2);
+    if (p.releases.size() != 2) continue;
+    Release const & r = p.releases[0];
+    CHECK(r.tag == "v1.5.0-rc1" && r.prerelease && !r.draft && r.assets.size() == 2);
+    if (r.assets.size() == 2) {
+      CHECK(r.assets[0].name == "ESPectrum.1.5.0.bin" && r.assets[0].size == 1878064 && r.assets[0].sha256 == "2a42cf5d");
+      CHECK(r.assets[0].url == "https://github.com/o/r/releases/download/v1.5.0-rc1/ESPectrum.1.5.0.bin");
+      CHECK(r.assets[1].name == "firmware.upg" && r.assets[1].sha256.empty());
+    }
+    CHECK(p.releases[1].tag == "0.84.1" && p.releases[1].draft && p.releases[1].assets.empty());
+  }
+  ReleaseParser bad;
+  bad.feed("{\"message\":\"Not Found\"}", 25);  // an error answer is an object
+  CHECK(!bad.ok());
+}
+
 int main() {
   testCatalog();
   testConfig();
@@ -630,6 +661,7 @@ int main() {
   testFingerprint();
   testZip();
   testFiles();
+  testReleases();
   printf(failures ? "%d checks failed\n" : "all tests passed\n", failures);
   return failures != 0;
 }
