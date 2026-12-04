@@ -166,6 +166,26 @@ Under the version box, the main keys and what they do, with the filter in use (a
 versions); the arrows of the box light up when the version changes. Below a Spectrum stripe, the
 foot: keyboard and joysticks found, board and loader version, video mode and site.
 
+#### Version box
+The first line is the version selected; the second one says, separated by dashes:
+
+| Part | Meaning |
+|---|---|
+| `11/31` | position among the versions shown, and how many; `4/9 (31)` when the filter hides some |
+| `stable`, `release candidate`, `prerelease`, `beta`, `alpha` | kind of version, from its name |
+| `needs PSRAM` (red) | the image needs PSRAM and the board has none: it is not flashed |
+| `old partitions` (red) | an old image with a SPIFFS partition (ESPectrum 1.0 and earlier): it is not flashed |
+| `no ZX keyboard` (amber) | on an ESPectrum+, the image does not read its keyboard: it boots, with a PS/2 keyboard only |
+| `loaded` (green) | the version now in the flash: it boots at once, without flashing |
+| mark | with *Verify firmwares*, the fingerprint of the image (see [Fingerprints](#fingerprints)) |
+
+| Mark | Meaning |
+|---|---|
+| green tick | verified: a confirmed copy (official download, or an image supplied for this project) |
+| amber tick | known, not confirmed yet |
+| red cross | not verified: not in the database, or the contents differ from the version its name says (asks before booting) |
+| grey dots | not computed yet: the loader works on it while the menu waits |
+
 ### Options (O)
 <img src="docs/images/options.png" width="480" alt="Options screen">
 
@@ -571,7 +591,8 @@ ESP-IDF 4.4.8 with Arduino-ESP32 2.0.17 and FabGL as components:
   update made by an emulator replaces the network app, which W installs again from the card.
 - WiFi transfer uses 2.4 GHz networks (the ESP32 has no 5 GHz radio).
 - ESPectrum 1.0 and earlier cannot run with this partition layout.
-- The menu only reads the PS/2 keyboard on the first port.
+- The second PS/2 port (GPIO 26/27) is only used on boards where those pins are free: not on ESPectrum
+  (membrane) or ESPectrum+ (MCP23017), where keyboard or ESPjoy go on the first port.
 
 ## Licenses
 This project is licensed under the GNU General Public License version 3 ([`LICENSE`](LICENSE)).
