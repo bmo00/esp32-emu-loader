@@ -7,6 +7,7 @@
 #include <string.h>
 #include <algorithm>
 #include "esp_timer.h"
+#include "esp_ota_ops.h"
 
 void Ui::loadImages(std::vector<Emulator> const & list) {
   if (!logo.data) {  // may be called first without emulators (video mode search)
@@ -36,6 +37,72 @@ void Ui::padMark(int x, int y) {
   box(x + 3, y + 2, 1, 4, GREY, GREY, 0);
   box(x, y + 6, 7, 3, CYAN, CYAN, 0);
   box(x + 5, y + 5, 1, 1, RED, RED, 0);  // fire button
+}
+
+// filter of the menu by its short name: "Filter" when every version shows
+const char * Ui::filterName(int f) {
+  static const char * const SHORT[FILTER_COUNT] = { nullptr, nullptr, "RC", "PR", nullptr, nullptr };
+  if (f == FILTER_ALL) return tr(S_F_FILTER);
+  if (SHORT[f]) return SHORT[f];
+  return tr(f == FILTER_STABLE ? S_STAGE_STABLE : f == FILTER_BETA ? S_STAGE_BETA : S_STAGE_ALPHA);
+}
+
+// Keys and what they do, two rows of four columns above the stripe: keys in cyan, then the
+// function; each column as wide as its longest key and function in this language and keyboard,
+// the space left shared between the columns. The filter is shown in its cell, amber when on.
+void Ui::keysGrid() {
+  enum { EMU, VER, BOOT, HELP, VID, OPT, WIFI, FILTER, CELLS };
+  const char * key[CELLS] = { "", "", pad ? "A" : lang == LANG_FR ? "ENTRÉE" : "ENTER", membrane && !pad ? "EDIT" : "F1",
+                              "V", pad ? "START" : "O", pad ? "MODE" : "W", "F" };
+  const char * label[CELLS] = { tr(S_H_EMULATOR), tr(S_H_VERSION), tr(S_H_BOOT), tr(S_F_HELP),
+                                tr(S_F_VIDEO), tr(S_H_OPTIONS), "WiFi", "" };
+  auto width = [&](int c) { return c == EMU || c == VER ? 14 : (int) latin1(key[c]).size() * 6; };
+  int filterChars = 0;  // as wide as the longest filter name: the grid does not move when it changes
+  for (int f = 0; f < FILTER_COUNT; ++f) filterChars = std::max(filterChars, (int) latin1(filterName(f)).size());
+  int keyW[4], cellW[4], total = 0;
+  for (int c = 0; c < 4; ++c) {
+    int top = c, bottom = c + 4;
+    keyW[c] = std::max(width(top), width(bottom));
+    int labels = std::max((int) latin1(label[top]).size(), bottom == FILTER ? filterChars : (int) latin1(label[bottom]).size());
+    cellW[c] = keyW[c] + 4 + labels * 6;
+    total += cellW[c];
+  }
+  int gap = std::max(4, (316 - total) / 3), x = 2 + std::max(0, (316 - total - 3 * gap) / 2);
+  box(0, 186, 320, 27, BLACK, BLACK, 0);
+  for (int c = 0; c < 4; ++c) {
+    for (int r = 0; r < 2; ++r) {
+      int cell = c + r * 4, y = r ? 202 : 190;
+      if (cell == EMU) { triangle(x + 3, y + 4, 0, CYAN); triangle(x + 11, y + 4, 1, CYAN); }
+      else if (cell == VER) { triangle(x + 3, y + 4, 2, CYAN); triangle(x + 11, y + 4, 3, CYAN); }
+      else text(x, y, key[cell], CYAN, true);
+      if (cell == FILTER) { filterX = x + keyW[c] + 4; filterChars_ = filterChars; }
+      else text(x + keyW[c] + 4, y, label[cell], GREY, true);
+    }
+    x += cellW[c] + gap;
+  }
+  filterShown = -1;
+}
+
+// the filter cell, when the filter changes
+void Ui::filterCell() {
+  if (filterShown == filter || filterX < 0) return;
+  filterShown = filter;
+  line(filterX, 202, filterChars_, "", GREY, true);
+  text(filterX, 202, filterName(filter), filter == FILTER_ALL ? GREY : AMBER, true);
+}
+
+// "Select an emulator", or the auto boot countdown in its place
+void Ui::countdown(int seconds) {
+  if (subtitle == seconds) return;
+  subtitle = seconds;
+  line(0, 48, 40, seconds > 0 ? format(tr(S_AUTOBOOT), seconds) : std::string(tr(S_SELECT)), seconds > 0 ? YELLOW : GREY, false);
+}
+
+// the arrows of the version box: lit (white) for a moment when the version changes
+void Ui::versionArrows(int lit) {
+  RGB888 base = arrowsShown ? AMBER : BLACK;
+  triangle(14, 162, 2, lit == 2 ? WHITE : base);
+  triangle(14, 174, 3, lit == 3 ? WHITE : base);
 }
 
 // 12x7 keyboard: frame, three rows of keys
@@ -78,37 +145,20 @@ void Ui::menu(std::vector<Emulator> const & list, std::vector<int> const & ver, 
     const RGB888 stripes[4] = { RED, YELLOW, GREEN, CYAN };
     for (int i = 0; i < 4; ++i) box(0, i * 2, 320, 2, stripes[i], stripes[i], 0);
     image((320 - logo.w) / 2, 14, logo);
-    centered(160, 48, tr(S_SELECT), GREY);
+    subtitle = -1;  // drawn below, with the countdown if there is one
     box(4, 151, 312, 34, BLACK, AMBER);
-    std::string help = tr(S_HELP);
-    int hx = 160 - ((int)latin1(help).size() * 6 + 28) / 2 + 28;
-    triangle(hx - 22, 203, 0, WHITE); triangle(hx - 12, 203, 1, WHITE);
-    // the two arrows of "version" go in the gap after the first word
-    size_t gap = latin1(help).find("     ");
-    text(hx, 198, help, GREY, true);
-    triangle(hx + (gap + 1) * 6 + 2, 203, 2, WHITE); triangle(hx + (gap + 3) * 6 + 2, 203, 3, WHITE);
-    std::string help2 = format(tr(S_HELP2), VIDEO_INFO[mode].name);
-    if (pad) {
-      // the buttons of the joystick for options and WiFi; one space between parts if it gets too long
-      auto name = [&](const char * key, const char * button) {
-        size_t at = help2.find(std::string("  ") + key + " ");
-        if (at != std::string::npos) help2.replace(at + 2, 1, button);
-      };
-      name("O", "START");
-      name("W", "MODE");
-      for (size_t at; latin1(help2).size() > 53 && (at = help2.find("  ")) != std::string::npos; ) help2.erase(at, 1);
-    }
-    centered(160, 209, help2, GREY, true);
-    // without "www.": room for the marks of keyboard and joysticks after the board name
-    centered(160, 226, "retroespmachine.com", CYAN, true);
-    std::string name = board.empty() ? tr(S_BOARD_SHORT_UNKNOWN) : board;
-    text(2, 229, name, GREY, true);
-    // a keyboard if a PS/2 one answered or was used, then a joystick for each pad seen (ESPjoy)
-    int x = 2 + (int) latin1(name).size() * 6 + 5;
-    if (keyboard) { keyboardMark(x, 229); x += 15; }
-    for (int p = 0; p < 2; ++p)
-      if (pads >> p & 1) { padMark(x, 228); x += 10; }
-    version();
+    keysGrid();
+    // the Spectrum stripe, then the foot: marks, board and version; video mode and site under them
+    for (int i = 0; i < 4; ++i) box(0, 214 + i, 320, 1, stripes[i], stripes[i], 0);
+    int x = 34;  // the marks end there, right before the board name
+    for (int p = 1; p >= 0; --p)
+      if (pads >> p & 1) { x -= 7; padMark(x, 220); x -= 3; }
+    if (keyboard) { x -= 12; keyboardMark(x, 221); }
+    text(38, 220, board.empty() ? tr(S_BOARD_SHORT_UNKNOWN) : board, WHITE, true);
+    text(38, 230, VIDEO_INFO[mode].name, GREY, true);
+    text(318 - 19 * 6, 230, "retroespmachine.com", CYAN, true);
+    std::string v = std::string("v") + esp_ota_get_app_description()->version;
+    text(318 - (int) v.size() * 6, 220, v, GREY, true);
     for (auto & k : cardKey) k = -1;
   }
 
@@ -138,14 +188,14 @@ void Ui::menu(std::vector<Emulator> const & list, std::vector<int> const & ver, 
   Emulator const & e = list[sel];
   Version const & v = e.versions[ver[sel]];
   std::vector<int> visible = visibleVersions(e, filter, loaded, pinned);
-  RGB888 arrows = visible.size() > 1 ? AMBER : BLACK;
-  triangle(14, 162, 2, arrows); triangle(14, 174, 3, arrows);
+  arrowsShown = visible.size() > 1;
+  versionArrows(-1);
   const char * kindName = tr((Str)(S_STAGE_ALPHA + STAGE_STABLE + FILTER_STABLE - filter));
   if (visible.empty()) {  // nothing of this kind for this emulator
     line(24, 155, 34, format(tr(S_NO_VERSIONS), kindName), AMBER, false);
     line(22, 171, 47, "", GREY, true);
-    if (seconds > 0) this->countdown(seconds);
-    else line(0, 188, 53, format(tr(S_FILTER_ON), kindName), AMBER, true);
+    countdown(seconds);
+    filterCell();
     return;
   }
   line(24, 155, 34, std::string(tr(S_VERSION)) + ": " + v.shown().substr(0, 24), WHITE, false);
@@ -198,9 +248,8 @@ void Ui::menu(std::vector<Emulator> const & list, std::vector<int> const & ver, 
   }
   if (x < END) line(x, 171, (END - x) / 6, "", GREY, true);
 
-  if (seconds > 0) this->countdown(seconds);
-  else line(0, 188, 53, filter == FILTER_ALL ? std::string() :
-                       format(tr(S_FILTER_ON), tr((Str)(S_STAGE_ALPHA + STAGE_STABLE + FILTER_STABLE - filter))), AMBER, true);
+  countdown(seconds);
+  filterCell();
 }
 
 // 8x8 marks for the fingerprint: 1 tick, 2 cross, 3 dots
@@ -227,9 +276,6 @@ void Ui::scanScreen(int seconds) {
   version();
 }
 
-void Ui::countdown(int seconds) {
-  line(0, 188, 53, format(tr(S_AUTOBOOT), seconds), YELLOW, true);
-}
 
 void Ui::credits() {
   // only allocated while it runs: the menu needs the memory for the screen

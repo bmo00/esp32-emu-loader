@@ -11,7 +11,8 @@ class Ui : public Screen, public SwapUi {
 public:
   void help();
   void credits();  // thanks demo, until a key is pressed
-  void countdown(int seconds);  // updates only the auto boot line
+  void countdown(int seconds);  // the auto boot countdown, or "Select an emulator" when 0
+  void versionArrows(int lit);  // lit: 2 up, 3 down (white), -1 none
   void scanScreen(int seconds);  // "can you see this?" screen of the mode search
   // asks to keep the current video mode; false on ESC or after a timeout
   bool confirmVideoMode();
@@ -50,6 +51,12 @@ private:
   void icon(int x, int y, int kind, RGB888 color);
   int cardKey[3] = { -1, -1, -1 };  // what each card slot shows, to redraw only changes
   int barDrawn = -1;                // progress bar (Screen::bar)
+  int subtitle = -1;                // countdown shown in place of the subtitle (0: the subtitle)
+  int filterX = -1, filterChars_ = 0, filterShown = -1;  // the filter cell of the grid
+  bool arrowsShown = false;         // the version box has arrows (more than one version)
+  void keysGrid();
+  void filterCell();
+  const char * filterName(int f);
 
   Image flags[LANG_COUNT];
   std::vector<Image> art;  // one per emulator

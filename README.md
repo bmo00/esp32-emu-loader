@@ -160,7 +160,11 @@ cached in `/.loader/cache`. `tools/check_firmware.py` reports which images fit (
 | Ctrl+Alt+Delete, F12 | Restart the loader |
 
 When an emulator is already loaded, or `default=` is set in `loader.ini`, it starts after
-`autoboot` seconds unless a key is pressed.
+`autoboot` seconds unless a key is pressed; the countdown shows in place of "Select an emulator".
+
+Under the version box, the main keys and what they do, with the filter in use (amber when it hides
+versions); the arrows of the box light up when the version changes. Below a Spectrum stripe, the
+foot: keyboard and joysticks found, board and loader version, video mode and site.
 
 ### Options (O)
 <img src="docs/images/options.png" width="480" alt="Options screen">

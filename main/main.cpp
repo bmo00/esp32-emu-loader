@@ -10,6 +10,7 @@
 //            /.loader/cache/                      fingerprints and compatibility
 //            /.loader/network.bin                 network app (W key), installed into esp1
 #include <stdio.h>
+#include <algorithm>
 #include "esp_ota_ops.h"
 #include "esp_timer.h"
 #include "fabgl.h"
@@ -277,11 +278,15 @@ extern "C" void app_main() {
   deadline = nowMs() + countdown * 1000;
 
   FingerprintWorker fingerprints;
+  int64_t arrowUntil = 0;  // an arrow of the version box is lit until then
   for (;;) {
     bool down = false;
     // fingerprints are computed in small steps while no key is waiting
     bool working = !fingerprints.idle(list);
-    fabgl::VirtualKey k = PS2.keyboard()->getNextVirtualKey(&down, working ? 0 : countdown > 0 ? 100 : -1);
+    int wait = working ? 0 : countdown > 0 ? 100 : -1;
+    if (arrowUntil) wait = std::max<int>(0, std::min<int64_t>(wait < 0 ? 1000 : wait, arrowUntil - nowMs()));
+    fabgl::VirtualKey k = PS2.keyboard()->getNextVirtualKey(&down, wait);
+    if (arrowUntil && nowMs() >= arrowUntil) { arrowUntil = 0; ui.versionArrows(-1); }
     if (working && k == fabgl::VK_NONE) {
       Version const & shown = list[sel].versions[ver[sel]];
       Version const * finished = fingerprints.step(list, &shown);
@@ -371,6 +376,10 @@ extern "C" void app_main() {
       if (!boot) {
         PS2.keyboard()->emptyVirtualKeyQueue();
         ui.menu(list, ver, sel, loaded, 0, !partial);
+        // the arrow of the way the version moved lights up for a moment, so the key is seen
+        bool upKey = k == fabgl::VK_UP || k == fabgl::VK_PAGEUP || k == fabgl::VK_KP_PAGEUP || k == fabgl::VK_HOME || k == fabgl::VK_KP_HOME;
+        bool downKey = k == fabgl::VK_DOWN || k == fabgl::VK_PAGEDOWN || k == fabgl::VK_KP_PAGEDOWN || k == fabgl::VK_END || k == fabgl::VK_KP_END;
+        if (upKey || downKey) { ui.versionArrows(upKey ? 2 : 3); arrowUntil = nowMs() + 150; }
       }
     } else if (countdown > 0) {
       // measured against the clock, so key releases or slow redraws cannot stall it
