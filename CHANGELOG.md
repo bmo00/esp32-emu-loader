@@ -16,6 +16,11 @@
 - Release workflow: GitHub Actions on Node 24; releases can be drafts and prereleases (versions such
   as 1.2.0-beta1).
 
+### Fixed
+- A version in a zip file was shown as "old layout" for good when it could not be read once (no
+  memory to decompress it): it is read again later. Versions marked by mistake are checked again.
+- The fingerprint mark of a version line too long for the box stayed on the screen.
+
 ## [1.1.0] - 2026-12-04
 
 ### Added

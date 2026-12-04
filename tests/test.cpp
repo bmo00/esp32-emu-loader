@@ -111,6 +111,11 @@ static void testCatalog() {
   list = scanCatalog();
   CHECK(!isCompatible(list[2].versions.back()));
   CHECK(isCompatible(list[2].versions.front()));
+  // an image that cannot be read now (gone, no memory to decompress it) is not marked unusable
+  Version gone = list[2].versions.front();
+  gone.path += ".gone";
+  gone.compat = -1;
+  CHECK(isCompatible(gone) && gone.compat == -1);
 }
 
 static void testConfig() {

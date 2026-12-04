@@ -28,6 +28,9 @@ public:
   ~BinFile() { close(); }
   // entry empty: a plain file
   bool open(std::string const & path, std::string const & entry = "");
+  // after a failed open: the zip entry is in a form this loader cannot read (encrypted, other
+  // compression), not a read error or a lack of memory, which may not happen again
+  bool unsupported = false;
   void close();
   uint32_t size() const { return length; }
   bool read(uint32_t offset, void * out, uint32_t n);

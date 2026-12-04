@@ -82,6 +82,7 @@ struct BinFile::Inflate {
 
 bool BinFile::open(std::string const & path, std::string const & entry) {
   close();
+  unsupported = false;
   file = fopen(path.c_str(), "rb");
   if (!file) return false;
   if (entry.empty()) {
@@ -94,7 +95,7 @@ bool BinFile::open(std::string const & path, std::string const & entry) {
   if (!zipEntries(path, entries)) { close(); return false; }
   for (auto const & e : entries) {
     if (e.name != entry) continue;
-    if (!zipSupported(e)) break;
+    if (!zipSupported(e)) { unsupported = true; break; }
     // the data follows the local header, whose name and extra field lengths may differ
     uint8_t h[30];
     if (fseek(file, e.localHeader, SEEK_SET) != 0 || fread(h, 1, 30, file) != 30 || u32(h) != 0x04034b50) break;

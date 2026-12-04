@@ -69,24 +69,30 @@ static bool newer(Version const & a, Version const & b) {
   return a.version < b.version;
 }
 
-// Old merged images (ESPectrum up to 1.0) have a SPIFFS partition, which this layout lacks
-static bool hasNoSpiffs(Version const & v) {
+// Old merged images (ESPectrum up to 1.0) have a SPIFFS partition, which this layout lacks.
+// 1 usable, 0 not (SPIFFS, or a zip entry this loader cannot read), -1 not known: the image could not
+// be read now (no memory to decompress, card error), so it is not kept and is read again later
+static int hasNoSpiffs(Version const & v) {
   BinFile f;
-  if (!f.open(v.path, v.entry)) return false;
-  bool ok = true;
+  if (!f.open(v.path, v.entry)) return f.unsupported ? 0 : -1;
   uint8_t e[32];
-  for (uint32_t o = 0x8000; o + 32 <= f.size() && f.read(o, e, 32) && e[0] == 0xAA && e[1] == 0x50; o += 32)
-    if (e[2] == 0x01 && e[3] == 0x82) ok = false;
-  return ok;
+  for (uint32_t o = 0x8000; o + 32 <= f.size(); o += 32) {
+    if (!f.read(o, e, 32)) return -1;
+    if (e[0] != 0xAA || e[1] != 0x50) break;
+    if (e[2] == 0x01 && e[3] == 0x82) return 0;
+  }
+  return 1;
 }
 
-#define CACHE CACHE_DIR "/compat.cache"
+// (the first cache, compat.cache, kept images that could not be read as unusable)
+#define CACHE CACHE_DIR "/layout.cache"
 
 static bool cacheDirty = false;
 
 bool isCompatible(Version const & v) {
   if (v.compat < 0) {
     v.compat = hasNoSpiffs(v);
+    if (v.compat < 0) return true;  // not known now: not blocked, flashing reports a read error
     cacheDirty = true;
   }
   return v.compat;
@@ -122,6 +128,7 @@ void saveCompatCache(std::vector<Emulator> const & list) {
   if (!cacheDirty) return;
   mkdir(LOADER_DIR, 0777);
   mkdir(CACHE_DIR, 0777);
+  remove(CACHE_DIR "/compat.cache");
   FILE * f = fopen(CACHE, "wb");
   if (!f) return;
   for (auto const & m : list)
