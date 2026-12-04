@@ -235,21 +235,44 @@ function videoModes(s, sel, current, sync) {
   versionLabel(s);
 }
 
+// Screen::foot: Spectrum stripe, marks of keyboard and joysticks, board and version; video mode and site
+function foot(s, { board = 'TTGO VGA32', video = 'VGA 400x300 60Hz', keyboard = false, pads = 0 } = {}) {
+  s.fill(0, 214, 320, 26, BLACK);
+  [RED, YELLOW, GREEN, CYAN].forEach((c, i) => s.fill(0, 214 + i, 320, 1, c));
+  // foot: marks right-aligned before the board, which starts at x 38 on both lines
+  let mx = 34;
+  for (let p = 0; p < pads; p++) {
+    mx -= 7;
+    s.fill(mx + 2, 220, 3, 2, CYAN); s.fill(mx + 3, 222, 1, 4, GREY); s.fill(mx, 226, 7, 3, CYAN); s.fill(mx + 5, 225, 1, 1, RED);
+    mx -= 3;
+  }
+  if (keyboard) {
+    mx -= 12;
+    s.box(mx, 221, 12, 7, BLACK, CYAN);
+    for (let r = 0; r < 2; r++) for (let k = 0; k < 4; k++) s.fill(mx + 2 + k * 2 + r, 223 + r * 2, 1, 1, GREY);
+    s.fill(mx + 3, 226, 6, 1, GREY);
+  }
+  s.text(38, 220, board, WHITE, true);
+  s.text(38, 230, video, GREY, true);
+  const version = 'v' + read('version.txt').toString().trim();
+  s.text(318 - version.length * 6, 220, version, GREY, true);
+  s.text(318 - 19 * 6, 230, 'retroespmachine.com', CYAN, true);
+}
+
 // network app, mirrors network/main/netui.cpp
 function netFrame(s) {
   [RED, YELLOW, GREEN, CYAN].forEach((c, i) => s.fill(0, i * 2, 320, 2, c));
   const logo = img('logo');
   s.image(Math.floor((320 - logo.w) / 2), 14, logo);
   s.centered(160, 48, s.tr('N_TITLE'), AMBER);
-  s.centered(160, 226, 'www.retroespmachine.com', CYAN, true);
-  versionLabel(s);
+  foot(s, { keyboard: true });
 }
 // NetUi::searching: the steps of a search on GitHub
 function searching(s, steps) {
   netFrame(s);
   s.fill(0, 48, 320, 13, BLACK);
   s.centered(160, 48, s.tr('N_SEARCHING'), AMBER);
-  s.box(20, 64, 280, 150, BLACK, [85, 85, 85]);
+  s.box(20, 64, 280, 148, BLACK, [85, 85, 85]);
   const TITLE = { clock: s.tr('N_SCAN_CLOCK'), loader: 'Loader', espectrum: 'ESPectrum', cpcesp: 'CPCESP', mspx: 'MSPX' };
   steps.forEach(([what, repo, text, color], i) => {
     const y = 70 + i * 29;
@@ -270,7 +293,7 @@ function download(s, name, percent, line) {
 
 function wifi(s, { ssid, ip, host = 'retroespmachine', receiving, percent, events = [] }) {
   netFrame(s);
-  s.centered(160, 212, s.tr('N_HELP'), GREY, true);
+  s.centered(160, 203, s.tr('N_HELP'), GREY, true);
   s.centered(160, 68, s.tr('N_CONNECTED').replace('%s', ssid), GREEN, true);
   s.centered(160, 98, s.tr('N_OPEN_BROWSER'), GREY, true);
   s.centered(160, 112, `http://${host}.local`, CYAN);
@@ -282,7 +305,7 @@ function wifi(s, { ssid, ip, host = 'retroespmachine', receiving, percent, event
   }
   events.slice(-3).forEach(([what, name], i, a) => {
     const c = what === 'N_REJECTED' ? RED : i === a.length - 1 ? GREEN : GREY;
-    s.centered(160, 176 + (i + 3 - a.length) * 11, s.tr(what).replace('%s', name), c, true);
+    s.centered(160, 172 + (i + 3 - a.length) * 10, s.tr(what).replace('%s', name), c, true);
   });
 }
 function networks(s, list, sel, current) {
@@ -299,7 +322,7 @@ function networks(s, list, sel, current) {
     if (!open) { s.fill(254, y + 3, 7, 6, AMBER); s.box(255, y, 5, 4, on ? DARK : BLACK, AMBER); }
   });
   s.centered(160, 204, s.tr('N_LIST_HELP'), GREY, true);
-  versionLabel(s);
+  foot(s, { keyboard: true });
 }
 
 // a step of the swap with its detail line and progress (Ui::step, Ui::progress)
@@ -351,25 +374,7 @@ function footer(s, { layout, keys, board, video, keyboard = false, pads = 0, fil
     });
     x += widths[ci][2] + gap;
   });
-  [RED, YELLOW, GREEN, CYAN].forEach((c, i) => s.fill(0, 214 + i, 320, 1, c));
-  // foot: marks right-aligned before the board, which starts at x 38 on both lines
-  let mx = 34;
-  for (let p = 0; p < pads; p++) {
-    mx -= 7;
-    s.fill(mx + 2, 220, 3, 2, CYAN); s.fill(mx + 3, 222, 1, 4, GREY); s.fill(mx, 226, 7, 3, CYAN); s.fill(mx + 5, 225, 1, 1, RED);
-    mx -= 3;
-  }
-  if (keyboard) {
-    mx -= 12;
-    s.box(mx, 221, 12, 7, BLACK, CYAN);
-    for (let r = 0; r < 2; r++) for (let k = 0; k < 4; k++) s.fill(mx + 2 + k * 2 + r, 223 + r * 2, 1, 1, GREY);
-    s.fill(mx + 3, 226, 6, 1, GREY);
-  }
-  s.text(38, 220, board, WHITE, true);
-  s.text(38, 230, video, GREY, true);
-  const version = 'v' + read('version.txt').toString().trim();
-  s.text(318 - version.length * 6, 220, version, GREY, true);
-  s.text(318 - 19 * 6, 230, 'retroespmachine.com', CYAN, true);
+  foot(s, { board, video, keyboard, pads });
 }
 
 // Ui::message: the logo and one line (no card, no files)
@@ -411,7 +416,7 @@ function versions(s, offers, sel) {
     s.text(306 - st.length * 6, y, st, color, true);
   });
   s.centered(160, 204, s.tr('N_VERSIONS_HELP'), GREY, true);
-  versionLabel(s);
+  foot(s, { keyboard: true });
 }
 
 const shots = [

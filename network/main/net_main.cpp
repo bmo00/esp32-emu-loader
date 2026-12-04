@@ -176,6 +176,8 @@ extern "C" void app_main() {
   updatesConfigure(us);
   ui.lang = config.lang;
   ui.membrane = board.zxKeyboard || board.mcpKeyboard;
+  ui.board = boardShortName(board.board) ? boardShortName(board.board) : "";
+  ui.keyboard = inputKeyboard();
   ui.begin(&PS2, config.video, config.centerX, config.centerY);
   ui.loadImages();
   keyboard = keyboardFor(config.keyboard, config.lang);
@@ -211,7 +213,10 @@ extern "C" void app_main() {
     if (inputPads() != pads) {
       for (int p = 0; p < 2; ++p) if ((inputPads() & ~pads) >> p & 1) LOG("joystick %d found (ESPjoy)", p + 1);
       pads = inputPads();
+      ui.pads = pads;
+      full = true;
     }
+    if (inputKeyboard() != ui.keyboard) { ui.keyboard = inputKeyboard(); full = true; }
     if (inputPadLast() != ui.pad) { ui.pad = inputPadLast(); full = true; }  // key names of what was used
     int64_t now = esp_timer_get_time() / 1000;
     bool changed = w.state != last.state || w.ip != last.ip || w.ssid != last.ssid || w.lost != last.lost;

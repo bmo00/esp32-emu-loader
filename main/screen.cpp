@@ -248,3 +248,34 @@ void Screen::bar(int x, int y, int w, int h, int percent, int & drawn) {
   else if (fill < drawn) box(x + 2 + fill, y + 2, drawn - fill, h - 4, BLACK, BLACK, 0);
   drawn = fill;
 }
+
+// 7x9 joystick: knob, stick and base
+void Screen::padMark(int x, int y) {
+  box(x + 2, y, 3, 2, CYAN, CYAN, 0);
+  box(x + 3, y + 2, 1, 4, GREY, GREY, 0);
+  box(x, y + 6, 7, 3, CYAN, CYAN, 0);
+  box(x + 5, y + 5, 1, 1, RED, RED, 0);  // fire button
+}
+
+// 12x7 keyboard: frame, three rows of keys
+void Screen::keyboardMark(int x, int y) {
+  box(x, y, 12, 7, BLACK, CYAN);
+  for (int r = 0; r < 2; ++r)
+    for (int k = 0; k < 4; ++k) box(x + 2 + k * 2 + r, y + 2 + r * 2, 1, 1, GREY, GREY, 0);
+  box(x + 3, y + 5, 6, 1, GREY, GREY, 0);  // space bar
+}
+
+void Screen::foot() {
+  const RGB888 stripes[4] = { RED, YELLOW, GREEN, CYAN };
+  box(0, 214, 320, 26, BLACK, BLACK, 0);
+  for (int i = 0; i < 4; ++i) box(0, 214 + i, 320, 1, stripes[i], stripes[i], 0);
+  int x = 34;  // the marks end there, right before the board name
+  for (int p = 1; p >= 0; --p)
+    if (pads >> p & 1) { x -= 7; padMark(x, 220); x -= 3; }
+  if (keyboard) { x -= 12; keyboardMark(x, 221); }
+  text(38, 220, board.empty() ? tr(S_BOARD_SHORT_UNKNOWN) : board, WHITE, true);
+  text(38, 230, VIDEO_INFO[mode].name, GREY, true);
+  text(318 - 19 * 6, 230, "retroespmachine.com", CYAN, true);
+  std::string v = std::string("v") + esp_ota_get_app_description()->version;
+  text(318 - (int) v.size() * 6, 220, v, GREY, true);
+}
