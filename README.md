@@ -579,6 +579,11 @@ ESP-IDF 4.4.8 with Arduino-ESP32 2.0.17 and FabGL as components:
   in NVS, smaller WiFi buffers). Its page is `network/main/page.html`, built into the app.
 - `sdkconfig.defaults` selects newlib-nano formatting, no IDF log or error name strings and silent
   assertions, to keep the image small.
+- Every push and pull request runs `.github/workflows/ci.yml`: the FabGL patches, the PC tests (also
+  `testTextWidths`, which checks that every text fits its place in every language and with every
+  keyboard, from `main/layout.h`), the build of both apps and `tools/check_sizes.py`, which compares
+  binary sizes and static RAM with [`tools/size_budget.json`](tools/size_budget.json) and with the
+  latest release (table in the job summary; a limit passed fails the run).
 - Releases are built by the GitHub Actions workflow `.github/workflows/release.yml` (Actions ->
   Release -> Run workflow), from a branch, tag or commit. The version is `version.txt`, the tag
   `v<version>`, and the description of the release is the section of that version in
