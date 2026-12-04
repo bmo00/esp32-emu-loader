@@ -119,19 +119,25 @@ void Ui::menu(std::vector<Emulator> const & list, std::vector<int> const & ver, 
   int x = X0, left = (CHARS - length) / 2;
   line(x, 171, left, "", GREY, true);
   x += left * 6;
+  // the mark goes last and always whole: a line too long loses text, not the mark (a mark cut at
+  // the end was drawn past the part of the line that is cleared, and stayed on the screen)
+  const int END = X0 + CHARS * 6;
+  int markWidth = verify ? (5 + 2) * 6 : 0;
   for (size_t i = 0; i < pieces.size(); ++i) {
+    bool mark = pieces[i].icon != 0;
+    int end = mark ? END : END - markWidth;
     if (i) {
-      if (x + 30 > X0 + CHARS * 6) break;
+      if (x + 30 > end) continue;
       line(x, 171, 5, "-", GREY, true);
       x += 30;
     }
-    int n = std::min<int>(latin1(pieces[i].text).size(), (X0 + CHARS * 6 - x) / 6);
-    if (n <= 0) break;
+    int n = std::min<int>(latin1(pieces[i].text).size(), (end - x) / 6);
+    if (n <= 0) continue;
     line(x, 171, n, pieces[i].text, pieces[i].color, true);
-    if (pieces[i].icon) icon(x + 2, 172, pieces[i].icon, pieces[i].color);
+    if (mark) icon(x + 2, 172, pieces[i].icon, pieces[i].color);
     x += n * 6;
   }
-  if (x < X0 + CHARS * 6) line(x, 171, (X0 + CHARS * 6 - x) / 6, "", GREY, true);
+  if (x < END) line(x, 171, (END - x) / 6, "", GREY, true);
 
   if (seconds > 0) this->countdown(seconds);
   else line(0, 188, 53, filter == FILTER_ALL ? std::string() :
