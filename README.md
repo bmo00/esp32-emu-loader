@@ -180,6 +180,8 @@ The first line is the version selected; the second one says, separated by dashes
 | `loaded` (green) | the version now in the flash: it boots at once, without flashing |
 | mark | with *Verify firmwares*, the fingerprint of the image (see [Fingerprints](#fingerprints)) |
 
+On the right of the box, a thin bar shows where the version is among the ones shown.
+
 | Mark | Meaning |
 |---|---|
 | green tick | verified: a confirmed copy (official download, or an image supplied for this project) |

@@ -13,6 +13,7 @@ public:
   void credits();  // thanks demo, until a key is pressed
   void countdown(int seconds);  // the auto boot countdown, or "Select an emulator" when 0
   void versionArrows(int lit);  // lit: 2 up, 3 down (white), -1 none
+  void positionBar(int at, int count);
   void scanScreen(int seconds);  // "can you see this?" screen of the mode search
   // asks to keep the current video mode; false on ESC or after a timeout
   bool confirmVideoMode();

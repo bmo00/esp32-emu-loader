@@ -119,6 +119,11 @@ function menu(s, { sel, ver, loaded, countdown, video = 'VGA 400x300 60Hz', boar
   const e = LIST[sel];
   s.box(4, 151, 312, 34, BLACK, AMBER);
   if (e.versions.length > 1) { s.tri(14, 162, 2, AMBER); s.tri(14, 174, 3, AMBER); }
+  // Ui::positionBar: where the version is among them
+  if (e.versions.length > 1) {
+    const thumb = Math.max(3, Math.floor(27 / e.versions.length)), top = 155 + Math.floor((27 - thumb) * ver / (e.versions.length - 1));
+    s.fill(307, 155, 3, 27, DIM); s.fill(307, top, 3, thumb, AMBER);
+  }
   s.centered(160, 155, `${s.tr('S_VERSION')}: ${e.versions[ver]}`, WHITE);
   const v = e.versions[ver], bad = incompatible(e.key, v), isLoaded = loaded === `${e.key}-${v}`;
   const kind = s.tr(bad ? 'S_INCOMPATIBLE' : ['S_STAGE_ALPHA', 'S_STAGE_BETA', 'S_STAGE_PRERELEASE', 'S_STAGE_RC', 'S_STAGE_STABLE'][parseVersion(v).stage]);

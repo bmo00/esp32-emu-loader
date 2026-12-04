@@ -65,6 +65,17 @@ void Ui::countdown(int seconds) {
   line(0, 48, 40, seconds > 0 ? format(tr(S_AUTOBOOT), seconds) : std::string(tr(S_SELECT)), seconds > 0 ? YELLOW : GREY, false);
 }
 
+// where the version shown is among them: a thin bar on the right of the version box, the part lit
+// in amber; nothing with one version or none
+void Ui::positionBar(int at, int count) {
+  const int X = 307, Y = 155, H = 27;
+  if (count < 2) { box(X, Y, 3, H, BLACK, BLACK, 0); return; }
+  int thumb = std::max(3, H / count);
+  int top = Y + (H - thumb) * at / (count - 1);
+  box(X, Y, 3, H, RGB888(85, 85, 85), RGB888(85, 85, 85), 0);
+  box(X, top, 3, thumb, AMBER, AMBER, 0);
+}
+
 // the arrows of the version box: lit (white) for a moment when the version changes
 void Ui::versionArrows(int lit) {
   RGB888 base = arrowsShown ? AMBER : BLACK;
@@ -171,6 +182,7 @@ void Ui::menu(std::vector<Emulator> const & list, std::vector<int> const & ver, 
   if (visible.empty()) {  // nothing of this kind for this emulator
     line(24, 155, 34, format(tr(S_NO_VERSIONS), kindName), AMBER, false);
     line(22, 171, 47, "", GREY, true);
+    positionBar(0, 0);
     countdown(seconds);
     filterCell();
     return;
@@ -178,6 +190,7 @@ void Ui::menu(std::vector<Emulator> const & list, std::vector<int> const & ver, 
   line(24, 155, 34, std::string(tr(S_VERSION)) + ": " + v.shown().substr(0, 24), WHITE, false);
   char pos[40];
   int at = std::find(visible.begin(), visible.end(), ver[sel]) - visible.begin();
+  positionBar(at, visible.size());
   if (visible.size() < e.versions.size())
     snprintf(pos, sizeof(pos), "%d/%d (%d)", at + 1, (int)visible.size(), (int)e.versions.size());
   else
