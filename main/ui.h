@@ -51,7 +51,6 @@ private:
   bool arrowsShown = false;         // the version box has arrows (more than one version)
   void keysGrid();
   void filterCell();
-  const char * filterName(int f);
 
   Image flags[LANG_COUNT];
   std::vector<Image> art;  // one per emulator

@@ -1,4 +1,5 @@
 #include "screen.h"
+#include "layout.h"
 #include <stdio.h>
 #include <string.h>
 #include <ctype.h>
@@ -179,35 +180,18 @@ void Screen::checkbox(int x, int y, bool on) {
   if (on) box(x + 2, y + 2, 6, 6, GREEN, GREEN, 0);
 }
 
-std::string Screen::keys(const char * text) {
-  std::string s = text;
-  if (!membrane && !pad) return s;
-  static const char * const MEMBRANE[][2] = { { "ESC", "BREAK" }, { "F1", "EDIT" }, { "TAB", "EXT" } };
-  const char * const PAD[][2] = { { "ENTER", "A" }, { "ENTRÉE", "A" }, { "INVIO", "A" }, { "ESC", "B" },
-    { "SPACE", "A" }, { "ESPACIO", "A" }, { "ESPAÇO", "A" }, { "SPAZIO", "A" }, { "ESPACE", "A" },
-    { "F1", membrane ? "EDIT" : "F1" }, { "TAB", membrane ? "EXT" : "TAB" } };
-  std::vector<std::pair<const char *, const char *>> names;
-  if (pad) for (auto const & n : PAD) names.push_back({ n[0], n[1] });
-  else for (auto const & n : MEMBRANE) names.push_back({ n[0], n[1] });
-  for (auto const & n : names)
-    for (size_t at = 0; (at = s.find(n.first, at)) != std::string::npos; ) {
-      // whole words only
-      size_t end = at + strlen(n.first);
-      bool word = (at == 0 || !isalnum((unsigned char) s[at - 1])) && (end >= s.size() || !isalnum((unsigned char) s[end]));
-      if (word) { s.replace(at, strlen(n.first), n.second); at += strlen(n.second); }
-      else at = end;
-    }
-  return s;
-}
+std::string Screen::keys(const char * text) { return keyNames(text, membrane, pad); }
 
 const char * Screen::tr(Str s) {
   if (!membrane && !pad) return STRINGS[s][lang];
-  // with other key names: built once per string, language and keyboard
-  static std::string cache[S_COUNT];
-  static int cached[S_COUNT];
+  // with other key names: built once per string, language and keyboard; the table only exists
+  // with the membrane or a joystick (the network app needs its memory for HTTPS)
+  struct Entry { std::string text; int key = 0; };
+  static Entry * cache = new Entry[S_COUNT];
+  Entry & e = cache[s];
   int key = lang * 4 + membrane * 2 + pad + 1;
-  if (cached[s] != key) { cache[s] = keys(STRINGS[s][lang]); cached[s] = key; }
-  return cache[s].c_str();
+  if (e.key != key) { e.text = keys(STRINGS[s][lang]); e.key = key; }
+  return e.text.c_str();
 }
 
 int Screen::wrapped(int y, std::string const & s, RGB888 color, int lines, int chars) {

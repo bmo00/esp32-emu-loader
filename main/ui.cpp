@@ -1,5 +1,6 @@
 #include "ui.h"
 #include "menu.h"
+#include "layout.h"
 #include "demo.h"
 #include <new>
 #include "esp_heap_caps.h"
@@ -32,47 +33,20 @@ void Ui::message(Str s) {
 }
 
 
-// filter of the menu by its short name: "Filter" when every version shows
-const char * Ui::filterName(int f) {
-  static const char * const SHORT[FILTER_COUNT] = { nullptr, nullptr, "RC", "PR", nullptr, nullptr };
-  if (f == FILTER_ALL) return tr(S_F_FILTER);
-  if (SHORT[f]) return SHORT[f];
-  return tr(f == FILTER_STABLE ? S_STAGE_STABLE : f == FILTER_BETA ? S_STAGE_BETA : S_STAGE_ALPHA);
-}
-
-// Keys and what they do, two rows of four columns above the stripe: keys in cyan, then the
-// function; each column as wide as its longest key and function in this language and keyboard,
-// the space left shared between the columns. The filter is shown in its cell, amber when on.
+// Keys and what they do, two rows of four columns above the stripe (layout.h): keys in cyan, then
+// the function. The filter is shown in its cell, amber when on.
 void Ui::keysGrid() {
-  enum { EMU, VER, BOOT, HELP, VID, OPT, WIFI, FILTER, CELLS };
-  const char * key[CELLS] = { "", "", pad ? "A" : lang == LANG_FR ? "ENTRÉE" : "ENTER", membrane && !pad ? "EDIT" : "F1",
-                              "V", pad ? "START" : "O", pad ? "MODE" : "W", "F" };
-  const char * label[CELLS] = { tr(S_H_EMULATOR), tr(S_H_VERSION), tr(S_H_BOOT), tr(S_F_HELP),
-                                tr(S_F_VIDEO), tr(S_H_OPTIONS), "WiFi", "" };
-  auto width = [&](int c) { return c == EMU || c == VER ? 14 : (int) latin1(key[c]).size() * 6; };
-  int filterChars = 0;  // as wide as the longest filter name: the grid does not move when it changes
-  for (int f = 0; f < FILTER_COUNT; ++f) filterChars = std::max(filterChars, (int) latin1(filterName(f)).size());
-  int keyW[4], cellW[4], total = 0;
-  for (int c = 0; c < 4; ++c) {
-    int top = c, bottom = c + 4;
-    keyW[c] = std::max(width(top), width(bottom));
-    int labels = std::max((int) latin1(label[top]).size(), bottom == FILTER ? filterChars : (int) latin1(label[bottom]).size());
-    cellW[c] = keyW[c] + 4 + labels * 6;
-    total += cellW[c];
-  }
-  int gap = std::max(4, (316 - total) / 3), x = 2 + std::max(0, (316 - total - 3 * gap) / 2);
+  KeysGrid g = ::keysGrid(lang, membrane, pad);
   box(0, 186, 320, 27, BLACK, BLACK, 0);
-  for (int c = 0; c < 4; ++c) {
-    for (int r = 0; r < 2; ++r) {
-      int cell = c + r * 4, y = r ? 202 : 190;
-      if (cell == EMU) { triangle(x + 3, y + 4, 0, CYAN); triangle(x + 11, y + 4, 1, CYAN); }
-      else if (cell == VER) { triangle(x + 3, y + 4, 2, CYAN); triangle(x + 11, y + 4, 3, CYAN); }
-      else text(x, y, key[cell], CYAN, true);
-      if (cell == FILTER) { filterX = x + keyW[c] + 4; filterChars_ = filterChars; }
-      else text(x + keyW[c] + 4, y, label[cell], GREY, true);
-    }
-    x += cellW[c] + gap;
+  for (int cell = 0; cell < CELLS; ++cell) {
+    int c = cell % 4, y = cell >= 4 ? 202 : 190, x = g.keyX[c];
+    if (cell == CELL_EMULATOR) { triangle(x + 3, y + 4, 0, CYAN); triangle(x + 11, y + 4, 1, CYAN); }
+    else if (cell == CELL_VERSION) { triangle(x + 3, y + 4, 2, CYAN); triangle(x + 11, y + 4, 3, CYAN); }
+    else text(x, y, g.key[cell], CYAN, true);
+    if (cell != CELL_FILTER) text(g.labelX[c], y, g.label[cell], GREY, true);
   }
+  filterX = g.labelX[3];
+  filterChars_ = g.filterChars;
   filterShown = -1;
 }
 
@@ -81,7 +55,7 @@ void Ui::filterCell() {
   if (filterShown == filter || filterX < 0) return;
   filterShown = filter;
   line(filterX, 202, filterChars_, "", GREY, true);
-  text(filterX, 202, filterName(filter), filter == FILTER_ALL ? GREY : AMBER, true);
+  text(filterX, 202, filterName(lang, filter), filter == FILTER_ALL ? GREY : AMBER, true);
 }
 
 // "Select an emulator", or the auto boot countdown in its place
