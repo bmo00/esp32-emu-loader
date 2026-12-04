@@ -8,6 +8,7 @@
 #include <strings.h>
 #include <sys/stat.h>
 #include <algorithm>
+#include "binfile.h"
 
 struct Known { const char * key; const char * title; const char * system; };  // key: also the folder name
 
@@ -110,15 +111,13 @@ static bool newer(Version const & a, Version const & b) {
 }
 
 // Old merged images (ESPectrum up to 1.0) have a SPIFFS partition, which this layout lacks
-static bool hasNoSpiffs(std::string const & path) {
-  FILE * f = fopen(path.c_str(), "rb");
-  if (!f) return false;
+static bool hasNoSpiffs(Version const & v) {
+  BinFile f;
+  if (!f.open(v.path, v.entry)) return false;
   bool ok = true;
   uint8_t e[32];
-  if (fseek(f, 0x8000, SEEK_SET) == 0)
-    while (fread(e, 1, 32, f) == 32 && e[0] == 0xAA && e[1] == 0x50)
-      if (e[2] == 0x01 && e[3] == 0x82) ok = false;
-  fclose(f);
+  for (uint32_t o = 0x8000; o + 32 <= f.size() && f.read(o, e, 32) && e[0] == 0xAA && e[1] == 0x50; o += 32)
+    if (e[2] == 0x01 && e[3] == 0x82) ok = false;
   return ok;
 }
 
@@ -128,7 +127,7 @@ static bool cacheDirty = false;
 
 bool isCompatible(Version const & v) {
   if (v.compat < 0) {
-    v.compat = hasNoSpiffs(v.path);
+    v.compat = hasNoSpiffs(v);
     cacheDirty = true;
   }
   return v.compat;
@@ -145,7 +144,7 @@ static void loadCompatCache(std::vector<Emulator> & list) {
     if (s.size() < 3 || (s[0] != '0' && s[0] != '1')) continue;
     for (auto & m : list)
       for (auto & v : m.versions)
-        if (v.path == s.substr(2)) v.compat = s[0] - '0';
+        if (v.key() == s.substr(2)) v.compat = s[0] - '0';
   }
   fclose(f);
 }
@@ -158,21 +157,40 @@ void saveCompatCache(std::vector<Emulator> const & list) {
   if (!f) return;
   for (auto const & m : list)
     for (auto const & v : m.versions)
-      if (v.compat >= 0) fprintf(f, "%d %s\n", v.compat, v.path.c_str());
+      if (v.compat >= 0) fprintf(f, "%d %s\n", v.compat, v.key().c_str());
   fclose(f);
   cacheDirty = false;
 }
 
-static void addFile(Emulator & m, std::string const & path, std::string const & n) {
-  if (n.size() <= 4 || strcasecmp(n.c_str() + n.size() - 4, ".bin") != 0) return;
-  std::string stem = n.substr(0, n.size() - 4);
+static bool endsWith(std::string const & s, const char * end) {
+  size_t n = strlen(end);
+  return s.size() > n && strcasecmp(s.c_str() + s.size() - n, end) == 0;
+}
+
+// name: file name of the .bin; entry: its name inside the zip, empty for a plain file
+static void addVersion(Emulator & m, std::string const & path, std::string const & entry,
+                       std::string const & name, bool readable) {
+  std::string stem = name.substr(0, name.size() - 4);
   std::string id = m.key + "/" + stem;
   if (id.size() >= 64) return;  // must fit in the state record
   std::string version = versionOfStem(m.key, stem);
   // the id names the settings folder, so it must be unique
   for (auto const & v : m.versions)
     if (strcasecmp(v.id.c_str(), id.c_str()) == 0) return;
-  m.versions.push_back({ id, version, path, (signed char) parseVersion(version).stage, -1, CHECK_PENDING, nullptr });
+  m.versions.push_back({ id, version, path, (signed char) parseVersion(version).stage,
+                         (signed char) (readable ? -1 : 0), CHECK_PENDING, nullptr, entry });
+}
+
+static void addFile(Emulator & m, std::string const & path, std::string const & name) {
+  if (endsWith(name, ".bin")) { addVersion(m, path, "", name, true); return; }
+  if (!endsWith(name, ".zip")) return;
+  std::vector<ZipEntry> entries;
+  if (!zipEntries(path, entries)) return;
+  for (auto const & e : entries) {
+    std::string base = e.name.substr(e.name.rfind('/') + 1);
+    // entries the loader cannot decompress are listed as not compatible
+    if (endsWith(base, ".bin")) addVersion(m, path, e.name, base, zipSupported(e));
+  }
 }
 
 static void scanDir(Emulator & m, std::string const & dir, int depth) {

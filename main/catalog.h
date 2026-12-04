@@ -2,6 +2,7 @@
 //   /.loader/firmwares/espectrum/ESPectrum.1.5.rc2.1.bin
 //   /.loader/firmwares/cpcesp/CPCESP 0.84.1 alpha.bin
 //   /.loader/firmwares/mspx/MSPX.0.27.683.alpha.bin
+// Zip files are read too: each .bin inside one is a version, named after that .bin.
 // Subfolders (Releases, Prereleases...) are read too, up to three levels; other extensions (.upg)
 // are ignored and any other folder gets its own entry.
 #pragma once
@@ -31,11 +32,14 @@ enum Check { CHECK_PENDING, CHECK_UNKNOWN, CHECK_KNOWN, CHECK_OFFICIAL, CHECK_MI
 struct Version {
   std::string id;       // "<emulator>/<file name without .bin>"; also its data folder
   std::string version;  // text shown to the user
-  std::string path;     // full path of the file
+  std::string path;     // full path of the file (.bin or .zip)
   signed char stage;    // Stage
   mutable signed char compat;  // cache of isCompatible(): -1 not read yet
   mutable signed char check;   // Check
   mutable const char * dbVersion;  // version name from the fingerprint database, or nullptr
+  std::string entry;    // name of the .bin inside the zip; empty for a plain .bin
+  // identifies the image in the caches: the path, plus the entry for zips
+  std::string key() const { return entry.empty() ? path : path + "#" + entry; }
   // what the menu shows and what decides emulator-specific behaviour
   std::string shown() const { return dbVersion ? std::string(dbVersion) : version; }
 };

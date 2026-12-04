@@ -1,0 +1,47 @@
+// Firmware images as plain .bin files or as .bin entries of a .zip (stored or deflated).
+// Reading is fastest forwards: a compressed entry is decompressed as it is read, and going back
+// starts it again. Plain C++ and stdio; the ROM of the ESP32 provides the inflate code.
+#pragma once
+#include <stdint.h>
+#include <stdio.h>
+#include <string>
+#include <vector>
+
+struct ZipEntry {
+  std::string name;    // full name inside the zip
+  uint16_t method;     // 0 stored, 8 deflate
+  uint16_t flags;
+  uint32_t compressed, size, localHeader;
+};
+
+// Entries of a zip, from its central directory. False if it is not a zip that can be read.
+bool zipEntries(std::string const & path, std::vector<ZipEntry> & entries);
+// True for the entries the loader can read: stored or deflate, not encrypted
+bool zipSupported(ZipEntry const & e);
+
+class BinFile {
+public:
+  BinFile() {}
+  ~BinFile() { close(); }
+  // entry empty: a plain file
+  bool open(std::string const & path, std::string const & entry = "");
+  void close();
+  uint32_t size() const { return length; }
+  bool read(uint32_t offset, void * out, uint32_t n);
+
+private:
+  BinFile(BinFile const &);
+  bool restart();
+  bool produce();  // decompresses the next piece into the window
+
+  FILE * file = nullptr;
+  uint32_t length = 0, start = 0;   // uncompressed size, offset of the data in the file
+  bool deflated = false;
+  uint32_t compressed = 0, consumed = 0;
+  // deflate state, allocated only for compressed entries
+  struct Inflate;
+  Inflate * z = nullptr;
+  uint32_t position = 0;            // uncompressed offset of the first byte in 'ready'
+  const uint8_t * ready = nullptr;  // decompressed bytes not delivered yet
+  size_t readyLength = 0;
+};

@@ -1,6 +1,7 @@
-// Makes a region of flash equal to a source, touching only what differs.
-// Sectors that already match are skipped; a 64 KB block is erased at once when several of its
-// sectors need erasing, otherwise single 4 KB sectors are. Plain C++, tested on the PC (tests/).
+// Makes a region of flash equal to a source, touching only what differs. The source is read once,
+// forwards, one 4 KB sector at a time (a compressed image is decompressed as it is read).
+// Sectors that already match are skipped; when the first sector of a 64 KB block needs erasing the
+// whole block is erased, otherwise single sectors are. Plain C++, tested on the PC (tests/).
 #pragma once
 #include <stdint.h>
 #include <functional>

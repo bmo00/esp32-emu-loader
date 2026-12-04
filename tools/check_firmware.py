@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Reports whether firmware images can be used by the loader.
 
-Usage: python check_firmware.py FILE_OR_FOLDER [...]      (no dependencies)
+Usage: python check_firmware.py FILE_OR_FOLDER [...]      (.bin and .zip; no dependencies)
 """
 import os
 import struct
 import sys
+import zipfile
 
 SLOT = 0x1E0000  # size of the emulator slot (esp0)
 NVS = (0x9000, 0x35000)
@@ -33,9 +34,19 @@ def partitions(data):
     return table
 
 
-def check(path):
-    with open(path, "rb") as f:
-        data = f.read()
+def images(path):
+    """(name, bytes) of a .bin, or of each .bin inside a .zip."""
+    if path.lower().endswith(".zip"):
+        with zipfile.ZipFile(path) as z:
+            for info in z.infolist():
+                if info.filename.lower().endswith(".bin"):
+                    yield "%s : %s" % (path, info.filename), z.read(info)
+    else:
+        with open(path, "rb") as f:
+            yield path, f.read()
+
+
+def check(data):
     table = partitions(data)
     notes = []
     if table:
@@ -66,13 +77,15 @@ def main(args):
     for a in args:
         if os.path.isdir(a):
             for root, _, names in os.walk(a):
-                files += [os.path.join(root, n) for n in names if n.lower().endswith(".bin")]
+                files += [os.path.join(root, n) for n in names if n.lower().endswith((".bin", ".zip"))]
         else:
             files.append(a)
     if not files:
         print(__doc__)
     for f in sorted(files):
-        print("%-6s %-46s %s" % ((check(f)[0], os.path.basename(f), check(f)[1])))
+        for name, data in images(f):
+            result, notes = check(data)
+            print("%-6s %-46s %s" % (result, os.path.basename(name), notes))
 
 
 if __name__ == "__main__":

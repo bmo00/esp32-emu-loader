@@ -6,6 +6,7 @@
 #include "logger.h"
 #include "store.h"
 #include "flashsync.h"
+#include "binfile.h"
 #include "esp_timer.h"
 #include "nvs.h"
 #include "nvs_flash.h"
@@ -247,54 +248,55 @@ static Failure saveCurrent(State const & s, SwapUi & ui) {
 }
 
 // Offset of the app: first app partition of a merged image, 0 for a bare app
-static uint32_t appOffset(FILE * f) {
+static uint32_t appOffset(BinFile & f) {
   uint8_t e[32];
-  if (fseek(f, 0x8000, SEEK_SET) != 0) return 0;
-  while (fread(e, 1, 32, f) == 32 && e[0] == 0xAA && e[1] == 0x50)
+  for (uint32_t o = 0x8000; o + 32 <= f.size() && f.read(o, e, 32) && e[0] == 0xAA && e[1] == 0x50; o += 32)
     if (e[2] == 0x00) { uint32_t off; memcpy(&off, e + 4, 4); return off; }
   return 0;
 }
 
 // Length of the app image, read from its segment headers (merged images may be padded to 4 MB)
-static long imageLength(FILE * f, uint32_t start, long size) {
+static uint32_t imageLength(BinFile & f, uint32_t start) {
   uint8_t h[24];
-  if (fseek(f, start, SEEK_SET) != 0 || fread(h, 1, 24, f) != 24 || h[0] != 0xE9) return 0;
-  long pos = start + 24;
+  if (!f.read(start, h, 24) || h[0] != 0xE9) return 0;
+  uint32_t pos = start + 24;
   for (int i = 0; i < h[1]; ++i) {
     uint32_t seg[2];
-    if (fseek(f, pos, SEEK_SET) != 0 || fread(seg, 4, 2, f) != 2 || seg[1] > (uint32_t)size) return 0;
+    if (!f.read(pos, seg, 8) || seg[1] > f.size()) return 0;
     pos += 8 + seg[1];
   }
-  long len = ((pos - start) / 16 + 1) * 16 + (h[23] ? 32 : 0);
-  return start + len <= size ? len : 0;
+  uint32_t len = ((pos - start) / 16 + 1) * 16 + (h[23] ? 32 : 0);
+  return start + len <= f.size() ? len : 0;
+}
+
+static std::string fileName(std::string const & path, std::string const & entry) {
+  std::string const & s = entry.empty() ? path : entry;
+  return s.substr(s.rfind('/') + 1);
 }
 
 // Checks that the file holds an app that fits, before anything is touched
-static Failure inspect(std::string const & path, uint32_t & start, uint32_t & len) {
-  FILE * f = fopen(path.c_str(), "rb");
-  if (!f) return fail(S_ERR_MISSING, path);
-  fseek(f, 0, SEEK_END); long size = ftell(f);
+static Failure inspect(std::string const & path, std::string const & entry, uint32_t & start, uint32_t & len) {
+  BinFile f;
+  if (!f.open(path, entry)) return fail(S_ERR_MISSING, fileName(path, entry));
   start = appOffset(f);
-  long n = imageLength(f, start, size);
-  fclose(f);
-  if (n <= 0) return fail(S_ERR_IMAGE, path.substr(path.rfind('/') + 1));
-  len = n;
+  len = imageLength(f, start);
+  if (!len) return fail(S_ERR_IMAGE, fileName(path, entry));
   if (len > slot0()->size)
     return fail(S_ERR_TOO_BIG, std::to_string(len / 1024) + " KB > " + std::to_string(slot0()->size / 1024) + " KB");
   return NO_FAILURE;
 }
 
-static Failure flashApp(std::string const & path, uint32_t start, uint32_t len, SwapUi & ui) {
-  FILE * f = fopen(path.c_str(), "rb");
-  if (!f) return fail(S_ERR_READ, path);
+static Failure flashApp(std::string const & path, std::string const & entry, uint32_t start, uint32_t len,
+                        SwapUi & ui) {
+  BinFile f;
+  if (!f.open(path, entry)) return fail(S_ERR_READ, fileName(path, entry));
   const esp_partition_t * p = slot0();
   int64_t t = nowMs();
-  Reader source = [f, start](uint32_t o, uint8_t * d, uint32_t n) {
-    return fseek(f, start + o, SEEK_SET) == 0 && fread(d, 1, n, f) == n;
-  };
+  // read forwards only: a zip entry is decompressed once
+  Reader source = [&f, start](uint32_t o, uint8_t * d, uint32_t n) { return f.read(start + o, d, n); };
   SyncStats stats;
   SyncResult r = flashSync(flashOf(p), len, source, progressOf(ui), stats);
-  fclose(f);
+  f.close();
   logSync("flash", stats, t);
   if (r == SYNC_SOURCE_ERROR) return fail(S_ERR_READ, path);
   if (r != SYNC_OK) return fail(S_ERR_FLASH, std::string("write"));
@@ -407,7 +409,7 @@ Failure launch(Version const & version, SwapUi & ui, int videoMode) {
   version.compat = -1;  // read again: the file may have been replaced
   if (!isCompatible(version)) return fail(S_ERR_COMPAT, std::string("SPIFFS"));
   uint32_t start, len;
-  Failure f = inspect(version.path, start, len);
+  Failure f = inspect(version.path, version.entry, start, len);
   if (failed(f)) return f;
 
   State s; bool have = readLoaded(s);
@@ -453,7 +455,7 @@ Failure launch(Version const & version, SwapUi & ui, int videoMode) {
   } else if (found == FOUND_NONE) chosen.clear();
 
   // use the saved app only if the source file has not changed since
-  std::string path = version.path;
+  std::string path = version.path, entry = version.entry;
   Info i;
   std::string info = readText(dataDir(name) + "/app.info");
   if (info.size() == sizeof(i)) {
@@ -464,7 +466,8 @@ Failure launch(Version const & version, SwapUi & ui, int videoMode) {
       Found a = storeFind(dataDir(name) + "/app.bin", 0, app, appSum);
       if (a == FOUND_CURRENT || a == FOUND_PREVIOUS) {
         path = app;
-        f = inspect(path, start, len);
+        entry.clear();
+        f = inspect(path, entry, start, len);
         if (failed(f)) return f;
       } else if (a == FOUND_DAMAGED) {
         if (!ui.confirm(S_Q_APP_DAMAGED)) return fail(S_CANCELLED, name);
@@ -479,9 +482,9 @@ Failure launch(Version const & version, SwapUi & ui, int videoMode) {
   // nothing is saved while in FLASHING state, so a power cut cannot overwrite good copies
   esp_err_t e = writeState(n);
   if (e != ESP_OK) return fail(S_ERR_FLASH, e);
-  LOG("flashing %u KB from %s", (unsigned)(len / 1024), path.c_str());
+  LOG("flashing %u KB from %s%s%s", (unsigned)(len / 1024), path.c_str(), entry.empty() ? "" : " : ", entry.c_str());
   ui.step(S_FLASHING);
-  f = flashApp(path, start, len, ui);
+  f = flashApp(path, entry, start, len, ui);
   if (failed(f)) return f;
   ui.step(S_RESTORING);
   f = restoreNvs(chosen, sum, ui);

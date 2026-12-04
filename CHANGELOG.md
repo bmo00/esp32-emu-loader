@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.1.0] - unreleased
+
+### Added
+- Firmware images in `.zip` files, alone or several in one file: each `.bin` inside is a version,
+  decompressed while it is flashed (inflate from the ESP32 ROM, about 44 KB of memory). Stored and
+  deflate entries; encrypted entries and ZIP64 are listed as not compatible.
+- Fingerprints, compatibility and saved settings of an image in a zip are those of its `.bin`.
+- `check_firmware.py`, `video_modes.py` and `make_db.py add` read zips too.
+
+### Changed
+- Flashing reads the image once, forwards, and no longer needs a 64 KB buffer: when the first sector
+  of a 64 KB block changes the whole block is erased, otherwise single sectors.
+
 ## [1.0.0] - 2026-12-04
 
 First release of the boot menu for the TTGO VGA32, for the ESPectrum, CPCESP and MSPX emulators.

@@ -63,8 +63,17 @@ The loader version is shown in the bottom right corner of the menu.
     /.loader/cache/                          fingerprints and compatibility; rebuilt when missing
 
 The firmware folders may contain subfolders (for example `Releases/` and `Prereleases/`), up to three
-levels. Files other than `.bin` (such as `.upg`) are ignored. Any other folder inside
+levels. Files other than `.bin` and `.zip` (such as `.upg`) are ignored. Any other folder inside
 `/.loader/firmwares` gets its own entry in the menu.
+
+### Zip files
+Images may also be kept compressed in `.zip` files, alone or several in one file. Each `.bin` inside
+a zip is a version of the emulator of the folder, named after that `.bin` (its folder inside the zip
+does not matter). The image is decompressed while it is flashed, with the inflate code of the ESP32
+ROM and about 44 KB of memory; nothing is written to the card. Entries stored or compressed with
+deflate are supported; encrypted entries and ZIP64 files are listed as not compatible. Fingerprints
+and compatibility are those of the `.bin` inside, and the saved settings follow its name, so moving
+an image into a zip keeps them.
 
 ### File names
 `<emulator><separator><version>.bin`, case insensitive, with `-`, `_`, `.` or a space as separator.
@@ -234,8 +243,8 @@ every option.
   same emulator, when both have the same first two version numbers (1.5.rc5 and 1.5.rc6).
 - Delete in the menu removes the saved settings of a version.
 
-Flashing writes only the flash sectors that differ from the new image, erasing 64 KB blocks where
-several sectors change.
+Flashing reads the image once, from start to end, and writes only the flash sectors that differ
+from it; when the first sector of a 64 KB block changes, the whole block is erased.
 
 ## Fingerprints
 With `verify=1` the loader computes the SHA-256 of each image while the menu waits for keys (the
@@ -311,14 +320,15 @@ ESP-IDF 4.4.8 with Arduino-ESP32 2.0.17 and FabGL as components:
   run ("Release 1.0.0") and must match `version.txt`. An existing release is only rebuilt with the
   `replace` option.
 - `tests/run.sh` builds the parts that do not depend on the ESP32 (catalogue, `loader.ini`, card
-  storage, flash writing, fingerprints, video modes) for the PC and runs them. It uses `c++`, or
+  storage, flash writing, fingerprints, video modes, zip reading) for the PC and runs them, with the
+  copy of miniz in ESP-IDF for inflate and zips made by `tests/make_zips.py`. It uses `c++`, or
   `CXX="python -m ziglang c++"` after `pip install ziglang`.
 
 ## Tools
 | Tool | Use |
 |---|---|
-| `tools/check_firmware.py <files or folders>` | which emulator images fit the emulator slot |
-| `tools/video_modes.py <files or folders>` | prints the video mode table, size and SHA-256 of each image |
+| `tools/check_firmware.py <files or folders>` | which emulator images (`.bin`, or inside `.zip`) fit the emulator slot |
+| `tools/video_modes.py <files or folders>` | prints the video mode table, size and SHA-256 of each image (`.bin`, or inside `.zip`) |
 | `tools/make_db.py add <folders>` | adds images to the fingerprint database; `tools/make_db.py` regenerates `main/firmware_db.inc` |
 | `tools/preview.js` | renders the menu screens into `out/preview` (the images in `docs/images` come from it) |
 | `tools/demo_preview.sh` | renders frames of the thanks screen into `out/preview/demo.png` |

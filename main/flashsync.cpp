@@ -1,14 +1,11 @@
 #include "flashsync.h"
-#include <stdlib.h>
 #include <string.h>
 
 #define SECTOR 4096u
 #define BLOCK (16u * SECTOR)
-#define BLOCK_ERASE_FROM 4  // sectors needing erase in a block before erasing the whole block
+#define BLOCK_ERASE_FROM 4  // sectors of the image left after a block start to erase the whole block
 
 static uint8_t src[SECTOR], cur[SECTOR];
-
-enum State { SAME, WRITE, ERASE };
 
 static bool allErased(const uint8_t * d, uint32_t n) {
   for (uint32_t i = 0; i < n; ++i) if (d[i] != 0xFF) return false;
@@ -24,55 +21,37 @@ static bool writable(const uint8_t * flash, const uint8_t * data, uint32_t n) {
 SyncResult flashSync(FlashIo const & flash, uint32_t len, Reader const & source,
                      Progress const & progress, SyncStats & stats) {
   if (len > flash.size) return SYNC_FLASH_ERROR;
-  // the whole block of the source in memory: read once, in order (seeking back on a FAT file is
-  // slow). Without memory, each sector is read again when it is written.
-  uint8_t * whole = (uint8_t *) malloc(BLOCK);
-  auto sourceAt = [&](uint32_t block, uint32_t o, uint8_t * out, uint32_t n) -> bool {
-    if (!whole) return source(o, out, n);
-    memcpy(out, whole + (o - block), n);
-    return true;
-  };
-  SyncResult result = SYNC_OK;
   int shown = -1;
-  for (uint32_t block = 0; block < len && result == SYNC_OK; block += BLOCK) {
-    if (whole && !source(block, whole, block + BLOCK < len ? BLOCK : len - block)) { result = SYNC_SOURCE_ERROR; break; }
-    State state[16];
-    int toErase = 0;
-    uint32_t end = block + BLOCK < len ? block + BLOCK : len;
-    for (uint32_t o = block; o < end; o += SECTOR) {
-      uint32_t n = end - o < SECTOR ? end - o : SECTOR;
-      if (!sourceAt(block, o, src, n)) { result = SYNC_SOURCE_ERROR; break; }
-      if (!flash.read(o, cur, n)) { result = SYNC_FLASH_ERROR; break; }
-      State & s = state[(o - block) / SECTOR];
-      s = memcmp(src, cur, n) == 0 ? SAME : writable(cur, src, n) ? WRITE : ERASE;
-      toErase += s == ERASE;
-    }
-    if (result != SYNC_OK) break;
-    bool wholeBlock = toErase >= BLOCK_ERASE_FROM && block + BLOCK <= flash.size;
-    if (wholeBlock) {
-      if (!flash.erase(block, BLOCK)) { result = SYNC_FLASH_ERROR; break; }
-      ++stats.blocksErased;
-    }
-    for (uint32_t o = block; o < end; o += SECTOR) {
-      uint32_t n = end - o < SECTOR ? end - o : SECTOR;
-      State s = state[(o - block) / SECTOR];
-      if (s == SAME && !wholeBlock) { ++stats.same; continue; }
-      if (s == ERASE && !wholeBlock) {
-        if (!flash.erase(o, SECTOR)) { result = SYNC_FLASH_ERROR; break; }
-        ++stats.sectorsErased;
+  uint32_t erasedUntil = 0;  // end of the last block erased whole: its sectors hold 0xFF
+  for (uint32_t o = 0; o < len; o += SECTOR) {
+    uint32_t n = len - o < SECTOR ? len - o : SECTOR;
+    if (!source(o, src, n)) return SYNC_SOURCE_ERROR;
+    bool erased = o < erasedUntil;
+    if (!erased) {
+      if (!flash.read(o, cur, n)) return SYNC_FLASH_ERROR;
+      if (memcmp(src, cur, n) == 0) { ++stats.same; goto next; }
+      if (!writable(cur, src, n)) {
+        bool blockStart = o % BLOCK == 0 && o + BLOCK <= flash.size && len - o > BLOCK_ERASE_FROM * SECTOR;
+        if (blockStart) {
+          if (!flash.erase(o, BLOCK)) return SYNC_FLASH_ERROR;
+          ++stats.blocksErased;
+          erasedUntil = o + BLOCK;
+        } else {
+          if (!flash.erase(o, SECTOR)) return SYNC_FLASH_ERROR;
+          ++stats.sectorsErased;
+        }
+        erased = true;
       }
-      if (!sourceAt(block, o, src, n)) { result = SYNC_SOURCE_ERROR; break; }
-      // after an erase the flash holds 0xFF: nothing to write for erased data
-      bool erased = wholeBlock || s == ERASE;
-      if (!(erased && allErased(src, n))) {
-        if (!flash.write(o, src, n)) { result = SYNC_FLASH_ERROR; break; }
-      }
-      ++stats.written;
     }
-    int pc = (int)((uint64_t)end * 100 / len);
+    // after an erase the flash holds 0xFF: nothing to write for erased data
+    if (!(erased && allErased(src, n))) {
+      if (!flash.write(o, src, n)) return SYNC_FLASH_ERROR;
+    }
+    ++stats.written;
+  next:
+    int pc = (int)((uint64_t)(o + n) * 100 / len);
     if (pc != shown) progress(shown = pc);
   }
-  free(whole);
   if (len == 0) progress(100);
-  return result;
+  return SYNC_OK;
 }

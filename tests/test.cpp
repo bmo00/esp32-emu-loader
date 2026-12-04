@@ -12,6 +12,7 @@
 #include "store.h"
 #include "flashsync.h"
 #include "fingerprint.h"
+#include "binfile.h"
 
 static int failures = 0;
 #define CHECK(x) do { if (!(x)) { printf("FAIL line %d: %s\n", __LINE__, #x); ++failures; } } while (0)
@@ -394,6 +395,67 @@ static void testFingerprint() {
   CHECK(again[1].versions[0].check == CHECK_PENDING && again[1].versions[1].check == CHECK_MISMATCH);
 }
 
+static void testZip() {
+  std::string dir = ZIPS, data = read(dir + "/image.bin"), other = read(dir + "/other.bin");
+  std::vector<ZipEntry> entries;
+  CHECK(!zipEntries(dir + "/broken.zip", entries) && !zipEntries(dir + "/missing.zip", entries));
+  CHECK(zipEntries(dir + "/deflated.zip", entries) && entries.size() == 3);
+  CHECK(entries[1].name == "1.0/MSPX.0.30.alpha.bin" && entries[1].method == 8 && zipSupported(entries[1]));
+  CHECK(zipEntries(dir + "/encrypted.zip", entries) && entries.size() == 1 && !zipSupported(entries[0]));
+
+  // the same bytes as the original, read in order, skipping ahead and going back
+  for (const char * zip : { "stored.zip", "deflated.zip" }) {
+    BinFile f;
+    std::string entry = std::string(zip) == "stored.zip" ? "image.bin" : "1.0/MSPX.0.30.alpha.bin";
+    CHECK(f.open(dir + "/" + zip, entry) && f.size() == data.size());
+    std::string got(data.size(), '\0');
+    bool ok = true;
+    for (uint32_t o = 0; o < data.size(); o += 4096) {
+      uint32_t n = std::min<uint32_t>(4096, data.size() - o);
+      ok = ok && f.read(o, &got[o], n);
+    }
+    CHECK(ok && got == data);
+    char a[100], b[100];
+    CHECK(f.read(250000, a, 100) && !memcmp(a, data.data() + 250000, 100));
+    CHECK(f.read(0x8000, b, 100) && !memcmp(b, data.data() + 0x8000, 100));   // back
+    CHECK(f.read(299990, a, 10) && !memcmp(a, data.data() + 299990, 10));     // the end
+    CHECK(!f.read(299995, a, 10) && !f.read(400000, a, 1));                   // past it
+  }
+  BinFile g;
+  CHECK(g.open(dir + "/deflated.zip", "MSPX.0.31.alpha.bin") && g.size() == other.size());
+  std::string got(other.size(), '\0');
+  CHECK(g.read(0, &got[0], other.size()) && got == other);
+  CHECK(!g.open(dir + "/deflated.zip", "nothing.bin") && !g.open(dir + "/encrypted.zip", "image.bin"));
+  BinFile plain;
+  CHECK(plain.open(dir + "/image.bin") && plain.size() == data.size() && plain.read(1000, &got[0], 50) &&
+        !memcmp(got.data(), data.data() + 1000, 50));
+
+  // flash written straight from a compressed entry
+  FakeFlash flash(512 * 1024);
+  SyncStats st;
+  BinFile src;
+  CHECK(src.open(dir + "/deflated.zip", "1.0/MSPX.0.30.alpha.bin"));
+  CHECK(flashSync(flash.io(), data.size(), [&](uint32_t o, uint8_t * d, uint32_t n) { return src.read(o, d, n); },
+                  [](int) {}, st) == SYNC_OK);
+  CHECK(flash.data.compare(0, data.size(), data) == 0);
+
+  // in the catalogue each .bin of a zip is a version, named after the .bin
+  std::string mspx = SD_ROOT "/.loader/firmwares/mspx/";
+  write(mspx + "pack.zip", read(dir + "/deflated.zip"));
+  write(mspx + "locked.zip", read(dir + "/encrypted.zip"));
+  std::vector<Emulator> list = scanCatalog();
+  Emulator const & m = list[2];
+  int found = 0;
+  for (auto const & v : m.versions) {
+    if (v.version == "0.31.alpha") { ++found; CHECK(v.entry == "MSPX.0.31.alpha.bin" && v.id == "mspx/MSPX.0.31.alpha"); }
+    if (v.version == "0.30.alpha") { ++found; CHECK(v.entry == "1.0/MSPX.0.30.alpha.bin" && isCompatible(v)); }
+    if (v.id == "mspx/image") { ++found; CHECK(v.compat == 0 && !isCompatible(v)); }  // encrypted: listed, not usable
+  }
+  CHECK(found == 3 && m.versions[0].version == "0.31.alpha");
+  remove((mspx + "pack.zip").c_str());
+  remove((mspx + "locked.zip").c_str());
+}
+
 int main() {
   testCatalog();
   testConfig();
@@ -401,6 +463,7 @@ int main() {
   testStore();
   testFlashSync();
   testFingerprint();
+  testZip();
   printf(failures ? "%d checks failed\n" : "all tests passed\n", failures);
   return failures != 0;
 }

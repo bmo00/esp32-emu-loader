@@ -124,7 +124,7 @@ void loadFingerprints(std::vector<Emulator> & list) {
     for (auto & m : list)
       for (auto & v : m.versions) {
         unsigned long s, t;
-        if (v.path == path && stamp(v.path, s, t) && s == size && t == mtime) classify(v, sha);
+        if (v.key() == path && stamp(v.path, s, t) && s == size && t == mtime) classify(v, sha);
       }
   }
   fclose(f);
@@ -139,7 +139,7 @@ static void remember(Version const & v, const uint8_t sha[32]) {
   if (!f) return;
   fprintf(f, "%lu %lu ", size, mtime);
   for (int i = 0; i < 32; ++i) fprintf(f, "%02x", sha[i]);
-  fprintf(f, " %s\n", v.path.c_str());
+  fprintf(f, " %s\n", v.key().c_str());
   fclose(f);
 }
 
@@ -153,8 +153,7 @@ bool FingerprintWorker::idle(std::vector<Emulator> const & list) const {
 }
 
 void FingerprintWorker::stop() {
-  if (file) fclose(file);
-  file = nullptr;
+  file.close();
   current = nullptr;
 }
 
@@ -165,19 +164,23 @@ Version const * FingerprintWorker::step(std::vector<Emulator> const & list, Vers
       for (auto const & v : m.versions)
         if (!current && v.check == CHECK_PENDING) current = &v;
     if (!current) return nullptr;
-    file = fopen(current->path.c_str(), "rb");
     sha = Sha256();
-    if (!file) { current->check = CHECK_UNKNOWN; current = nullptr; return nullptr; }
+    offset = 0;
+    if (!file.open(current->path, current->entry)) { current->check = CHECK_UNKNOWN; current = nullptr; return nullptr; }
   }
+  // the digest is of the .bin, also when it is inside a zip
   static uint8_t chunk[4096];
-  size_t done = 0, r = 0;
-  while (done < budget && (r = fread(chunk, 1, sizeof(chunk), file)) > 0) {
-    sha.update(chunk, r);
-    done += r;
+  size_t done = 0;
+  bool error = false;
+  while (done < budget && offset < file.size()) {
+    uint32_t n = file.size() - offset < sizeof(chunk) ? file.size() - offset : sizeof(chunk);
+    if (!file.read(offset, chunk, n)) { error = true; break; }
+    sha.update(chunk, n);
+    offset += n;
+    done += n;
   }
-  if (r > 0 || done >= budget) return nullptr;  // more to read
+  if (!error && offset < file.size()) return nullptr;  // more to read
   Version const * v = current;
-  bool error = ferror(file);
   stop();
   if (error) { v->check = CHECK_UNKNOWN; return v; }
   uint8_t digest[32];

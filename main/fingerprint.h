@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 #include "catalog.h"
+#include "binfile.h"
 
 class Sha256 {
 public:
@@ -44,6 +45,7 @@ public:
   void stop();  // closes the open file (before flashing)
 private:
   Version const * current = nullptr;
-  FILE * file = nullptr;
+  BinFile file;
+  uint32_t offset = 0;
   Sha256 sha;
 };

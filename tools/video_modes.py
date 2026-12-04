@@ -6,13 +6,14 @@ visible pixels, the same for lines, a line divider, sync polarities (0 = positiv
 settings (sdm0, sdm1, sdm2, o_div; a second pair for other chip revisions). Rows of 17 values
 (ESPectrum, MSPX) and 18 values (CPCESP) are recognised.
 
-Usage: video_modes.py FILE_OR_FOLDER [...]     folders are searched recursively for .bin files
+Usage: video_modes.py FILE_OR_FOLDER [...]     folders are searched recursively for .bin and .zip files
 Example: python video_modes.py E:\\emu > modes.txt
 """
 import hashlib
 import os
 import struct
 import sys
+import zipfile
 
 WIDTHS = {256, 272, 288, 320, 336, 352, 360, 384, 400, 512, 640, 704, 720, 768}
 
@@ -25,8 +26,19 @@ def row(d, off):
     return v if ok else None
 
 
-def table(path):
-    d = open(path, "rb").read()
+def images(path):
+    """(name, bytes) of a .bin, or of each .bin inside a .zip."""
+    if path.lower().endswith(".zip"):
+        with zipfile.ZipFile(path) as z:
+            for info in z.infolist():
+                if info.filename.lower().endswith(".bin"):
+                    yield "%s : %s" % (path, info.filename), z.read(info)
+    else:
+        with open(path, "rb") as f:
+            yield path, f.read()
+
+
+def table(path, d):
     print("=== %s  (%d bytes, sha256 %s)" % (path, len(d), hashlib.sha256(d).hexdigest()))
     found = False
     seen = set()
@@ -80,13 +92,14 @@ def main(args):
     for a in args:
         if os.path.isdir(a):
             for root, _, names in os.walk(a):
-                files += [os.path.join(root, n) for n in names if n.lower().endswith(".bin")]
+                files += [os.path.join(root, n) for n in names if n.lower().endswith((".bin", ".zip"))]
         else:
             files.append(a)
     if not files:
         print(__doc__)
     for f in sorted(files, key=str.lower):
-        table(f)
+        for name, data in images(f):
+            table(name, data)
 
 
 if __name__ == "__main__":

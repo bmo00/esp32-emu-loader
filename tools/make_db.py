@@ -2,7 +2,7 @@
 """Firmware fingerprint database.
 
   make_db.py                 writes main/firmware_db.inc from tools/firmware_db.csv
-  make_db.py add PATH...     adds the .bin files found (folders recursively) to the CSV as
+  make_db.py add PATH...     adds the .bin files found (also inside .zip; folders recursively) to the CSV as
                              "known"; the emulator is taken from the folder name
                              (espectrum, cpcesp, mspx) and the version from the file name.
                              Mark an entry "official" only after comparing it with the official
@@ -12,6 +12,7 @@ import hashlib
 import os
 import re
 import sys
+import zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CSV = os.path.join(HERE, "firmware_db.csv")
@@ -39,13 +40,25 @@ def build():
     print("%s: %d entries" % (os.path.relpath(INC), len(out) - 1))
 
 
+def images(path):
+    """(name, bytes) of a .bin, or of each .bin inside a .zip."""
+    if path.lower().endswith(".zip"):
+        with zipfile.ZipFile(path) as z:
+            for info in z.infolist():
+                if info.filename.lower().endswith(".bin"):
+                    yield info.filename, z.read(info)
+    else:
+        with open(path, "rb") as f:
+            yield path, f.read()
+
+
 def add(paths):
     known = {r[0] for r in read_csv()}
     files = []
     for p in paths:
         if os.path.isdir(p):
             for root, _, names in os.walk(p):
-                files += [os.path.join(root, n) for n in names if n.lower().endswith(".bin")]
+                files += [os.path.join(root, n) for n in names if n.lower().endswith((".bin", ".zip"))]
         else:
             files.append(p)
     new = []
@@ -55,13 +68,14 @@ def add(paths):
         if not emulator:
             print("skipped, not in an emulator folder:", f)
             continue
-        sha = hashlib.sha256(open(f, "rb").read()).hexdigest()
-        if sha in known:
-            continue
-        stem = os.path.basename(f)[:-4]
-        version = re.sub(r"^" + emulator + r"[-_. ]?", "", stem, flags=re.I) or stem
-        new.append("%s,%s,%s,known" % (sha, emulator, version))
-        known.add(sha)
+        for name, data in images(f):
+            sha = hashlib.sha256(data).hexdigest()
+            if sha in known:
+                continue
+            stem = os.path.basename(name)[:-4]
+            version = re.sub(r"^" + emulator + r"[-_. ]?", "", stem, flags=re.I) or stem
+            new.append("%s,%s,%s,known" % (sha, emulator, version))
+            known.add(sha)
     with open(CSV, "a", encoding="utf-8") as out:
         for line in new:
             out.write(line + "\n")
