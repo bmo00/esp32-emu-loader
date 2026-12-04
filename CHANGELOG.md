@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.2.0] - unreleased
+
+### Added
+- Network app: HTTPS connection to the releases of a GitHub repository (`update_repo` in
+  `loader.ini`), first step towards updates from GitHub. For now a connection test,
+  `/api/github/test`, which lists the releases, downloads a file and checks its SHA-256 (about
+  100 KB/s). The screen of the network app uses 16 colours, which leaves the memory HTTPS needs.
+
+### Changed
+- Release workflow: GitHub Actions on Node 24; releases can be drafts and prereleases (versions such
+  as 1.2.0-beta1).
+
 ## [1.1.0] - 2026-12-04
 
 ### Added
