@@ -318,9 +318,9 @@ extern "C" void app_main() {
           ui.videoSync = config.videoSync;
           logToCard(config.log);
           if (!config.save()) { ui.error({ S_ERR_SAVE, "loader.ini" }); waitKey(); }
-          LOG("options: language %s, verify %d, video sync %d, log %d, autoboot %d, scan %d s, center %d %d",
-              LANG_CODE[config.lang], config.verify, config.videoSync, config.log, config.autoboot,
-              config.scanSeconds, config.centerX, config.centerY);
+          LOG("options: language %s, verify %d, video sync %d, log %d, prereleases %d, autoboot %d, scan %d s, center %d %d",
+              LANG_CODE[config.lang], config.verify, config.videoSync, config.log, config.updatePrereleases,
+              config.autoboot, config.scanSeconds, config.centerX, config.centerY);
           (void) wasVerify;  // fingerprints are always computed; verify only shows them
           break;
         }

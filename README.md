@@ -19,6 +19,7 @@ without taking the card out.
   - [Boards](#boards)
 - [WiFi transfer](#wifi-transfer)
   - [Updates over WiFi](#updates-over-wifi)
+  - [Versions from GitHub](#versions-from-github)
 - [Video modes](#video-modes)
 - [Emulator settings](#emulator-settings)
 - [loader.ini](#loaderini)
@@ -169,6 +170,7 @@ When an emulator is already loaded, or `default=` is set in `loader.ini`, it sta
 | Verify firmwares (SHA-256 fingerprint) | on / off |
 | Apply the video mode to the emulators | on / off |
 | Write the log file (`/loader.log`) | on / off |
+| Offer test versions from GitHub | on / off (`update_channel`: prereleases among the [versions from GitHub](#versions-from-github)) |
 | Auto boot | off, 1, 2, 3, 5, 10, 15 or 30 seconds (`autoboot`) |
 | Seconds on each mode (video search) | 2 to 10 (`scan_seconds`) |
 | Picture position, horizontal and vertical (CRT) | -16 to 16 (`center_x`, `center_y`); the picture moves while it is changed. Only in the CRT modes |
@@ -247,6 +249,35 @@ the file and asks first; older versions are accepted too).
   board restarts; the loader installs it and starts it at once (marker `/.loader/network.start`),
   and the page waits for it and reloads the versions.
 
+### Versions from GitHub
+The network app looks for new versions in the releases of GitHub repositories, over HTTPS: the
+loader and the network app in `update_repo`, and the emulator images in `repo_espectrum`
+(EremusOne/ESPectrum), `repo_cpcesp` (EremusOne/CPCESP_alpha) and `repo_mspx` (none yet). It lists
+them by emulator, with their version, date, size, repository and state: *new*, *on the card*,
+*installed* or *older* than the one running. Getting one downloads it while checking the SHA-256
+that GitHub gives (older releases have none: then only the checks of an upload are made); emulator
+images are saved to their folder with their official name, and the loader and the network app are
+installed as in [Updates over WiFi](#updates-over-wifi).
+
+- **On the screen**: U opens the list; Enter gets the selected version, R searches again.
+- **On the web page**: *Look for versions*, a button for each version, and *Get all the new ones*
+  for the emulator images.
+- With `update_check=start` the search runs when the network app joins the network, and the screen
+  says how many versions are new. `update_channel=prerelease` (or *Offer test versions from GitHub* in the options of the loader) also
+  offers prereleases; so does a board that runs one already (a version such as 1.2.0-beta1).
+
+Only files named after the emulator are offered (not `firmware.upg` or `firmware.bin`, the update
+files of the emulators themselves), and only what the last search found can be downloaded. It needs
+a network with Internet access (not the own network of the board); downloads run at about
+100 KB/s. Versions on Patreon are not looked for: download them and upload them with the page.
+
+<img src="docs/images/versions.png" width="480" alt="Versions on GitHub, on the screen">
+
+<img src="docs/images/web-versions.png" width="640" alt="Versions on GitHub, on the web page">
+
+The screen of the network app uses 16 colours: the frame buffer then needs half the memory, which
+leaves the 70 KB or so that HTTPS needs.
+
 **Network.** The first time, and with N, the screen lists the networks around; Enter on one asks for
 its password, typed with the PS/2 keyboard (Tab shows or hides it, F2 changes the keyboard layout).
 *Other network* is for hidden networks: its name is typed too. *Own network* starts an access point
@@ -279,6 +310,8 @@ API, used by the page (paths relative to `/.loader/firmwares`):
 | `POST /api/rename?path=<path>&to=<path>` | rename or move |
 | `POST /api/rename?path=<zip>&entry=<name>&to=<name>` | rename an entry of a zip |
 | `POST /api/delete?path=<path>[&entry=<name>]` | delete a file, or an entry of a zip |
+| `GET /api/github/scan[?peek=1]` | looks for versions on GitHub (`peek`: the last result, without searching) |
+| `POST /api/github/get?id=<n>` | gets version `n` of the last search: saves an emulator image, installs the loader or the network app |
 | `GET /api/github/test?repo=<owner/repo>[&asset=<text>][&save=1]` | HTTPS test (development): lists the releases of the repository (`update_repo` by default), downloads the first file whose name contains `asset` (`.bin` by default) checking its SHA-256, and with `save=1` writes it to the card, reads it back and deletes it; answers with times, speed and the lowest free memory |
 | `GET /api/log` | `/loader.old.log` and `/loader.log` (with `log=1`), for diagnosis |
 | `POST /api/system?mtime=<seconds>` | the body is `loader-update-<version>.bin` or `network-<version>.bin` |
@@ -387,6 +420,9 @@ every option.
 | `ap_password` | password of the own network, 8 to 63 characters; generated if empty | empty |
 | `hostname` | name on the network, announced with mDNS: `http://<hostname>.local` | `retroespmachine` |
 | `update_repo` | GitHub repository (`owner/repo`) of the releases of the loader and the network app | `bmo00/loader-retroespmachine` |
+| `repo_espectrum`, `repo_cpcesp`, `repo_mspx` | GitHub repositories of the emulators (empty: none) | `EremusOne/ESPectrum`, `EremusOne/CPCESP_alpha`, empty |
+| `update_channel` | `stable`, or `prerelease` to be offered prereleases too | `stable` |
+| `update_check` | `off`, `manual` (U key, web page) or `start` (also when the network app starts) | `manual` |
 | `keyboard` | layout for typing: `us`, `uk`, `es`, `it`, `fr`, `de`, `be`, `no` (empty: from the language) | empty |
 
 ## Saved settings

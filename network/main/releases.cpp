@@ -37,6 +37,7 @@ void ReleaseParser::value(std::string const & text, bool isString) {
     if (key == "tag_name" && isString) r.tag = text;
     else if (key == "prerelease") r.prerelease = text == "true";
     else if (key == "draft") r.draft = text == "true";
+    else if (key == "published_at" && isString) r.published = text.substr(0, 10);
   } else if (depth == 4 && stack.size() >= 4 && stack[1].key == "assets" && !releases.empty() &&
              !releases.back().assets.empty()) {
     ReleaseAsset & a = releases.back().assets.back();

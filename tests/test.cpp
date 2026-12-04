@@ -16,6 +16,8 @@
 #include "files.h"
 #include "zipedit.h"
 #include "releases.h"
+#include "offers.h"
+#include "versions.h"
 #include "video.h"
 #include "sha256.h"
 
@@ -192,11 +194,11 @@ static void testConfig() {
   {
     Config o;
     o.load();
-    o.autoboot = 10; o.scanSeconds = 7; o.centerX = -5; o.centerY = 12;
+    o.autoboot = 10; o.scanSeconds = 7; o.centerX = -5; o.centerY = 12; o.updatePrereleases = true;
     CHECK(o.save());
     Config o2;
     o2.load();
-    CHECK(o2.autoboot == 10 && o2.scanSeconds == 7 && o2.centerX == -5 && o2.centerY == 12);
+    CHECK(o2.autoboot == 10 && o2.scanSeconds == 7 && o2.centerX == -5 && o2.centerY == 12 && o2.updatePrereleases);
   }
 
   // network names and passwords keep ; and #
@@ -626,7 +628,7 @@ static void testReleases() {
   // the parts of a GitHub answer that matter, with others around that use the same keys
   std::string json = R"([
     {"url":"https://api.github.com/x","tag_name":"v1.5.0-rc1","name":"ignored \"quoted\" \u00e9",
-     "author":{"name":"someone","size":3},"draft":false,"prerelease":true,
+     "author":{"name":"someone","size":3},"draft":false,"prerelease":true,"published_at":"2026-03-01T11:30:05Z",
      "assets":[{"url":"u","name":"ESPectrum.1.5.0.bin","uploader":{"name":"bot"},"size":1878064,
                 "digest":"sha256:2a42cf5d","browser_download_url":"https://github.com/o/r/releases/download/v1.5.0-rc1/ESPectrum.1.5.0.bin"},
                {"name":"firmware.upg","size":12,"digest":null,"browser_download_url":"https://x/f.upg"}],
@@ -639,7 +641,7 @@ static void testReleases() {
     CHECK(p.ok() && p.releases.size() == 2);
     if (p.releases.size() != 2) continue;
     Release const & r = p.releases[0];
-    CHECK(r.tag == "v1.5.0-rc1" && r.prerelease && !r.draft && r.assets.size() == 2);
+    CHECK(r.tag == "v1.5.0-rc1" && r.prerelease && !r.draft && r.assets.size() == 2 && r.published == "2026-03-01");
     if (r.assets.size() == 2) {
       CHECK(r.assets[0].name == "ESPectrum.1.5.0.bin" && r.assets[0].size == 1878064 && r.assets[0].sha256 == "2a42cf5d");
       CHECK(r.assets[0].url == "https://github.com/o/r/releases/download/v1.5.0-rc1/ESPectrum.1.5.0.bin");
@@ -652,6 +654,38 @@ static void testReleases() {
   CHECK(!bad.ok());
 }
 
+static void testOffers() {
+  CHECK(compareVersions("v1.4.15", "1.4.11") > 0 && compareVersions("1.2.0-beta1", "1.2.0") < 0);
+  CHECK(compareVersions("1.2.0-beta2", "1.2.0-beta1") > 0 && compareVersions("v1.1.0", "1.1.0") == 0);
+  CHECK(versionOfAsset("ESPectrum.1.4.15.bin", "espectrum") == "1.4.15" && versionOfAsset("CPCESP-1.0.zip", "cpcesp") == "1.0");
+  CHECK(versionOfAsset("other.bin", "cpcesp") == "other" && versionOfAsset("ESPectrum1.0rc1.hotfix1.bin", "espectrum") == "1.0rc1.hotfix1");
+
+  auto release = [](const char * tag, bool pre, std::vector<std::string> names) {
+    Release r; r.tag = tag; r.prerelease = pre;
+    for (auto const & n : names) { ReleaseAsset a; a.name = n; a.size = 1; a.url = "https://x/" + n; r.assets.push_back(a); }
+    return r;
+  };
+  Installed have;
+  have.loader = "1.1.0"; have.network = "1.2.0-beta1";
+  have.files[TARGET_ESPECTRUM].insert("espectrum.1.4.11.bin");
+  std::vector<Release> mine = { release("v1.2.0-beta2", true, { "loader-update-1.2.0-beta2.bin", "network-1.2.0-beta2.bin", "sd.zip" }),
+                                release("v1.1.0", false, { "loader-full-1.1.0.bin", "loader-update-1.1.0.bin", "network-1.1.0.bin" }) };
+  std::vector<Offer> o = offersOf("bmo00/loader-retroespmachine", TARGET_LOADER, mine, false, have);
+  CHECK(o.size() == 2 && o[0].target == TARGET_LOADER && o[0].version == "1.1.0" && o[0].state == OFFER_INSTALLED);
+  CHECK(o.size() == 2 && o[1].target == TARGET_NETWORK && o[1].state == OFFER_OLDER);  // 1.1.0 < 1.2.0-beta1
+  o = offersOf("bmo00/loader-retroespmachine", TARGET_LOADER, mine, true, have);
+  CHECK(o.size() == 4 && o[0].version == "1.2.0-beta2" && o[0].state == OFFER_NEW && o[1].state == OFFER_NEW && o[0].prerelease);
+  std::vector<Release> zx = { release("v1.4.15", false, { "ESPectrum.1.4.15.bin", "firmware.upg", "firmware.bin" }),
+                              release("v1.4.11", false, { "ESPectrum.1.4.11.bin", "firmware.upg" }) };
+  zx[1].draft = true;
+  o = offersOf("EremusOne/ESPectrum", TARGET_ESPECTRUM, zx, false, have);
+  CHECK(o.size() == 1 && o[0].version == "1.4.15" && o[0].state == OFFER_NEW && o[0].asset == "ESPectrum.1.4.15.bin");
+  CHECK(o.size() == 1 && offerUrl(o[0]) == "https://github.com/EremusOne/ESPectrum/releases/download/v1.4.15/ESPectrum.1.4.15.bin");
+  zx[1].draft = false;
+  o = offersOf("EremusOne/ESPectrum", TARGET_ESPECTRUM, zx, false, have);
+  CHECK(o.size() == 2 && o[1].state == OFFER_ON_CARD);
+}
+
 int main() {
   testCatalog();
   testConfig();
@@ -662,6 +696,7 @@ int main() {
   testZip();
   testFiles();
   testReleases();
+  testOffers();
   printf(failures ? "%d checks failed\n" : "all tests passed\n", failures);
   return failures != 0;
 }

@@ -146,11 +146,36 @@ hostname=retroespmachine
 ; Default: empty
 keyboard=
 
-; GitHub repository ("owner/repo") with the releases of the loader and the network
-; app. The network app reads its releases over HTTPS (in development: only the
-; connection test of /api/github/test for now).
+; --- Versions from GitHub -------------------------------------------------------
+
+; The network app looks for new versions in the releases of GitHub repositories
+; ("owner/repo") over HTTPS: U key on its screen, or "Look for versions" on the
+; web page. It downloads them checking their SHA-256: the loader and the network
+; app are installed, emulator images are saved to their folder.
+
+; Releases of the loader and the network app.
 ; Default: bmo00/loader-retroespmachine
 update_repo=bmo00/loader-retroespmachine
+
+; Releases of each emulator (empty: none). Their .bin and .zip files are offered.
+; Defaults: EremusOne/ESPectrum, EremusOne/CPCESP_alpha, none for MSPX
+repo_espectrum=EremusOne/ESPectrum
+repo_cpcesp=EremusOne/CPCESP_alpha
+repo_mspx=
+
+; Which releases:
+;   stable     = only stable releases
+;   prerelease = prereleases (alpha, beta, release candidates) too
+; A board that runs a prerelease (a version such as 1.2.0-beta1) is offered them anyway.
+; Default: stable
+update_channel=stable
+
+; When to look:
+;   off    = never
+;   manual = U key or the web page button
+;   start  = also when the network app starts (it shows how many are new)
+; Default: manual
+update_check=manual
 
 ; --- Advanced -------------------------------------------------------------------
 

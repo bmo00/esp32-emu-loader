@@ -211,3 +211,13 @@ int Screen::wrapped(int y, std::string const & s, RGB888 color, int lines, int c
   }
   return used;
 }
+
+void Screen::bar(int x, int y, int w, int h, int percent, int & drawn) {
+  if (percent < 0) percent = 0;
+  if (percent > 100) percent = 100;
+  if (drawn < 0) { box(x, y, w, h, BLACK, WHITE); drawn = 0; }
+  int inner = w - 4, fill = inner * percent / 100;
+  if (fill > drawn) box(x + 2 + drawn, y + 2, fill - drawn, h - 4, GREEN, GREEN, 0);
+  else if (fill < drawn) box(x + 2 + fill, y + 2, drawn - fill, h - 4, BLACK, BLACK, 0);
+  drawn = fill;
+}

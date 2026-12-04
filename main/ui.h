@@ -42,6 +42,7 @@ private:
   bool yesNo();
   void icon(int x, int y, int kind, RGB888 color);
   int cardKey[3] = { -1, -1, -1 };  // what each card slot shows, to redraw only changes
+  int barDrawn = -1;                // progress bar (Screen::bar)
 
   Image flags[LANG_COUNT];
   std::vector<Image> art;  // one per emulator

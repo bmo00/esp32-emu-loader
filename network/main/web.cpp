@@ -14,6 +14,7 @@
 #include "update.h"
 #include "zipedit.h"
 #include "github.h"
+#include "updates.h"
 #include "sha256.h"
 #include "binfile.h"
 #include "esp_heap_caps.h"
@@ -285,6 +286,29 @@ static void restartSoon() {
 }
 
 // loader-update-<v>.bin or network-<v>.bin, checked whole before anything is replaced
+// the answer to an installed loader or network app (installSystem), and what follows
+static esp_err_t systemAnswer(httpd_req_t * r, SystemResult res, AppInfo const & app) {
+  bool loader = app.project == LOADER_PROJECT;
+  std::string body = std::string("{\"kind\":\"") + (loader ? "loader" : "network") + "\",\"version\":" + jsonString(app.version) + "}";
+  switch (res) {
+    case SYSTEM_REJECTED:
+      event(N_REJECTED, app.project.empty() ? std::string("update") : app.project);
+      return error(r, "422 Unprocessable Entity", app.project.empty() ? "content" : "project");
+    case SYSTEM_FAILED:
+      if (loader) event(N_LOADER_FAILED, app.version);
+      return error(r, "500 Internal Server Error", loader ? "flash" : "write");
+    case SYSTEM_NETWORK_SAVED:
+      event(N_NETWORK_RECEIVED, app.version);
+      json(r, body);
+      restartSoon();
+      return ESP_OK;
+    case SYSTEM_LOADER_INSTALLED:
+    default:
+      event(N_LOADER_UPDATED, app.version);
+      return json(r, body);
+  }
+}
+
 static esp_err_t updateApp(httpd_req_t * r) {
   std::lock_guard<std::recursive_mutex> g(card);
   cardCheck();
@@ -294,39 +318,14 @@ static esp_err_t updateApp(httpd_req_t * r) {
   NStr doing = kind == "loader" ? N_RECEIVING_LOADER : kind == "network" ? N_RECEIVING_NETWORK : N_RECEIVING;
   esp_err_t e = receive(r, part, doing == N_RECEIVING ? std::string("update") : shown, doing);
   if (e != ESP_OK) return e == ESP_FAIL ? ESP_FAIL : ESP_OK;
-  AppInfo app;
-  bool loader = false, ok = checkApp(part, app);
-  if (ok) loader = app.project == LOADER_PROJECT;
-  const esp_partition_t * p = esp_partition_find_first(ESP_PARTITION_TYPE_APP,
-      loader ? ESP_PARTITION_SUBTYPE_APP_FACTORY : ESP_PARTITION_SUBTYPE_APP_OTA_1, nullptr);
-  if (!ok || (!loader && app.project != NETWORK_PROJECT) || !p || app.length > p->size) {
-    remove(part.c_str());
-    event(N_REJECTED, ok ? app.project : "update");
-    LOG("web: update rejected, %s", ok ? app.project.c_str() : "not a complete app image");
-    return error(r, "422 Unprocessable Entity", ok ? "project" : "content");
-  }
   long mtime = atol(query(r, "mtime").c_str());
   if (mtime > 0) { struct utimbuf t = { mtime, mtime }; utime(part.c_str(), &t); }
-  const char * target = loader ? LOADER_BIN : NETWORK_BIN;
-  remove(target);
-  if (rename(part.c_str(), target) != 0) return error(r, "500 Internal Server Error", "write");
-  std::string body = std::string("{\"kind\":\"") + (loader ? "loader" : "network") + "\",\"version\":" + jsonString(app.version) + "}";
-  if (!loader) {
-    // this app cannot overwrite itself: the loader installs it and starts it again
-    FILE * f = fopen(NETWORK_START, "wb");
-    if (f) fclose(f);
-    LOG("web: network app %s received, restarting to install it", app.version.c_str());
-    event(N_NETWORK_RECEIVED, app.version);
-    json(r, body);
-    restartSoon();
-    return ESP_OK;
-  }
-  LOG("web: loader %s received, installing", app.version.c_str());
-  working(N_UPDATING, app.version, 0, 100);
-  ok = installLoader(app.length, [&](int pc) { working(N_UPDATING, app.version, pc, 100); });
+  AppInfo app;
+  bool loader = query(r, "kind") == "loader";
+  if (loader) working(N_UPDATING, shown, 0, 100);
+  SystemResult res = installSystem(part, app, [&](int pc) { working(N_UPDATING, app.version, pc, 100); });
   working(N_COUNT, "", 0, 0);
-  event(ok ? N_LOADER_UPDATED : N_LOADER_FAILED, app.version);
-  return ok ? json(r, body) : error(r, "500 Internal Server Error", "flash");
+  return systemAnswer(r, res, app);
 }
 
 // deletes (newName empty) or renames an entry of a zip, through a new copy of the zip
@@ -568,13 +567,68 @@ static esp_err_t githubTest(httpd_req_t * r) {
   return json(r, out);
 }
 
+static std::string offersJson() {
+  ScanResult res = updatesResult();
+  std::string s = "{\"running\":" + std::string(updatesState() == SCAN_RUNNING ? "true" : "false") + ",\"fresh\":" +
+                  decimal(res.fresh) + ",\"offers\":[";
+  for (size_t i = 0; i < res.offers.size(); ++i) {
+    Offer const & o = res.offers[i];
+    s += std::string(i ? "," : "") + "{\"id\":" + decimal(i) + ",\"target\":\"" + TARGET_KEY[o.target] + "\",\"repo\":" +
+         jsonString(o.repo) + ",\"tag\":" + jsonString(o.tag) + ",\"version\":" + jsonString(o.version) + ",\"asset\":" +
+         jsonString(o.asset) + ",\"size\":" + decimal(o.size) + ",\"date\":" + jsonString(o.published) +
+         ",\"prerelease\":" + (o.prerelease ? "true" : "false") + ",\"sha256\":" + (o.sha256.empty() ? "false" : "true") +
+         ",\"state\":\"" + OFFER_STATE_KEY[o.state] + "\"}";
+  }
+  s += "],\"errors\":[";
+  for (size_t i = 0; i < res.errors.size(); ++i) s += std::string(i ? "," : "") + jsonString(res.errors[i]);
+  return s + "]}";
+}
+
+static esp_err_t versionsScan(httpd_req_t * r) {
+  // peek=1: what was found already, without searching
+  if (query(r, "peek") == "1") return json(r, offersJson());
+  if (query(r, "cached") != "1" || updatesState() == SCAN_NONE) updatesScan();
+  while (updatesState() == SCAN_RUNNING) vTaskDelay(pdMS_TO_TICKS(200));
+  return json(r, offersJson());
+}
+
+static esp_err_t versionsGet(httpd_req_t * r) {
+  std::string id = query(r, "id");
+  if (id.empty() || updatesState() == SCAN_RUNNING) return error(r, "400 Bad Request", "id");
+  size_t index = strtoul(id.c_str(), nullptr, 10);
+  std::string name, version, err;
+  {
+    // only what is needed: the whole list stays out of the memory left for TLS
+    ScanResult res = updatesResult();
+    if (index >= res.offers.size()) return error(r, "404 Not Found", "missing");
+    name = res.offers[index].asset;
+    version = res.offers[index].version;
+  }
+  GetResult got = updatesGet(index, [&](uint32_t done, uint32_t total) {
+    working(total == 100 && done <= 100 ? N_UPDATING : N_DOWNLOADING, name, done, total); }, err);
+  working(N_COUNT, "", 0, 0);
+  switch (got) {
+    case GET_SAVED: event(N_RECEIVED, name); return json(r, "{\"done\":\"saved\"}");
+    case GET_LOADER_INSTALLED: event(N_LOADER_UPDATED, version); return json(r, "{\"done\":\"loader\"}");
+    case GET_NETWORK_SAVED:
+      event(N_NETWORK_RECEIVED, version);
+      json(r, "{\"done\":\"network\"}");
+      restartSoon();
+      return ESP_OK;
+    default:
+      event(N_REJECTED, name);
+      return error(r, "500 Internal Server Error", err == "sha256" ? "sha256" : err == "content" ? "content" : "download");
+  }
+}
+
 bool webStart(Lang lang, int kHz) {
   language = lang;
   cardKHz = kHz;
   logCardLock(cardLock, cardUnlock);
   httpd_config_t c = HTTPD_DEFAULT_CONFIG();
   c.stack_size = 8192;
-  c.max_uri_handlers = 11;
+  c.core_id = 0;  // with WiFi: core 1 generates the picture (see github.cpp)
+  c.max_uri_handlers = 13;
   c.lru_purge_enable = true;
   c.recv_wait_timeout = 10;
   c.send_wait_timeout = 10;
@@ -590,6 +644,8 @@ bool webStart(Lang lang, int kHz) {
     { "/api/system", HTTP_POST, updateApp, nullptr },
     { "/api/log", HTTP_GET, sendLog, nullptr },
     { "/api/github/test", HTTP_GET, githubTest, nullptr },
+    { "/api/github/scan", HTTP_GET, versionsScan, nullptr },
+    { "/api/github/get", HTTP_POST, versionsGet, nullptr },
   };
   for (auto const & u : uris) httpd_register_uri_handler(server, &u);
   return true;

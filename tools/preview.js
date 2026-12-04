@@ -188,29 +188,29 @@ const versionLabel = s => {
 const checkbox = (s, x, y, on) => { s.box(x, y, 10, 10, BLACK, WHITE); if (on) s.fill(x + 2, y + 2, 6, 6, GREEN); };
 
 // options screen (O), as Ui::options
-// options (O), as Ui::options; values: [verify, sync, log, autoboot, scan seconds, centre x, centre y]
+// options (O), as Ui::options; values: [verify, sync, log, prereleases, autoboot, scan seconds, centre x, centre y]
 function options(s, sel, values, crt = false) {
   s.fill(0, 0, 320, 240, BLACK);
   s.centered(160, 10, s.tr('S_OPTIONS'), AMBER);
   const NAMES = { en: 'English', es: 'Español', pt: 'Português', it: 'Italiano', fr: 'Français' };
-  const checks = ['S_OPT_VERIFY', 'S_OPT_SYNC', 'S_OPT_LOG'];
+  const checks = ['S_OPT_VERIFY', 'S_OPT_SYNC', 'S_OPT_LOG', 'S_OPT_PRERELEASES'];
   const named = ['S_OPT_AUTOBOOT', 'S_OPT_SCAN', 'S_OPT_CENTER_X', 'S_OPT_CENTER_Y'];
-  for (let i = 0; i < 8; i++) {
-    const y = 36 + i * 20, usable = crt || i < 6;
-    if (i === sel) s.box(12, y - 4, 296, 18, DARK, CYAN);
+  for (let i = 0; i < 9; i++) {
+    const y = 34 + i * 18, usable = crt || i < 7;
+    if (i === sel) s.box(12, y - 4, 296, 17, DARK, CYAN);
     let v;
     if (i === 0) {
       s.image(24, y - 3, img(`flag_${s.lang}`));
       s.text(56, y + 1, s.tr('S_OPT_LANGUAGE'), WHITE, true);
       v = NAMES[s.lang];
-    } else if (i <= 3) {
+    } else if (i <= 4) {
       checkbox(s, 26, y, values[i - 1]);
       s.text(44, y + 1, s.tr(checks[i - 1]), values[i - 1] ? WHITE : GREY, true);
       continue;
     } else {
-      s.text(26, y + 1, s.tr(named[i - 4]), usable ? WHITE : GREY, true);
+      s.text(26, y + 1, s.tr(named[i - 5]), usable ? WHITE : GREY, true);
       const n = values[i - 1];
-      v = i === 4 ? (n ? n + ' s' : s.tr('S_OFF')) : i === 5 ? n + ' s' : (n >= 0 ? '+' : '') + n;
+      v = i === 5 ? (n ? n + ' s' : s.tr('S_OFF')) : i === 6 ? n + ' s' : (n >= 0 ? '+' : '') + n;
     }
     v = `< ${v} >`;
     s.text(300 - v.length * 6, y + 1, v, usable ? CYAN : GREY, true);
@@ -300,7 +300,27 @@ function message(s, str) {
   versionLabel(s);
 }
 
+// versions on GitHub (U key of the network app), as NetUi::chooseOffer
+function versions(s, offers, sel) {
+  s.fill(0, 0, 320, 240, BLACK);
+  s.centered(160, 8, s.tr('N_VERSIONS'), AMBER);
+  const STATE = { new: ['N_STATE_NEW', GREEN], on_card: ['N_STATE_ON_CARD', GREY], installed: ['N_STATE_INSTALLED', CYAN], older: ['N_STATE_OLDER', GREY] };
+  offers.forEach(([title, version, state], i) => {
+    const y = 44 + i * 15, on = i === sel;
+    if (on) s.box(8, y - 3, 304, 14, DARK, CYAN);
+    s.text(14, y, title, on ? WHITE : GREY, true);
+    s.text(80, y, version, on ? WHITE : GREY, true);
+    const [key, color] = STATE[state], st = s.tr(key);
+    s.text(306 - st.length * 6, y, st, color, true);
+  });
+  s.centered(160, 204, s.tr('N_VERSIONS_HELP'), GREY, true);
+  versionLabel(s);
+}
+
 const shots = [
+  ['readme-versions', 'en', s => versions(s, [['Loader', '1.2.0', 'new'], ['Network', '1.2.0', 'new'], ['Loader', '1.1.0', 'installed'],
+    ['ESPectrum', '1.4.15', 'new'], ['ESPectrum', '1.4.11', 'on_card'], ['ESPectrum', '1.3.2', 'on_card'], ['CPCESP', '0.85', 'on_card'],
+    ['CPCESP', '0.84.1', 'new']], 3)],
   ['10-flash-es', 'es', s => { menu(s, { sel: 1, ver: index(1, '0.90.pr9'), loaded: 'espectrum-1.4.11' }); step(s, 'S_FLASHING', 'CPCESP.0.90.pr4, desde all.zip', 47); }],
   ['readme-wifi', 'en', s => wifi(s, { ssid: 'Home', ip: '192.168.1.57', receiving: 'ESPectrum.1.5.bin', percent: 62,
                                        events: [['N_DELETED', 'ESPectrum.1.4.pr1.bin'], ['N_RECEIVED', 'CPCESP-1.0.zip']] })],
@@ -310,7 +330,7 @@ const shots = [
   ['9-wifi-es', 'es', s => wifi(s, { ssid: 'Casa', ip: '192.168.1.57', events: [['N_RECEIVED', 'MSPX.0.28.alpha.bin']] })],
   ['readme-menu', 'en', s => menu(s, { sel: 0, ver: index(0, '1.4.11'), loaded: 'espectrum-1.4.11', countdown: 3, check: 'ok' })],
   ['readme-sd', 'en', s => message(s, 'S_INSERT_SD')],
-  ['readme-options', 'en', s => options(s, 4, [false, true, false, 3, 3, 0, 0])],
+  ['readme-options', 'en', s => options(s, 5, [false, true, false, false, 3, 3, 0, 0])],
   ['readme-video', 'en', s => videoModes(s, 6, 1, true)],
   ['8-scan-es', 'es', scan],
   ['7-help-es', 'es', help],

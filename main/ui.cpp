@@ -222,6 +222,7 @@ void Ui::help() {
 
 void Ui::step(Str s, std::string const & detail) {
   panel();
+  barDrawn = -1;  // the panel covered it
   fitted(82, tr(s), WHITE);
   if (!detail.empty()) wrapped(98, detail, CYAN);  // two lines, so file names do not leave the panel
 }
@@ -234,10 +235,8 @@ void Ui::notice(Str s) {
 }
 
 void Ui::progress(int percent) {
-  box(40, 124, 240, 18, BLACK, WHITE);
-  if (percent > 0) box(42, 126, 236 * percent / 100, 14, GREEN, GREEN, 0);
-  box(120, 150, 80, 14, BLACK, BLACK, 0);
-  centered(160, 150, format("%d%%", percent), WHITE);
+  bar(40, 124, 240, 18, percent, barDrawn);
+  line(136, 150, 6, format("%d%%", percent), WHITE, false);  // over its own background: no flicker
 }
 
 bool Ui::yesNo() {
@@ -295,7 +294,7 @@ bool Ui::confirmVideoMode() {
 
 
 void Ui::options(Config & c) {
-  enum { LANGUAGE, VERIFY, SYNC, LOG_FILE, AUTOBOOT, SCAN, CENTER_X, CENTER_Y, ROWS };
+  enum { LANGUAGE, VERIFY, SYNC, LOG_FILE, PRERELEASES, AUTOBOOT, SCAN, CENTER_X, CENTER_Y, ROWS };
   static const int AUTOBOOT_STEPS[] = { 0, 1, 2, 3, 5, 10, 15, 30 };
   const int STEPS = sizeof(AUTOBOOT_STEPS) / sizeof(AUTOBOOT_STEPS[0]);
   bool crt = VIDEO_SIGNAL[mode].w > 320;  // the position only moves the picture in the CRT modes
@@ -305,17 +304,17 @@ void Ui::options(Config & c) {
     setOrigin(c.centerX, c.centerY);
     clear();
     centered(160, 10, tr(S_OPTIONS), AMBER);
-    bool * value[ROWS] = { nullptr, &c.verify, &c.videoSync, &c.log };
+    bool * value[ROWS] = { nullptr, &c.verify, &c.videoSync, &c.log, &c.updatePrereleases };
     for (int i = 0; i < ROWS; ++i) {
-      int y = 36 + i * 20;
+      int y = 34 + i * 18;
       bool usable = crt || (i != CENTER_X && i != CENTER_Y);
-      if (i == sel) box(12, y - 4, 296, 18, DARK, CYAN);
+      if (i == sel) box(12, y - 4, 296, 17, DARK, CYAN);
       if (i == LANGUAGE) {
         image(24, y - 3, flags[c.lang]);
         text(56, y + 1, tr(S_OPT_LANGUAGE), WHITE, true);
-      } else if (i <= LOG_FILE) {
+      } else if (i <= PRERELEASES) {
         checkbox(26, y, *value[i]);
-        text(44, y + 1, tr((Str)(S_OPT_VERIFY + i - 1)), *value[i] ? WHITE : GREY, true);
+        text(44, y + 1, tr(i == PRERELEASES ? S_OPT_PRERELEASES : (Str)(S_OPT_VERIFY + i - 1)), *value[i] ? WHITE : GREY, true);
         continue;
       } else text(26, y + 1, tr((Str)(S_OPT_AUTOBOOT + i - AUTOBOOT)), usable ? WHITE : GREY, true);
       std::string v;
@@ -336,7 +335,7 @@ void Ui::options(Config & c) {
     if (k == fabgl::VK_UP) sel = (sel + ROWS - 1) % ROWS;
     else if (k == fabgl::VK_DOWN) sel = (sel + 1) % ROWS;
     else if (k == fabgl::VK_ESCAPE || k == fabgl::VK_o || k == fabgl::VK_O) return;
-    else if (sel >= VERIFY && sel <= LOG_FILE) { if (change) *value[sel] = !*value[sel]; }
+    else if (sel >= VERIFY && sel <= PRERELEASES) { if (change) *value[sel] = !*value[sel]; }
     else if (!dir) continue;
     else if (sel == LANGUAGE) c.lang = (Lang)((c.lang + LANG_COUNT + dir) % LANG_COUNT);
     else if (sel == AUTOBOOT) {

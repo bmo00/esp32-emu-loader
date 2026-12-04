@@ -9,6 +9,7 @@
 #include <sys/stat.h>
 #include <algorithm>
 #include "binfile.h"
+#include "versions.h"
 
 struct Known { const char * key; const char * title; const char * system; };  // key: also the folder name
 
@@ -40,57 +41,6 @@ void createFolders() {
   mkdir(LOADER_DIR, 0777);
   mkdir(FIRMWARES, 0777);
   for (auto const & k : KNOWN) mkdir((std::string(FIRMWARES "/") + k.key).c_str(), 0777);
-}
-
-// Sortable form of a version such as "1.0rc1.hotfix1.villena" or "0.84.1 alpha"
-struct Key {
-  std::vector<unsigned long> release, pre;
-  int stage;             // alpha 0, beta 1, pr 2, rc 3, final 4
-  unsigned long hotfix;
-};
-
-static std::vector<unsigned long> numbers(const char * p) {
-  std::vector<unsigned long> v;
-  while (isdigit((unsigned char)*p)) {
-    char * end;
-    v.push_back(strtoul(p, &end, 10));
-    p = end;
-    if (*p == '.' && isdigit((unsigned char)p[1])) ++p;
-  }
-  return v;
-}
-
-static Key parseVersion(std::string s) {
-  for (auto & c : s) c = tolower((unsigned char)c);
-  Key k = { numbers(s.c_str()), {}, 4, 0 };
-  static const char * const TAGS[] = { "alpha", "beta", "pr", "rc" };
-  for (int i = 0; i < 4; ++i) {
-    size_t p = s.find(TAGS[i]);
-    if (p != std::string::npos) { k.stage = i; k.pre = numbers(s.c_str() + p + strlen(TAGS[i])); break; }
-  }
-  size_t h = s.find("hotfix");
-  if (h != std::string::npos) k.hotfix = strtoul(s.c_str() + h + 6, nullptr, 10);
-  return k;
-}
-
-bool releaseBefore(std::string const & version, const char * ref) {
-  Key v = parseVersion(version);
-  return !v.release.empty() && v.release < parseVersion(ref).release;
-}
-
-bool versionBefore(std::string const & version, const char * ref) {
-  Key v = parseVersion(version), r = parseVersion(ref);
-  if (v.release.empty()) return false;
-  if (v.release != r.release) return v.release < r.release;
-  if (v.stage != r.stage) return v.stage < r.stage;
-  if (v.pre != r.pre) return v.pre < r.pre;
-  return v.hotfix < r.hotfix;
-}
-
-bool sameReleaseLine(std::string const & a, std::string const & b) {
-  std::vector<unsigned long> x = parseVersion(a).release, y = parseVersion(b).release;
-  if (x.size() < 2 || y.size() < 2) return false;
-  return x[0] == y[0] && x[1] == y[1];
 }
 
 static std::string versionOfStem(std::string const & key, std::string const & stem) {

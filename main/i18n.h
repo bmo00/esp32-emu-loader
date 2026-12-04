@@ -17,7 +17,7 @@ enum Str {
   S_CANCELLED, S_Q_NVS_DAMAGED, S_Q_APP_DAMAGED, S_USING_PREV, S_WAIT, S_READING, S_COPYING, S_HELP2, S_KEEP_MODE, S_STAGE_ALPHA, S_STAGE_BETA, S_STAGE_PRERELEASE, S_STAGE_RC, S_STAGE_STABLE, S_INCOMPATIBLE, S_ERR_NETWORK,
   S_STARTING, S_SETTINGS_EMPTY, S_FROM, S_SAVED_COPY, S_NET_INSTALL, S_NET_START, S_BOARD, S_UNKNOWN_BOARD,
   S_OPT_AUTOBOOT, S_OPT_SCAN, S_OPT_CENTER_X, S_OPT_CENTER_Y, S_OFF, S_BOARD_SHORT_UNKNOWN,
-  S_NO_VERSIONS, S_NEEDS_PSRAM, S_NO_ZX_KEYBOARD, S_OLD_LAYOUT, S_ERR_PSRAM, S_COUNT
+  S_NO_VERSIONS, S_NEEDS_PSRAM, S_NO_ZX_KEYBOARD, S_OLD_LAYOUT, S_ERR_PSRAM, S_OPT_PRERELEASES, S_COUNT
 };
 
 static const char * const STRINGS[S_COUNT][LANG_COUNT] = {
@@ -123,4 +123,5 @@ static const char * const STRINGS[S_COUNT][LANG_COUNT] = {
   { "no ZX keyboard", "sin teclado ZX", "sem teclado ZX", "senza tastiera ZX", "sans clavier ZX" },
   { "old partitions", "particiones antiguas", "partições antigas", "partizioni vecchie", "partitions anciennes" },
   { "This version needs PSRAM", "Esta versión necesita PSRAM", "Esta versão precisa de PSRAM", "Questa versione richiede PSRAM", "Cette version requiert la PSRAM" },
+  { "Offer test versions from GitHub (beta, rc)", "Ofrecer versiones de prueba de GitHub", "Oferecer versões de teste do GitHub", "Offri versioni di prova da GitHub", "Proposer les versions de test de GitHub" },
 };

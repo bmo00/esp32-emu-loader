@@ -31,6 +31,13 @@ tr.entry td:first-child::before { content: "\2514 "; color: #666; }
 .bad { color: #f55; }
 #queue div { margin: 4px 0; }
 progress { width: 100%; height: 10px; }
+#github { margin-top: 28px; padding-top: 12px; border-top: 1px solid #333; }
+#github h3, #github h4 { color: #fa0; font-weight: normal; margin: 0 0 6px; }
+#github h4 { color: #0ff; margin-top: 14px; }
+#github table { margin-top: 4px; }
+.pre { color: #fa0; font-size: 12px; margin-left: 6px; }
+.st-new { color: #0f0; } .st-on_card, .st-older { color: #888; } .st-installed { color: #0ff; }
+#github a { color: #0ff; }
 #system { margin-top: 28px; padding-top: 12px; border-top: 1px solid #333; }
 #system h3 { color: #fa0; font-weight: normal; margin: 0 0 6px; }
 #system p { color: #888; margin: 6px 0; }
@@ -52,6 +59,13 @@ footer a { color: #0ff; }
 <div id="space"></div>
 <table><thead><tr><th id="t_file"></th><th id="t_size" class="n"></th><th id="t_date"></th><th></th></tr></thead>
 <tbody id="files"></tbody></table>
+<section id="github">
+  <h3 id="t_vtitle"></h3>
+  <p id="t_vhint" style="color:#888;margin:6px 0"></p>
+  <button class="btn" id="vscan"></button> <button class="btn" id="vall" hidden></button>
+  <div id="vstate"></div>
+  <div id="vlist"></div>
+</section>
 <section id="system">
   <h3 id="t_sys"></h3>
   <div id="versions"></div>
@@ -64,7 +78,8 @@ footer a { color: #0ff; }
 <footer><a href="https://www.retroespmachine.com">www.retroespmachine.com</a></footer>
 <script>
 const T = {
-  en: { board: 'board %1', unknown: 'unknown',
+  en: { vtitle: 'Versions on GitHub', vhint: 'Releases of the repositories of loader.ini (update_repo, repo_espectrum, repo_cpcesp, repo_mspx), downloaded and checked by the board.', vscan: 'Look for versions', vall: 'Get all the new ones', vsearching: 'Looking...', vnone: 'No versions found', vget: 'Get', vinstall: 'Install', vagain: 'Again', v_new: 'new', v_on_card: 'on the card', v_installed: 'installed', v_older: 'older', vversion: 'Version', vfile: 'File', vfrom: 'From', vstatus: 'State', vdone: '%1 saved', vloader: 'Loader %1 installed. It starts when you leave the WiFi screen.', e_sha256: 'the file does not match its SHA-256 on GitHub', e_download: 'download failed', loader_t: 'Loader', network_t: 'Network app',
+        board: 'board %1', unknown: 'unknown',
         e_crc_net: 'the file arrived damaged (CRC32), send it again', e_crc_card: 'the copy on the card does not match (CRC32): card error, try again', e_crc_zip: 'the file inside the zip is damaged (CRC32)', verified: 'checked',
         newentry: 'New name inside the zip (folders allowed):', inzip: '%1 files inside', e_zipedit: 'the zip could not be changed (name taken?)',
         sys: 'Loader and network app', versions: 'Loader %1 · network app %2', syshint: 'loader-update-<version>.bin or network-<version>.bin, from the releases', sysbtn: 'Update...', notapp: 'not an image of the loader or of the network app', q_loader: 'Update the loader from %1 to %2? Do not switch the board off until it ends.', q_network: 'Update the network app from %1 to %2? The board restarts and comes back in about 20 seconds.', loaderdone: 'Loader updated to %1. It starts when you leave the WiFi screen.', restarting: 'Installing and restarting...', networkdone: 'Network app %1 installed', e_project: 'not an image of the loader or of the network app', e_flash: 'the loader could not be written: do not switch the board off and try again',
@@ -73,7 +88,8 @@ const T = {
         sure: 'Delete %1?', replace: '%1 already exists. Replace it?', done: 'done', error: 'Error',
         e_path: 'name not allowed (.bin or .zip, up to 3 folders)', e_exists: 'already exists', e_space: 'not enough space on the card',
         e_content: 'not a firmware image', e_zip: 'the zip has no .bin the loader can read', e_missing: 'not found', e_write: 'could not write to the card', e_net: 'connection lost' },
-  es: { board: 'placa %1', unknown: 'desconocida',
+  es: { vtitle: 'Versiones en GitHub', vhint: 'Releases de los repositorios de loader.ini (update_repo, repo_espectrum, repo_cpcesp, repo_mspx), descargadas y comprobadas por la placa.', vscan: 'Buscar versiones', vall: 'Descargar todas las nuevas', vsearching: 'Buscando...', vnone: 'No se encontraron versiones', vget: 'Descargar', vinstall: 'Instalar', vagain: 'Otra vez', v_new: 'nueva', v_on_card: 'en la tarjeta', v_installed: 'instalada', v_older: 'anterior', vversion: 'Versión', vfile: 'Fichero', vfrom: 'Origen', vstatus: 'Estado', vdone: '%1 guardado', vloader: 'Loader %1 instalado. Arranca al salir de la pantalla WiFi.', e_sha256: 'el fichero no coincide con su SHA-256 de GitHub', e_download: 'falló la descarga', loader_t: 'Loader', network_t: 'App de red',
+        board: 'placa %1', unknown: 'desconocida',
         e_crc_net: 'el fichero llegó dañado (CRC32), vuelve a enviarlo', e_crc_card: 'la copia en la tarjeta no coincide (CRC32): error de la tarjeta, inténtalo otra vez', e_crc_zip: 'el fichero dentro del zip está dañado (CRC32)', verified: 'comprobado',
         newentry: 'Nombre nuevo dentro del zip (se admiten carpetas):', inzip: '%1 ficheros dentro', e_zipedit: 'no se pudo cambiar el zip (¿nombre repetido?)',
         sys: 'Loader y app de red', versions: 'Loader %1 · app de red %2', syshint: 'loader-update-<versión>.bin o network-<versión>.bin, de las releases', sysbtn: 'Actualizar...', notapp: 'no es una imagen del loader ni de la app de red', q_loader: '¿Actualizar el loader de %1 a %2? No apagues la placa hasta que termine.', q_network: '¿Actualizar la app de red de %1 a %2? La placa se reinicia y vuelve en unos 20 segundos.', loaderdone: 'Loader actualizado a %1. Arranca al salir de la pantalla WiFi.', restarting: 'Instalando y reiniciando...', networkdone: 'App de red %1 instalada', e_project: 'no es una imagen del loader ni de la app de red', e_flash: 'no se pudo escribir el loader: no apagues la placa y vuelve a intentarlo',
@@ -82,7 +98,8 @@ const T = {
         sure: '¿Borrar %1?', replace: '%1 ya existe. ¿Reemplazarlo?', done: 'hecho', error: 'Error',
         e_path: 'nombre no válido (.bin o .zip, hasta 3 carpetas)', e_exists: 'ya existe', e_space: 'no hay sitio en la tarjeta',
         e_content: 'no es una imagen de firmware', e_zip: 'el zip no tiene ningún .bin que el loader pueda leer', e_missing: 'no existe', e_write: 'no se pudo escribir en la tarjeta', e_net: 'conexión perdida' },
-  pt: { board: 'placa %1', unknown: 'desconhecida',
+  pt: { vtitle: 'Versões no GitHub', vhint: 'Releases dos repositórios do loader.ini (update_repo, repo_espectrum, repo_cpcesp, repo_mspx), descarregadas e verificadas pela placa.', vscan: 'Procurar versões', vall: 'Descarregar todas as novas', vsearching: 'A procurar...', vnone: 'Nenhuma versão encontrada', vget: 'Descarregar', vinstall: 'Instalar', vagain: 'Outra vez', v_new: 'nova', v_on_card: 'no cartão', v_installed: 'instalada', v_older: 'anterior', vversion: 'Versão', vfile: 'Ficheiro', vfrom: 'Origem', vstatus: 'Estado', vdone: '%1 guardado', vloader: 'Loader %1 instalado. Arranca ao sair do ecrã WiFi.', e_sha256: 'o ficheiro não confere com o SHA-256 do GitHub', e_download: 'falhou a descarga', loader_t: 'Loader', network_t: 'App de rede',
+        board: 'placa %1', unknown: 'desconhecida',
         e_crc_net: 'o ficheiro chegou danificado (CRC32), envie de novo', e_crc_card: 'a cópia no cartão não confere (CRC32): erro do cartão, tente de novo', e_crc_zip: 'o ficheiro dentro do zip está danificado (CRC32)', verified: 'verificado',
         newentry: 'Nome novo dentro do zip (pastas permitidas):', inzip: '%1 ficheiros dentro', e_zipedit: 'não foi possível alterar o zip (nome repetido?)',
         sys: 'Loader e app de rede', versions: 'Loader %1 · app de rede %2', syshint: 'loader-update-<versão>.bin ou network-<versão>.bin, das releases', sysbtn: 'Atualizar...', notapp: 'não é uma imagem do loader nem da app de rede', q_loader: 'Atualizar o loader de %1 para %2? Não desligue a placa até terminar.', q_network: 'Atualizar a app de rede de %1 para %2? A placa reinicia e volta em cerca de 20 segundos.', loaderdone: 'Loader atualizado para %1. Arranca ao sair do ecrã WiFi.', restarting: 'A instalar e a reiniciar...', networkdone: 'App de rede %1 instalada', e_project: 'não é uma imagem do loader nem da app de rede', e_flash: 'não foi possível gravar o loader: não desligue a placa e tente de novo',
@@ -91,7 +108,8 @@ const T = {
         sure: 'Apagar %1?', replace: '%1 já existe. Substituir?', done: 'feito', error: 'Erro',
         e_path: 'nome inválido (.bin ou .zip, até 3 pastas)', e_exists: 'já existe', e_space: 'sem espaço no cartão',
         e_content: 'não é uma imagem de firmware', e_zip: 'o zip não tem nenhum .bin que o loader possa ler', e_missing: 'não existe', e_write: 'não foi possível escrever no cartão', e_net: 'ligação perdida' },
-  it: { board: 'scheda %1', unknown: 'sconosciuta',
+  it: { vtitle: 'Versioni su GitHub', vhint: 'Release dei repository di loader.ini (update_repo, repo_espectrum, repo_cpcesp, repo_mspx), scaricate e verificate dalla scheda.', vscan: 'Cerca versioni', vall: 'Scarica tutte le nuove', vsearching: 'Ricerca...', vnone: 'Nessuna versione trovata', vget: 'Scarica', vinstall: 'Installa', vagain: 'Di nuovo', v_new: 'nuova', v_on_card: 'sulla scheda', v_installed: 'installata', v_older: 'precedente', vversion: 'Versione', vfile: 'File', vfrom: 'Origine', vstatus: 'Stato', vdone: '%1 salvato', vloader: 'Loader %1 installato. Si avvia uscendo dalla schermata WiFi.', e_sha256: 'il file non coincide con il suo SHA-256 su GitHub', e_download: 'download non riuscito', loader_t: 'Loader', network_t: 'App di rete',
+        board: 'scheda %1', unknown: 'sconosciuta',
         e_crc_net: 'il file è arrivato danneggiato (CRC32), invialo di nuovo', e_crc_card: 'la copia sulla scheda non coincide (CRC32): errore della scheda, riprova', e_crc_zip: 'il file nello zip è danneggiato (CRC32)', verified: 'verificato',
         newentry: 'Nuovo nome nello zip (cartelle ammesse):', inzip: '%1 file all\'interno', e_zipedit: 'impossibile modificare lo zip (nome già usato?)',
         sys: 'Loader e app di rete', versions: 'Loader %1 · app di rete %2', syshint: 'loader-update-<versione>.bin o network-<versione>.bin, dalle release', sysbtn: 'Aggiorna...', notapp: 'non è un\'immagine del loader o dell\'app di rete', q_loader: 'Aggiornare il loader da %1 a %2? Non spegnere la scheda finché non termina.', q_network: 'Aggiornare l\'app di rete da %1 a %2? La scheda si riavvia e torna in circa 20 secondi.', loaderdone: 'Loader aggiornato a %1. Si avvia uscendo dalla schermata WiFi.', restarting: 'Installazione e riavvio...', networkdone: 'App di rete %1 installata', e_project: 'non è un\'immagine del loader o dell\'app di rete', e_flash: 'impossibile scrivere il loader: non spegnere la scheda e riprova',
@@ -100,7 +118,8 @@ const T = {
         sure: 'Eliminare %1?', replace: '%1 esiste già. Sostituirlo?', done: 'fatto', error: 'Errore',
         e_path: 'nome non valido (.bin o .zip, fino a 3 cartelle)', e_exists: 'esiste già', e_space: 'spazio insufficiente sulla scheda',
         e_content: 'non è un\'immagine firmware', e_zip: 'lo zip non contiene un .bin leggibile dal loader', e_missing: 'non trovato', e_write: 'impossibile scrivere sulla scheda', e_net: 'connessione persa' },
-  fr: { board: 'carte %1', unknown: 'inconnue',
+  fr: { vtitle: 'Versions sur GitHub', vhint: 'Releases des dépôts de loader.ini (update_repo, repo_espectrum, repo_cpcesp, repo_mspx), téléchargées et vérifiées par la carte.', vscan: 'Chercher des versions', vall: 'Télécharger toutes les nouvelles', vsearching: 'Recherche...', vnone: 'Aucune version trouvée', vget: 'Télécharger', vinstall: 'Installer', vagain: 'À nouveau', v_new: 'nouvelle', v_on_card: 'sur la carte', v_installed: 'installée', v_older: 'plus ancienne', vversion: 'Version', vfile: 'Fichier', vfrom: 'Origine', vstatus: 'État', vdone: '%1 enregistré', vloader: 'Loader %1 installé. Il démarre en quittant l\'écran WiFi.', e_sha256: 'le fichier ne correspond pas à son SHA-256 sur GitHub', e_download: 'échec du téléchargement', loader_t: 'Loader', network_t: 'Appli réseau',
+        board: 'carte %1', unknown: 'inconnue',
         e_crc_net: 'le fichier est arrivé abîmé (CRC32), renvoyez-le', e_crc_card: 'la copie sur la carte ne correspond pas (CRC32) : erreur de carte, réessayez', e_crc_zip: 'le fichier dans le zip est abîmé (CRC32)', verified: 'vérifié',
         newentry: 'Nouveau nom dans le zip (dossiers acceptés) :', inzip: '%1 fichiers à l\'intérieur', e_zipedit: 'impossible de modifier le zip (nom déjà pris ?)',
         sys: 'Loader et appli réseau', versions: 'Loader %1 · appli réseau %2', syshint: 'loader-update-<version>.bin ou network-<version>.bin, depuis les releases', sysbtn: 'Mettre à jour...', notapp: 'pas une image du loader ni de l\'appli réseau', q_loader: 'Mettre à jour le loader de %1 à %2 ? Ne pas éteindre la carte avant la fin.', q_network: 'Mettre à jour l\'appli réseau de %1 à %2 ? La carte redémarre et revient dans 20 secondes environ.', loaderdone: 'Loader mis à jour : %1. Il démarre en quittant l\'écran WiFi.', restarting: 'Installation et redémarrage...', networkdone: 'Appli réseau %1 installée', e_project: 'pas une image du loader ni de l\'appli réseau', e_flash: 'écriture du loader impossible : ne pas éteindre la carte et réessayer',
@@ -303,12 +322,87 @@ async function update(file) {
   }
 }
 
+// versions on GitHub (/api/github/scan), grouped by what they are for
+let titles = {};
+function showVersions(v) {
+  const list = $('vlist');
+  list.textContent = '';
+  $('vstate').textContent = '';
+  for (const e of v.errors) $('vstate').append(el('div', e, 'bad'));
+  if (!v.offers.length) { list.append(el('p', L.vnone)); $('vall').hidden = true; return; }
+  let table = null, last = '';
+  for (const o of v.offers) {
+    if (o.target !== last) {
+      last = o.target;
+      list.append(el('h4', titles[o.target] || o.target));
+      table = el('table');
+      const head = el('tr');
+      for (const h of [L.vversion, L.vfile, L.date, L.size, L.vfrom, L.vstatus, '']) head.append(el('th', h));
+      table.append(head);
+      list.append(table);
+    }
+    const r = el('tr'), ver = el('td', o.version);
+    if (o.prerelease) ver.append(el('span', 'pre', 'pre'));
+    const from = el('td'), link = el('a', o.repo);
+    link.href = 'https://github.com/' + o.repo + '/releases/tag/' + encodeURIComponent(o.tag);
+    link.target = '_blank';
+    from.append(link);
+    const a = el('td', undefined, 'a'), system = o.target === 'loader' || o.target === 'network';
+    const b = el('button', system ? L.vinstall : o.state === 'new' ? L.vget : L.vagain);
+    b.onclick = () => getVersion(o, b);
+    a.append(b);
+    r.append(ver, el('td', o.asset), el('td', o.date), el('td', size(o.size), 'n'), from,
+             el('td', L['v_' + o.state], 'st-' + o.state), a);
+    table.append(r);
+  }
+  const fresh = v.offers.filter(o => o.state === 'new' && o.target !== 'loader' && o.target !== 'network');
+  $('vall').hidden = !fresh.length;
+  $('vall').onclick = async () => { for (const o of fresh) await getVersion(o, null); };
+}
+
+async function scanVersions(peek) {
+  $('vstate').textContent = L.vsearching;
+  try { showVersions(await api('GET', '/api/github/scan' + (peek ? '?peek=1' : ''), 300000)); }
+  catch (e) { $('vstate').textContent = L.error + ': ' + e.message; }
+}
+
+async function getVersion(o, button) {
+  if (button) button.disabled = true;
+  const state = $('vstate');
+  state.textContent = o.asset + ' ...';
+  state.className = '';
+  try {
+    const r = await api('POST', '/api/github/get?id=' + o.id, 600000);
+    if (r.done === 'network') { state.textContent = L.restarting; await waitBack(o.version); return; }
+    state.textContent = r.done === 'loader' ? tr('vloader', o.version) : tr('vdone', o.asset);
+  } catch (e) { state.textContent = L.error + ': ' + e.message; state.className = 'bad'; }
+  await scanVersions(true);
+  refresh();
+}
+
+// the board restarts to install the network app; back when it answers with that version
+async function waitBack(version) {
+  await new Promise(w => setTimeout(w, 8000));
+  for (let i = 0; i < 60; i++) {
+    try { const n = await info(); if (n.version === version) { $('vstate').textContent = tr('networkdone', version); return; } } catch (e) {}
+    await new Promise(w => setTimeout(w, 2000));
+  }
+}
+
 async function start() {
   const i = await info();
   emulators = i.emulators;
   emu = emulators[0].key;
   for (const k of ['drop', 'folder', 'file', 'size', 'date']) $('t_' + k).textContent = L[k];
   $('choose').textContent = L.choose;
+  titles = { loader: L.loader_t, network: L.network_t };
+  for (const e of emulators) titles[e.key] = e.title;
+  $('t_vtitle').textContent = L.vtitle;
+  $('t_vhint').textContent = L.vhint;
+  $('vscan').textContent = L.vscan;
+  $('vall').textContent = L.vall;
+  $('vscan').onclick = () => scanVersions(false);
+  scanVersions(true);  // what the board found already, if anything
   for (const k of ['sys', 'syshint']) $('t_' + k).textContent = L[k];
   $('sysbtn').textContent = L.sysbtn;
   $('sysbtn').onclick = () => $('syspick').click();

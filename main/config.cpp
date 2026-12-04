@@ -52,7 +52,15 @@ static const char * const TEMPLATE =
   "; keyboard layout for typing passwords: us, uk, es, it, fr, de (empty: from the language)\n"
   "keyboard=\n"
   "; GitHub repository (owner/repo) of the releases of the loader and the network app\n"
-  "update_repo=bmo00/loader-retroespmachine\n";
+  "update_repo=bmo00/loader-retroespmachine\n"
+  "; GitHub repositories of the emulators (empty: none)\n"
+  "repo_espectrum=EremusOne/ESPectrum\n"
+  "repo_cpcesp=EremusOne/CPCESP_alpha\n"
+  "repo_mspx=\n"
+  "; stable or prerelease (prereleases are offered too)\n"
+  "update_channel=stable\n"
+  "; off, manual (U key in the network app, button of the web page) or start (also when it starts)\n"
+  "update_check=manual\n";
 
 static std::string trim(std::string const & s) {
   size_t a = 0, b = s.size();
@@ -164,6 +172,16 @@ void Config::load() {
         if (!h.empty()) hostname = h.substr(0, 32);
       } else if (key == "update_repo") {
         if (!value.empty()) updateRepo = value;
+      } else if (key == "repo_espectrum") {
+        emulatorRepo[0] = value;
+      } else if (key == "repo_cpcesp") {
+        emulatorRepo[1] = value;
+      } else if (key == "repo_mspx") {
+        emulatorRepo[2] = value;
+      } else if (key == "update_channel") {
+        updatePrereleases = strcasecmp(value.c_str(), "prerelease") == 0;
+      } else if (key == "update_check") {
+        updateCheck = strcasecmp(value.c_str(), "off") == 0 ? 0 : strcasecmp(value.c_str(), "start") == 0 ? 2 : 1;
       } else if (key == "keyboard") {
         keyboard = value;
       } else if (key == "sd_khz") {
@@ -179,10 +197,10 @@ void Config::load() {
 }
 
 bool Config::save() const {
-  const int KEYS = 16;
+  const int KEYS = 17;
   const char * keys[KEYS] = { "autoboot", "video", "video_try", "language", "log", "filter", "video_sync", "verify",
                               "wifi_ssid", "wifi_password", "wifi_mode", "ap_password", "keyboard",
-                              "scan_seconds", "center_x", "center_y" };
+                              "scan_seconds", "center_x", "center_y", "update_channel" };
   char number[12], scan[12], cx[12], cy[12];
   snprintf(number, sizeof(number), "%d", autoboot);
   snprintf(scan, sizeof(scan), "%d", scanSeconds);
@@ -192,7 +210,8 @@ bool Config::save() const {
                                 LANG_CODE[lang], log ? "1" : "0", FILTER_KEY[filter],
                                 videoSync ? "1" : "0", verify ? "1" : "0",
                                 wifiSsid.c_str(), wifiPassword.c_str(), wifiAccessPoint ? "ap" : "station",
-                                apPassword.c_str(), keyboard.c_str(), scan, cx, cy };
+                                apPassword.c_str(), keyboard.c_str(), scan, cx, cy,
+                                updatePrereleases ? "prerelease" : "stable" };
   bool done[KEYS] = {};
 
   std::string text = readAll(INI), out, key, value;

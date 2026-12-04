@@ -7,6 +7,8 @@
 //   POST /api/rename?path=P&to=Q
 //   GET  /api/download?path=P
 //   GET  /api/log                /loader.old.log and /loader.log, for diagnosis
+//   GET  /api/github/scan[?peek=1]  versions on GitHub (updates.h): searches; peek, the last result
+//   POST /api/github/get?id=N    downloads offer N of the last search and saves or installs it
 //   GET  /api/github/test?repo=owner/repo[&asset=text][&save=1][&count=N]
 //                                HTTPS test: lists releases, downloads one file and checks it
 //   POST /api/system?mtime=T     body: loader-update-<v>.bin or network-<v>.bin (update.h)

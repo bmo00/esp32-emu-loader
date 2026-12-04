@@ -8,6 +8,7 @@
 #pragma once
 #include <string>
 #include <vector>
+#include "versions.h"
 
 #ifndef SD_ROOT
 #define SD_ROOT "/sd"
@@ -82,15 +83,6 @@ void saveCompatCache(std::vector<Emulator> const & list);
 std::string emulatorKey(std::string const & id);
 // creates /.loader/firmwares and one folder per known emulator, if missing
 void createFolders();
-// true if the release numbers of version are lower than those of ref ("0.84" < "0.84.1");
-// false if version has no numbers
-bool releaseBefore(std::string const & version, const char * ref);
-// true if version goes before ref in the order of the menu ("0.90.pr4" < "0.90.pr5" < "0.90");
-// false if version has no numbers
-bool versionBefore(std::string const & version, const char * ref);
-// true if both versions have the same first two release numbers ("1.5.rc5" and "1.5.rc6"):
-// settings are only offered between those, as a new line may need clean ones (ESPectrum 1.5)
-bool sameReleaseLine(std::string const & a, std::string const & b);
 // version text of an id, "espectrum/ESPectrum.1.4.15" -> "1.4.15"
 std::string versionOfId(std::string const & id);
 // newest compatible stable version, or the newest one

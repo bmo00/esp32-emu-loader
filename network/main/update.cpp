@@ -55,3 +55,26 @@ bool repairLoader(Progress const & progress) {
   LOG("repairing the loader with %s %s", LOADER_BIN, info.version.c_str());
   return installLoader(info.length, progress);
 }
+
+SystemResult installSystem(std::string const & part, AppInfo & app, Progress const & progress) {
+  bool ok = checkApp(part, app), loader = ok && app.project == LOADER_PROJECT;
+  const esp_partition_t * p = esp_partition_find_first(ESP_PARTITION_TYPE_APP,
+      loader ? ESP_PARTITION_SUBTYPE_APP_FACTORY : ESP_PARTITION_SUBTYPE_APP_OTA_1, nullptr);
+  if (!ok || (!loader && app.project != NETWORK_PROJECT) || !p || app.length > p->size) {
+    remove(part.c_str());
+    LOG("update rejected, %s", ok ? app.project.c_str() : "not a complete app image");
+    return SYSTEM_REJECTED;
+  }
+  const char * target = loader ? LOADER_BIN : NETWORK_BIN;
+  remove(target);
+  if (rename(part.c_str(), target) != 0) return SYSTEM_FAILED;
+  if (!loader) {
+    // this app cannot overwrite itself: the loader installs it and starts it again
+    FILE * f = fopen(NETWORK_START, "wb");
+    if (f) fclose(f);
+    LOG("network app %s received, restarting to install it", app.version.c_str());
+    return SYSTEM_NETWORK_SAVED;
+  }
+  LOG("loader %s received, installing", app.version.c_str());
+  return installLoader(app.length, progress) ? SYSTEM_LOADER_INSTALLED : SYSTEM_FAILED;
+}

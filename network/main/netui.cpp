@@ -15,6 +15,14 @@ int keyboardFor(std::string const & code, Lang lang) {
   return BY_LANG[lang];
 }
 
+// next key down; false if the app must restart (a new version of it arrived over the web)
+bool NetUi::nextKey(fabgl::VirtualKeyItem & item) {
+  for (;;) {
+    if (webActivity().restart) return false;
+    if (ps2->keyboard()->getNextVirtualKey(&item, 200) && item.down) return true;
+  }
+}
+
 const char * NetUi::t(NStr s) {
   if (!membrane) return NSTRINGS[s][lang];
   static std::string cache[N_COUNT];
@@ -34,14 +42,67 @@ void NetUi::frame(std::string const & title) {
   version();
 }
 
-void NetUi::message(NStr s, RGB888 color) {
+void NetUi::message(NStr s, RGB888 color) { message(std::string(t(s)), color); }
+
+void NetUi::message(std::string const & text, RGB888 color) {
   frame(t(N_TITLE));
-  fitted(110, t(s), color);
+  messageBar = -1;
+  if (latin1(text).size() <= 33) fitted(110, text, color);
+  else wrapped(106, text, color);
+}
+
+std::string NetUi::versionsLine(ScanState state, ScanResult const & r) {
+  if (state == SCAN_RUNNING) return t(N_SEARCHING);
+  if (state != SCAN_DONE) return "";
+  return r.fresh ? format(t(N_FOUND_NEW), r.fresh) : std::string(t(N_NONE_NEW));
+}
+
+int NetUi::chooseOffer(ScanResult const & r, int sel) {
+  static const char * const TITLE[TARGET_COUNT] = { "Loader", "Network", "ESPectrum", "CPCESP", "MSPX" };
+  static const NStr STATE[] = { N_STATE_NEW, N_STATE_ON_CARD, N_STATE_INSTALLED, N_STATE_OLDER };
+  static const RGB888 STATE_COLOR[] = { GREEN, GREY, CYAN, GREY };
+  int count = r.offers.size();
+  const int ROWS = 10;
+  if (sel >= count) sel = 0;
+  for (;;) {
+    clear();
+    centered(160, 8, t(N_VERSIONS), AMBER);
+    if (!count) centered(160, 60, t(N_VERSIONS_EMPTY), GREY, true);
+    for (size_t e = 0; e < r.errors.size() && e < 2; ++e) centered(160, 22 + e * 10, r.errors[e].substr(0, 52), RED, true);
+    int first = std::max(0, std::min(sel - ROWS / 2, count - ROWS));
+    for (int row = 0; row < ROWS && first + row < count; ++row) {
+      int i = first + row, y = 44 + row * 15;
+      Offer const & o = r.offers[i];
+      bool on = i == sel;
+      if (on) box(8, y - 3, 304, 14, DARK, CYAN);
+      text(14, y, TITLE[o.target], on ? WHITE : GREY, true);
+      std::string v = o.version + (o.prerelease ? " *" : "");
+      text(80, y, v.substr(0, 24), on ? WHITE : GREY, true);
+      std::string st = t(STATE[o.state]);
+      text(306 - (int) latin1(st).size() * 6, y, st, STATE_COLOR[o.state], true);
+    }
+    if (first > 0) triangle(160, 37, 2, WHITE);
+    if (first + ROWS < count) triangle(160, 196, 3, WHITE);
+    centered(160, 204, t(N_VERSIONS_HELP), GREY, true);
+    version();
+    fabgl::VirtualKeyItem item;
+    if (!nextKey(item)) return -1;
+    auto k = item.vk;
+    if (k == fabgl::VK_UP && count) sel = (sel + count - 1) % count;
+    else if (k == fabgl::VK_DOWN && count) sel = (sel + 1) % count;
+    else if (k == fabgl::VK_PAGEUP) sel = std::max(0, sel - ROWS);
+    else if (k == fabgl::VK_PAGEDOWN && count) sel = std::min(count - 1, sel + ROWS);
+    else if (k == fabgl::VK_r || k == fabgl::VK_R) return CHOOSE_SCAN;
+    else if (k == fabgl::VK_ESCAPE) return -1;
+    else if ((k == fabgl::VK_RETURN || k == fabgl::VK_KP_ENTER) && count) return sel;
+  }
 }
 
 void NetUi::status(WifiStatus const & w, std::string const & apPassword, std::string const & hostname,
-                   Activity const & a, bool full) {
+                   Activity const & a, bool full, std::string const & versions) {
+  RGB888 versionsColor = versions.find_first_of("123456789") != std::string::npos ? GREEN : GREY;
   if (full) {
+    statusBar = -1;
     frame(t(N_TITLE));
     centered(160, 212, t(N_HELP), GREY, true);
   }
@@ -77,12 +138,10 @@ void NetUi::status(WifiStatus const & w, std::string const & apPassword, std::st
   if (a.doing != N_COUNT) {
     line(0, 150, CHARS, format(t(a.doing), a.name.c_str()), a.doing == N_UPDATING ? YELLOW : WHITE, true);
     int pc = a.total ? (int)((uint64_t) a.done * 100 / a.total) : 0;
-    box(40, 163, 240, 8, BLACK, WHITE);
-    box(41, 164, 238 * pc / 100, 6, GREEN, GREEN, 0);
-    box(41 + 238 * pc / 100, 164, 238 - 238 * pc / 100, 6, BLACK, BLACK, 0);
+    bar(40, 163, 240, 8, pc, statusBar);
   } else {
-    line(0, 150, CHARS, "", WHITE, true);
-    box(40, 163, 240, 8, BLACK, BLACK, 0);
+    line(0, 150, CHARS, versions, versionsColor, true);
+    if (statusBar >= 0 || full) { box(40, 163, 240, 8, BLACK, BLACK, 0); statusBar = -1; }
   }
   for (int i = 0; i < 3; ++i) {
     int k = (int) a.events.size() - 3 + i;
@@ -97,10 +156,7 @@ void NetUi::status(WifiStatus const & w, std::string const & apPassword, std::st
   }
 }
 
-void NetUi::progress(int percent) {
-  box(40, 140, 240, 12, BLACK, WHITE);
-  if (percent > 0) box(42, 142, 236 * percent / 100, 8, GREEN, GREEN, 0);
-}
+void NetUi::progress(int percent) { bar(40, 140, 240, 12, percent, messageBar); }
 
 // signal strength as four bars
 static int bars(int rssi) { return rssi > -55 ? 4 : rssi > -65 ? 3 : rssi > -75 ? 2 : 1; }
@@ -134,9 +190,9 @@ int NetUi::chooseNetwork(std::vector<Network> const & list, std::string const & 
     if (first + ROWS < count) triangle(160, 192, 3, WHITE);
     centered(160, 204, t(N_LIST_HELP), GREY, true);
     version();
-    bool down = false;
-    auto k = ps2->keyboard()->getNextVirtualKey(&down, -1);
-    if (!down) continue;
+    fabgl::VirtualKeyItem item;
+    if (!nextKey(item)) return -1;
+    auto k = item.vk;
     if (k == fabgl::VK_UP) sel = (sel + count - 1) % count;
     else if (k == fabgl::VK_DOWN) sel = (sel + 1) % count;
     else if (k == fabgl::VK_PAGEUP) sel = std::max(0, sel - ROWS);
@@ -166,7 +222,7 @@ bool NetUi::input(std::string const & title, std::string & value, size_t maxLeng
     line(0, 170, 53, format(t(N_LAYOUT), KEYBOARDS[keyboard].name), GREY, true);
     version();
     fabgl::VirtualKeyItem item;
-    if (!ps2->keyboard()->getNextVirtualKey(&item, -1) || !item.down) continue;
+    if (!nextKey(item)) return false;
     switch (item.vk) {
       case fabgl::VK_RETURN: case fabgl::VK_KP_ENTER: value = s; return true;
       case fabgl::VK_ESCAPE: return false;

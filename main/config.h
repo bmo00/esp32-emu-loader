@@ -29,6 +29,10 @@ struct Config {
   std::string hostname = "retroespmachine";
   std::string keyboard;          // layout for typing: us, uk, es, it, fr, de; empty: from the language
   std::string updateRepo = "bmo00/loader-retroespmachine";  // GitHub "owner/repo" of the loader releases
+  // GitHub repositories of the emulators (espectrum, cpcesp, mspx); empty: none
+  std::string emulatorRepo[3] = { "EremusOne/ESPectrum", "EremusOne/CPCESP_alpha", "" };
+  bool updatePrereleases = false;  // update_channel=prerelease: also offer prereleases
+  int updateCheck = 1;             // 0 off, 1 manual (U key, button), 2 when the network app starts
 
   void load();                   // creates the file if it does not exist
   bool save() const;             // keeps the comments written by the user

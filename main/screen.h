@@ -45,6 +45,9 @@ protected:
   void fitted(int y, std::string const & utf8, RGB888 color);
   void version();
   void checkbox(int x, int y, bool on);
+  // progress bar that only paints what changed (a frame cleared at every step would flicker).
+  // drawn: width painted so far, -1 when the frame is not on the screen yet
+  void bar(int x, int y, int w, int h, int percent, int & drawn);
   void clear();
   VideoMode mode = VIDEO_VGA;
   int ox = 0, oy = 0;  // origin of the 320x240 layout

@@ -3,12 +3,14 @@
 ## [1.2.0] - unreleased
 
 ### Added
-- Network app: HTTPS connection to the releases of a GitHub repository (`update_repo` in
-  `loader.ini`), first step towards updates from GitHub. For now a connection test,
-  `/api/github/test`, which lists the releases, downloads a file and checks its SHA-256 (about
-  100 KB/s). The screen of the network app uses 16 colours, which leaves the memory HTTPS needs.
+- **Versions from GitHub**: the network app looks for new versions of the loader, the network app and
+  the emulators in GitHub releases (`update_repo`, `repo_espectrum`, `repo_cpcesp`, `repo_mspx` in
+  `loader.ini`) and lists them by emulator with their state (new, on the card, installed). One key or
+  button downloads a version over HTTPS, checking its SHA-256, and saves or installs it. U key on the
+  screen, *Look for versions* on the web page; optionally a search when the network app starts.
 
 ### Changed
+- The screen of the network app uses 16 colours, to leave the memory HTTPS needs.
 - Release workflow: GitHub Actions on Node 24; releases can be drafts and prereleases (versions such
   as 1.2.0-beta1).
 

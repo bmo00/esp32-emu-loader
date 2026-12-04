@@ -1,6 +1,6 @@
 // Serves network/main/page.html with a simulated API (same answers as network/main/web.cpp),
 // drives it in a browser (upload, rename, delete, zip entries, updates, errors) and saves
-// out/preview/web-<lang>.png and web-zip-<lang>.png.
+// out/preview/web-<lang>.png, web-zip-<lang>.png and web-versions-<lang>.png.
 // It checks the page, not the board: the API of the board is tested on the hardware.
 // Usage: node tools/web_preview.js [en|es|pt|it|fr]
 const fs = require('fs');
@@ -28,6 +28,16 @@ const zips = new Map([
   ['cpcesp/all.zip', [['Prereleases/CPCESP.0.90.pr4.bin', 934896, true], ['Prereleases/CPCESP.0.90.pr5.bin', 988192, true],
                       ['readme.txt', 1200, true]]],
 ]);
+// versions on GitHub, as /api/github/scan answers
+const offers = [
+  { target: 'loader', repo: 'bmo00/loader-retroespmachine', tag: 'v1.2.0', version: '1.2.0', asset: 'loader-update-1.2.0.bin', size: 369248, date: '2026-12-20', prerelease: false, sha256: true, state: 'new' },
+  { target: 'network', repo: 'bmo00/loader-retroespmachine', tag: 'v1.2.0', version: '1.2.0', asset: 'network-1.2.0.bin', size: 988160, date: '2026-12-20', prerelease: false, sha256: true, state: 'new' },
+  { target: 'espectrum', repo: 'EremusOne/ESPectrum', tag: 'v1.4.15', version: '1.4.15', asset: 'ESPectrum.1.4.15.bin', size: 1655840, date: '2026-03-01', prerelease: false, sha256: true, state: 'new' },
+  { target: 'espectrum', repo: 'EremusOne/ESPectrum', tag: 'v1.4.11', version: '1.4.11', asset: 'ESPectrum.1.4.11.bin', size: 1649312, date: '2025-08-11', prerelease: false, sha256: true, state: 'on_card' },
+  { target: 'cpcesp', repo: 'EremusOne/CPCESP_alpha', tag: '0.85', version: '0.85', asset: 'CPCESP.0.85.bin', size: 926128, date: '2025-06-13', prerelease: false, sha256: true, state: 'on_card' },
+  { target: 'cpcesp', repo: 'EremusOne/CPCESP_alpha', tag: '0.84.1', version: '0.84.1', asset: 'CPCESP.0.84.1.bin', size: 930096, date: '2024-07-07', prerelease: false, sha256: false, state: 'new' },
+].map((o, id) => ({ id, ...o }));
+let scanned = false;
 let version = '1.1.0', loader = '1.1.0', down = 0;  // down: the board is restarting until then
 const json = (res, code, body) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(body)); };
 
@@ -86,6 +96,19 @@ const server = http.createServer((req, res) => {
     });
     return;
   }
+  if (u.pathname === '/api/github/scan') {
+    if (q('peek') !== '1') scanned = true;
+    return json(res, 200, { running: false, fresh: offers.filter(o => o.state === 'new').length,
+                            offers: scanned ? offers : [], errors: [] });
+  }
+  if (u.pathname === '/api/github/get') {
+    const o = offers[Number(q('id'))];
+    if (!o) return json(res, 404, { error: 'missing' });
+    if (o.target === 'loader') { loader = o.version; o.state = 'installed'; return json(res, 200, { done: 'loader' }); }
+    o.state = 'on_card';
+    files.set(o.target + '/' + o.asset, [o.size, 1767000000]);
+    return json(res, 200, { done: 'saved' });
+  }
   if (u.pathname === '/api/delete') return files.delete(q('path')) ? json(res, 200, {}) : json(res, 404, { error: 'missing' });
   if (u.pathname === '/api/rename') {
     const from = q('path'), to = q('to');
@@ -111,9 +134,9 @@ const server = http.createServer((req, res) => {
   fs.writeFileSync(newLoader, appImage('esp32-loader', '1.2.0'));
   fs.writeFileSync(newNetwork, appImage('loader-network', '1.2.0'));
   const browser = await chromium.launch();
-  const p = await browser.newPage({ viewport: { width: 900, height: 780 }, deviceScaleFactor: 2 });
+  const p = await browser.newPage({ viewport: { width: 1000, height: 780 }, deviceScaleFactor: 2 });
   const errors = [], dialogs = [];
-  p.on('pageerror', e => errors.push(e.message));
+  p.on('pageerror', e => { errors.push(e.message); if (process.env.DEBUG) console.log('pageerror', e.message); });
   p.on('dialog', d => { dialogs.push(d.message()); d.type() === 'prompt' ? d.accept('Stable/ESPectrum.1.4.11.bin') : d.accept(); });
   const check = (ok, what) => { console.log((ok ? 'ok   ' : 'FAIL ') + what); if (!ok) process.exitCode = 1; };
   const rows = () => p.$$eval('#files tr td:first-child', t => t.map(x => x.textContent));
@@ -176,6 +199,23 @@ const server = http.createServer((req, res) => {
   fs.mkdirSync(path.join(ROOT, 'out/preview'), { recursive: true });
   await p.screenshot({ path: path.join(ROOT, `out/preview/web-${lang}.png`) });
   await p.evaluate(() => { document.getElementById('queue').textContent = ''; });
+
+  // versions on GitHub: search, table by emulator, get one, get all the new ones
+  await p.click('#vscan');
+  await p.waitForSelector('#vlist table');
+  check((await p.$$eval('#vlist h4', h => h.map(x => x.textContent))).join('|') === 'Loader|' + (lang === 'es' ? 'App de red' : 'Network app') + '|ESPectrum|CPCESP',
+        'versions grouped by what they are for');
+  await p.screenshot({ path: path.join(ROOT, `out/preview/web-versions-${lang}.png`), fullPage: true });
+  await (await p.$('#vlist tr:has-text("CPCESP.0.84.1.bin") button')).click();
+  await p.waitForFunction(() => /CPCESP\.0\.84\.1\.bin/.test(document.getElementById('vstate').textContent));
+  check(offers[5].state === 'on_card' && files.has('cpcesp/CPCESP.0.84.1.bin'), 'emulator version saved to its folder');
+  await p.click('#vall');
+  await p.waitForFunction(() => document.getElementById('vall').hidden);
+  check(offers[2].state === 'on_card', 'all the new emulator versions got');
+  await (await p.$('#vlist tr:has-text("loader-update-1.2.0.bin") button')).click();
+  await p.waitForFunction(() => /1\.2\.0/.test(document.getElementById('vstate').textContent));
+  check(loader === '1.2.0', 'loader installed from GitHub');
+  loader = '1.1.0';
 
   // updates of the loader and of the network app
   dialogs.length = 0;

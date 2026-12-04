@@ -15,6 +15,7 @@ struct ReleaseAsset {
 
 struct Release {
   std::string tag;
+  std::string published;  // date, "2026-03-01"
   bool prerelease = false, draft = false;
   std::vector<ReleaseAsset> assets;
 };

@@ -18,6 +18,7 @@
 #include "board.h"
 #include "zxkeyboard.h"
 #include "update.h"
+#include "updates.h"
 #include "web.h"
 #include "wifi.h"
 
@@ -33,7 +34,7 @@ static int keyboard = 0;
 static void waitKey() {
   bool down = false;
   PS2.keyboard()->emptyVirtualKeyQueue();
-  do PS2.keyboard()->getNextVirtualKey(&down, -1); while (!down);
+  do PS2.keyboard()->getNextVirtualKey(&down, 200); while (!down && !webActivity().restart);
 }
 
 static bool save() {
@@ -61,6 +62,7 @@ static bool chooseNetwork() {
     ui.message(N_SCANNING);
     std::vector<Network> found = wifiScan();
     int c = ui.chooseNetwork(found, config.wifiAccessPoint ? "" : config.wifiSsid);
+    if (webActivity().restart) return false;  // a new version of this app arrived: install it
     if (c == NetUi::CHOOSE_SCAN) continue;
     if (c < 0) return false;
     if (c == NetUi::CHOOSE_OWN) {
@@ -87,6 +89,41 @@ static bool chooseNetwork() {
     save();
     wifiJoin(config.wifiSsid, config.wifiPassword);
     return true;
+  }
+}
+
+[[noreturn]] static void backToMenu();
+
+// U key: the versions on GitHub, and getting the one chosen
+static void versionsScreen() {
+  if (wifiStatus().state != WIFI_CONNECTED) {
+    ui.message(N_NO_INTERNET, AMBER);
+    vTaskDelay(pdMS_TO_TICKS(2500));
+    return;
+  }
+  bool search = updatesState() != SCAN_DONE;
+  int sel = 0;
+  for (;;) {
+    if (search) {
+      ui.message(N_SEARCHING);
+      updatesScan();
+      while (updatesState() == SCAN_RUNNING) vTaskDelay(pdMS_TO_TICKS(100));
+      search = false;
+    }
+    PS2.keyboard()->emptyVirtualKeyQueue();
+    int c = ui.chooseOffer(updatesResult(), sel);
+    if (c < 0 || webActivity().restart) return;
+    if (c == NetUi::CHOOSE_SCAN) { search = true; continue; }
+    sel = c;
+    Offer o = updatesResult().offers[c];
+    ui.message(format(NSTRINGS[N_DOWNLOADING][ui.lang], o.asset.c_str()));
+    std::string err;
+    GetResult got = updatesGet(c, [](uint32_t done, uint32_t total) { ui.progress(total ? (int)((uint64_t) done * 100 / total) : 0); }, err);
+    if (got == GET_NETWORK_SAVED) backToMenu();  // the loader installs it and starts it again
+    if (got == GET_FAILED) {
+      ui.message(format(NSTRINGS[N_GET_FAILED][ui.lang], (o.asset + " (" + err + ")").c_str()), RED);
+      vTaskDelay(pdMS_TO_TICKS(3000));
+    }
   }
 }
 
@@ -119,6 +156,11 @@ extern "C" void app_main() {
   LOG("%s", boardSummary(board).c_str());
   webSetBoard(boardName(board) ? boardName(board) : "");
   webSetUpdateRepo(config.updateRepo);
+  UpdateSettings us;
+  us.loaderRepo = config.updateRepo;
+  for (int i = 0; i < 3; ++i) us.emulatorRepo[i] = config.emulatorRepo[i];
+  us.prereleases = config.updatePrereleases;
+  updatesConfigure(us);
   ui.lang = config.lang;
   ui.membrane = board.zxKeyboard || board.mcpKeyboard;
   ui.begin(&PS2, config.video, config.centerX, config.centerY);
@@ -154,8 +196,15 @@ extern "C" void app_main() {
     Activity a = webActivity();
     int64_t now = esp_timer_get_time() / 1000;
     bool changed = w.state != last.state || w.ip != last.ip || w.ssid != last.ssid || w.lost != last.lost;
+    // update_check=start: one search once the network is joined
+    static bool searched = false;
+    if (!searched && config.updateCheck == 2 && w.state == WIFI_CONNECTED) { searched = true; updatesScan(); }
+    ScanState vs = updatesState();
+    uint32_t vserial = updatesResult().serial * 4 + vs;
+    static uint32_t shownVersions = ~0u;
+    if (vserial != shownVersions) { shownVersions = vserial; changed = true; }
     if (full || changed || (a.serial != serial && now >= redraw)) {
-      ui.status(w, config.apPassword, config.hostname, a, full);
+      ui.status(w, config.apPassword, config.hostname, a, full, config.updateCheck ? ui.versionsLine(vs, updatesResult()) : "");
       full = false;
       last = w;
       serial = a.serial;
@@ -174,6 +223,11 @@ extern "C" void app_main() {
     if (k == fabgl::VK_ESCAPE || k == fabgl::VK_F12 ||
         (ctrlAlt && (k == fabgl::VK_DELETE || k == fabgl::VK_KP_DELETE)))
       backToMenu();
+    if ((k == fabgl::VK_u || k == fabgl::VK_U) && config.updateCheck) {
+      versionsScreen();
+      full = true;
+      PS2.keyboard()->emptyVirtualKeyQueue();
+    }
     if (k == fabgl::VK_n || k == fabgl::VK_N) {
       chooseNetwork();
       PS2.keyboard()->setLayout(KEYBOARDS[keyboard].layout);

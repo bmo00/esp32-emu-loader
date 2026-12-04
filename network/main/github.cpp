@@ -109,7 +109,9 @@ static void jobTask(void * arg) {
 void runWithTlsStack(std::function<void()> const & job) {
   Job j = { &job, xSemaphoreCreateBinary() };
   if (!j.done) return;
-  if (xTaskCreate(jobTask, "github", TLS_STACK, &j, 5, nullptr) == pdPASS) xSemaphoreTake(j.done, portMAX_DELAY);
+  // on core 0, with WiFi: core 1 generates the 16 colour picture in an interrupt (FabGL), which TLS
+  // work there could delay (flicker)
+  if (xTaskCreatePinnedToCore(jobTask, "github", TLS_STACK, &j, 5, nullptr, 0) == pdPASS) xSemaphoreTake(j.done, portMAX_DELAY);
   else LOG("github: no memory for the task");
   vSemaphoreDelete(j.done);
 }

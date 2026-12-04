@@ -7,7 +7,9 @@ enum NStr {
   N_HELP, N_NETWORKS, N_SCANNING, N_NONE_FOUND, N_HIDDEN, N_ACCESS_POINT, N_LIST_HELP, N_NAME_PROMPT,
   N_PASS_PROMPT, N_INPUT_HELP, N_LAYOUT, N_RECEIVING, N_RECEIVED, N_DELETED, N_RENAMED, N_SENT, N_REJECTED,
   N_ERR_SAVE, N_NO_NETWORK, N_BACK, N_NO_MEMORY,
-  N_UPDATING, N_LOADER_UPDATED, N_LOADER_FAILED, N_NETWORK_RECEIVED, N_REPAIRING, N_SENDING, N_REWRITING, N_RECEIVING_LOADER, N_RECEIVING_NETWORK, N_DOWNLOADING, N_COUNT
+  N_UPDATING, N_LOADER_UPDATED, N_LOADER_FAILED, N_NETWORK_RECEIVED, N_REPAIRING, N_SENDING, N_REWRITING, N_RECEIVING_LOADER, N_RECEIVING_NETWORK, N_DOWNLOADING,
+  N_VERSIONS, N_SEARCHING, N_FOUND_NEW, N_NONE_NEW, N_STATE_NEW, N_STATE_ON_CARD, N_STATE_INSTALLED, N_STATE_OLDER,
+  N_VERSIONS_HELP, N_GET_FAILED, N_NO_INTERNET, N_VERSIONS_EMPTY, N_COUNT
 };
 
 static const char * const NSTRINGS[N_COUNT][LANG_COUNT] = {
@@ -19,7 +21,7 @@ static const char * const NSTRINGS[N_COUNT][LANG_COUNT] = {
   { "Own network: %s", "Red propia: %s", "Rede própria: %s", "Rete propria: %s", "Réseau propre : %s" },
   { "Password: %s", "Contraseña: %s", "Palavra-passe: %s", "Password: %s", "Mot de passe : %s" },
   { "Open in the browser:", "Abre en el navegador:", "Abra no navegador:", "Apri nel browser:", "Ouvrez dans le navigateur :" },
-  { "N Networks     ESC Back to the menu", "N Redes     ESC Volver al menú", "N Redes     ESC Voltar ao menu", "N Reti     ESC Torna al menu", "N Réseaux     ESC Retour au menu" },
+  { "N Networks   U Versions   ESC Back to the menu", "N Redes   U Versiones   ESC Volver al menú", "N Redes   U Versões   ESC Voltar ao menu", "N Reti   U Versioni   ESC Torna al menu", "N Réseaux   U Versions   ESC Retour" },
   { "Choose a WiFi network", "Elige una red WiFi", "Escolha uma rede WiFi", "Scegli una rete WiFi", "Choisissez un réseau WiFi" },
   { "Looking for networks...", "Buscando redes...", "A procurar redes...", "Ricerca reti...", "Recherche des réseaux..." },
   { "No networks found", "No se encuentran redes", "Nenhuma rede encontrada", "Nessuna rete trovata", "Aucun réseau trouvé" },
@@ -50,4 +52,16 @@ static const char * const NSTRINGS[N_COUNT][LANG_COUNT] = {
   { "Receiving the loader %s", "Recibiendo el loader %s", "A receber o loader %s", "Ricezione del loader %s", "Réception du loader %s" },
   { "Receiving the network app %s", "Recibiendo la app de red %s", "A receber a app de rede %s", "Ricezione dell'app di rete %s", "Réception de l'appli réseau %s" },
   { "Downloading %s", "Descargando %s", "A descarregar %s", "Download di %s", "Téléchargement de %s" },
+  { "Versions on GitHub", "Versiones en GitHub", "Versões no GitHub", "Versioni su GitHub", "Versions sur GitHub" },
+  { "Looking for versions on GitHub...", "Buscando versiones en GitHub...", "A procurar versões no GitHub...", "Ricerca versioni su GitHub...", "Recherche de versions sur GitHub..." },
+  { "%d new versions on GitHub: press U", "%d versiones nuevas en GitHub: pulsa U", "%d versões novas no GitHub: prima U", "%d nuove versioni su GitHub: premi U", "%d nouvelles versions sur GitHub : touche U" },
+  { "No new versions on GitHub", "No hay versiones nuevas en GitHub", "Não há versões novas no GitHub", "Nessuna nuova versione su GitHub", "Aucune nouvelle version sur GitHub" },
+  { "new", "nueva", "nova", "nuova", "nouvelle" },
+  { "on the card", "en la tarjeta", "no cartão", "sulla scheda", "sur la carte" },
+  { "installed", "instalada", "instalada", "installata", "installée" },
+  { "older", "anterior", "anterior", "precedente", "plus ancienne" },
+  { "ENTER Get   R Search again   ESC Back", "ENTER Descargar   R Buscar otra vez   ESC Volver", "ENTER Descarregar   R Procurar   ESC Voltar", "ENTER Scarica   R Cerca ancora   ESC Indietro", "ENTRÉE Télécharger   R Chercher   ESC Retour" },
+  { "Could not get %s", "No se pudo descargar %s", "Não foi possível descarregar %s", "Impossibile scaricare %s", "Téléchargement impossible : %s" },
+  { "No Internet connection (own network)", "Sin conexión a Internet (red propia)", "Sem ligação à Internet (rede própria)", "Nessuna connessione a Internet (rete propria)", "Pas de connexion Internet (réseau propre)" },
+  { "No versions found", "No se encontraron versiones", "Nenhuma versão encontrada", "Nessuna versione trovata", "Aucune version trouvée" },
 };
