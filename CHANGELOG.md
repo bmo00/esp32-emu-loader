@@ -1,5 +1,28 @@
 # Changelog
 
+## [1.3.0] - 2026-12-04
+
+### Added
+- **Joysticks**: DB9 joysticks work in the loader and in the network app through a DB9 to PS/2
+  adapter such as the ESPjoy, two at a time. The adapter goes on the second PS/2 port (TTGO VGA32 and
+  other boards with two) or on the PS/2 / USB-A port of any board, ESPectrum and ESPectrum+ included.
+  - Directions move, A boots or accepts, B goes back, START opens the options and MODE the WiFi
+    transfer.
+  - Each joystick is found with its first button and marked at the foot of the menu.
+  - While the joystick is in use, the texts name its buttons (A, B, START, MODE) and the help (F1)
+    shows them in a column of their own.
+- **Keyboard mark**: a PS/2 keyboard shows at the foot of the menu once it answers or is used.
+
+### Changed
+- **New menu layout**: the keys and what they do in a grid of two rows, aligned in every language;
+  the filter in use in its own cell (F), amber when it hides versions. Below a Spectrum stripe, the
+  foot: keyboard and joysticks, board and loader version, video mode and site.
+- The auto boot countdown shows in place of "Select an emulator".
+- The arrows of the version box light up when the version changes, so a key press is seen.
+
+### Fixed
+- The options and video mode screens no longer flicker: only the lines that change are redrawn.
+
 ## [1.2.0] - 2026-12-04
 
 ### Added
