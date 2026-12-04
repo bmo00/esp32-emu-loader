@@ -366,26 +366,36 @@ bool Ui::confirmVideoMode() {
 
 
 void Ui::options(Config & c) {
-  enum { LANGUAGE, VERIFY, SYNC, LOG_FILE, PRERELEASES, AUTOBOOT, SCAN, CENTER_X, CENTER_Y, ROWS };
+  enum { LANGUAGE, VERIFY, SYNC, JOYSYNC, LOG_FILE, PRERELEASES, AUTOBOOT, SCAN, CENTER_X, CENTER_Y, ROWS };
+  // checkboxes first, then values; each row with its text
+  static const Str LABEL[ROWS] = { S_OPT_LANGUAGE, S_OPT_VERIFY, S_OPT_SYNC, S_OPT_JOYSYNC, S_OPT_LOG, S_OPT_PRERELEASES,
+                                   S_OPT_AUTOBOOT, S_OPT_SCAN, S_OPT_CENTER_X, S_OPT_CENTER_Y };
   static const int AUTOBOOT_STEPS[] = { 0, 1, 2, 3, 5, 10, 15, 30 };
-  const int STEPS = sizeof(AUTOBOOT_STEPS) / sizeof(AUTOBOOT_STEPS[0]);
   bool crt = VIDEO_SIGNAL[mode].w > 320;  // the position only moves the picture in the CRT modes
-  bool * value[ROWS] = { nullptr, &c.verify, &c.videoSync, &c.log, &c.updatePrereleases };
+  bool * value[ROWS] = { nullptr, &c.verify, &c.videoSync, &c.joystickSync, &c.log, &c.updatePrereleases };
   int sel = 0;
+  // the next step up or down; a value from loader.ini between two steps goes to one of them
+  auto step = [](int now, const int * steps, int count, int dir) {
+    int at = 0;
+    while (at < count - 1 && steps[at] < now) ++at;
+    if (steps[at] == now) at = (at + count + dir) % count;
+    else if (dir < 0) at = at > 0 ? at - 1 : 0;
+    return steps[at];
+  };
   // one row, over its own background: moving or changing a value only redraws the rows involved
   auto row = [&](int i) {
-    int y = 34 + i * 18;
+    int y = 32 + i * 16;
     bool usable = crt || (i != CENTER_X && i != CENTER_Y);
-    if (i == sel) box(12, y - 4, 296, 17, DARK, CYAN);
-    else box(12, y - 4, 296, 17, BLACK, BLACK, 0);
+    if (i == sel) box(12, y - 4, 296, 16, DARK, CYAN);
+    else box(12, y - 4, 296, 16, BLACK, BLACK, 0);
     if (i == LANGUAGE) {
-      image(24, y - 2, flags[c.lang]);  // 14 high, inside the 15 of the row
+      image(24, y - 3, flags[c.lang]);  // 14 high, inside the 14 of the row
       text(56, y + 1, tr(S_OPT_LANGUAGE), WHITE, true);
     } else if (i <= PRERELEASES) {
       checkbox(26, y, *value[i]);
-      text(44, y + 1, tr(i == PRERELEASES ? S_OPT_PRERELEASES : (Str)(S_OPT_VERIFY + i - 1)), *value[i] ? WHITE : GREY, true);
+      text(44, y + 1, tr(LABEL[i]), *value[i] ? WHITE : GREY, true);
       return;
-    } else text(26, y + 1, tr((Str)(S_OPT_AUTOBOOT + i - AUTOBOOT)), usable ? WHITE : GREY, true);
+    } else text(26, y + 1, tr(LABEL[i]), usable ? WHITE : GREY, true);
     std::string v;
     if (i == LANGUAGE) v = LANG_NAME[c.lang];
     else if (i == AUTOBOOT) v = c.autoboot ? format("%d s", c.autoboot) : tr(S_OFF);
@@ -403,7 +413,7 @@ void Ui::options(Config & c) {
       clear();
       centered(160, 10, tr(S_OPTIONS), AMBER);
       for (int i = 0; i < ROWS; ++i) row(i);
-      centered(160, 200, tr(S_OPT_HELP), GREY, true);
+      centered(160, 212, tr(S_OPT_HELP), GREY, true);
       version();
       full = false;
     }
@@ -419,14 +429,8 @@ void Ui::options(Config & c) {
     else if (sel >= VERIFY && sel <= PRERELEASES) { if (change) *value[sel] = !*value[sel]; }
     else if (!dir) continue;
     else if (sel == LANGUAGE) { c.lang = (Lang)((c.lang + LANG_COUNT + dir) % LANG_COUNT); full = true; }
-    else if (sel == AUTOBOOT) {
-      // the next step up or down; a value from loader.ini between two steps goes to one of them
-      int at = 0;
-      while (at < STEPS - 1 && AUTOBOOT_STEPS[at] < c.autoboot) ++at;
-      if (AUTOBOOT_STEPS[at] == c.autoboot) at = (at + STEPS + dir) % STEPS;
-      else if (dir < 0) at = at > 0 ? at - 1 : 0;
-      c.autoboot = AUTOBOOT_STEPS[at];
-    } else if (sel == SCAN) c.scanSeconds = std::max(2, std::min(10, c.scanSeconds + dir));
+    else if (sel == AUTOBOOT) c.autoboot = step(c.autoboot, AUTOBOOT_STEPS, 8, dir);
+    else if (sel == SCAN) c.scanSeconds = std::max(2, std::min(10, c.scanSeconds + dir));
     else if (crt && sel == CENTER_X) { c.centerX = std::max(-16, std::min(16, c.centerX + dir)); full = true; }
     else if (crt && sel == CENTER_Y) { c.centerY = std::max(-16, std::min(16, c.centerY + dir)); full = true; }
     if (full) continue;

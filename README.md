@@ -195,6 +195,7 @@ The first line is the version selected; the second one says, separated by dashes
 | Language | English, Español, Português, Italiano, Français |
 | Verify firmwares (SHA-256 fingerprint) | on / off |
 | Apply the video mode to the emulators | on / off |
+| Turn on the DB9 joystick in ESPectrum | on / off (`joystick_sync`, see [Joysticks](#joysticks-espjoy)) |
 | Write the log file (`/loader.log`) | on / off |
 | Offer test versions from GitHub | on / off (`update_channel`: prereleases among the [versions from GitHub](#versions-from-github)) |
 | Auto boot | off, 1, 2, 3, 5, 10, 15 or 30 seconds (`autoboot`) |
@@ -256,6 +257,13 @@ help (F1) adds a column with the buttons of the joystick.
 | START | options (O) |
 | MODE | WiFi transfer (W) |
 | Z | screenshot (Print Screen) |
+
+With *Turn on the DB9 joystick in ESPectrum* (`joystick_sync=1`), booting ESPectrum after the loader
+found the adapter where ESPectrum needs it (second port on the TTGO VGA32, the PS/2 port on ESPectrum
+boards, where a PS/2 keyboard counts too) sets its *second PS/2 device* (`PS2Dev2`) to *keyboard / DB9
+adapter* if it was *none*. Any other value, a mouse for example, is left as it is. ESPectrum then
+reads the joystick as it would after choosing it in its own menu. `ps2_port2=off` keeps the loader
+away from the second port.
 
 ## WiFi transfer
 W starts the network app, which shows how to reach the board and what it receives. Firmware files
@@ -464,6 +472,8 @@ every option.
 | `video` | `auto`, `vga384_60`, `vga400_60`, `vga720_60`, `vga384_50`, `vga400_50`, `vga720_50`, `crt384`, `crt384_2e`, `crt768`, `vga720x576_50`, or the number | `auto` |
 | `scan_seconds` | time on each mode during the mode search, 2 to 10 | 3 |
 | `video_sync` | 1 writes the video mode into the emulator settings | 1 |
+| `joystick_sync` | 1 turns the joystick adapter on in ESPectrum when the loader found one | 1 |
+| `ps2_port2` | `auto` listens on the second PS/2 port where it is free, `off` leaves it alone | `auto` |
 | `center_x`, `center_y` | position of the menu in the CRT modes, -16 to 16 | 0 |
 | `language` | `en`, `es`, `pt`, `it`, `fr` | `en` |
 | `filter` | `all`, `stable`, `rc`, `prerelease`, `beta`, `alpha` | `all` |

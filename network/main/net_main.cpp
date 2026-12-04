@@ -162,6 +162,7 @@ extern "C" void app_main() {
   if (!sdMount(CARD_KHZ)) restartToMenu();  // the loader asks for the card
   config.load();
   logToCard(config.log);
+  if (config.ps2Port2) inputStartPort1();  // second PS/2 port, unless ps2_port2=off
   // reset reason (esp_system.h): 1 power on, 3 software, 4 panic, 5-7 watchdogs, 9 brownout
   LOG("network app %s, %u bytes free, reset reason %d", esp_ota_get_app_description()->version,
       (unsigned) esp_get_free_heap_size(), (int) esp_reset_reason());
