@@ -275,8 +275,11 @@ a network with Internet access (not the own network of the board); downloads run
 
 <img src="docs/images/web-versions.png" width="640" alt="Versions on GitHub, on the web page">
 
-The screen of the network app uses 16 colours: the frame buffer then needs half the memory, which
-leaves the 70 KB or so that HTTPS needs.
+HTTPS needs about 50 KB of memory, next to the 77 KB of the 64 colour screen. To leave it, the
+network app keeps its buffers small and reserves them only while they are used, draws the artwork
+straight from flash, keeps the TLS buffers for the whole connection (so a long download does not
+fragment the memory) and only builds the TLS features GitHub needs; the web page is stored
+compressed.
 
 **Network.** The first time, and with N, the screen lists the networks around; Enter on one asks for
 its password, typed with the PS/2 keyboard (Tab shows or hides it, F2 changes the keyboard layout).
@@ -500,8 +503,6 @@ ESP-IDF 4.4.8 with Arduino-ESP32 2.0.17 and FabGL as components:
     idf.py build                 # the loader
     idf.py -C network build      # the network app, network/build/loader-network.bin
 
-- `patches/fabgl-palette-lut.patch`: the 16 colour mode (used by the network app) converts colours
-  with the palette that was set, not with the default one, choosing the nearest in RGB.
 - `patches/fabgl-keyboard-boot-keys.patch` removes the "set scancode set 2" command FabGL sends after
   resetting the keyboard; many keyboards forget the keys held down after it (ESPectrum's FabGL does
   the same).

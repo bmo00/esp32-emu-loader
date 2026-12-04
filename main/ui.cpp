@@ -178,6 +178,8 @@ void Ui::credits() {
   clear();
   ps2->keyboard()->emptyVirtualKeyQueue();
   int lx = ox + (320 - logo.w) / 2;
+  uint8_t * logoPixels = logo.data ? (uint8_t *) malloc(logo.w * logo.h) : nullptr;
+  if (logoPixels && !expandImage(logo, logoPixels)) { free(logoPixels); logoPixels = nullptr; }
   int64_t start = esp_timer_get_time();
   for (;;) {
     demo->frame((esp_timer_get_time() - start) / 1000);
@@ -186,8 +188,8 @@ void Ui::credits() {
       uint8_t * row = vga.getScanline(oy + y);
       const uint8_t * src = demo->px + (y >> 1) * Demo::W;
       for (int x = 0; x < 320; ++x) row[(ox + x) ^ 2] = lut[src[x >> 1]];
-      if (logo.data && y >= 6 && y < 6 + logo.h) {
-        const uint8_t * l = logo.data + (y - 6) * logo.w;
+      if (logoPixels && y >= 6 && y < 6 + logo.h) {
+        const uint8_t * l = logoPixels + (y - 6) * logo.w;
         for (int x = 0; x < logo.w; ++x)
           if (l[x] >> 6) row[(lx + x) ^ 2] = lut[l[x] & 63];
       }
@@ -198,6 +200,7 @@ void Ui::credits() {
     vTaskDelay(1);  // lets the idle task run
   }
   delete demo;
+  free(logoPixels);
   clear();
 }
 

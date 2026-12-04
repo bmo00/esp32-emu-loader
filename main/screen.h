@@ -6,7 +6,9 @@
 #include "i18n.h"
 #include "video.h"
 
-struct Image { int w = 0, h = 0; uint8_t * data = nullptr; };  // RGBA2222
+// Artwork as built into the firmware: compressed (see screen.cpp), read from flash when drawn,
+// so it takes no RAM. data is nullptr when the firmware has no such image.
+struct Image { int w = 0, h = 0; const uint8_t * data = nullptr; unsigned size = 0; };
 
 static const RGB888 BLACK(0, 0, 0), WHITE(255, 255, 255), GREY(170, 170, 170), DARK(0, 0, 85),
                     CYAN(0, 255, 255), AMBER(255, 170, 0), RED(255, 0, 0), YELLOW(255, 255, 0), GREEN(0, 255, 0);
@@ -15,6 +17,8 @@ std::string latin1(std::string const & utf8);  // the fonts are codepage 1252
 std::string format(const char * fmt, const char * a);
 std::string format(const char * fmt, int a);
 Image loadImage(std::string const & name);  // artwork built in by tools/make_assets.js
+// the pixels of an image, RGBA2222, into out (w * h bytes); false if the data is damaged
+bool expandImage(Image const & img, uint8_t * out);
 
 class Screen {
 public:
@@ -51,13 +55,7 @@ protected:
   void clear();
   VideoMode mode = VIDEO_VGA;
   int ox = 0, oy = 0;  // origin of the 320x240 layout
-#ifdef SCREEN_VGA16
-  // 16 colours, half the memory of the frame buffer (the network app needs it for HTTPS); the
-  // palette holds the colours of the screens and of the logo (Screen::setMode)
-  fabgl::VGA16Controller vga;
-#else
   fabgl::VGAController vga;  // 64 colours
-#endif
   fabgl::PS2Controller * ps2 = nullptr;
   Image logo;
 };

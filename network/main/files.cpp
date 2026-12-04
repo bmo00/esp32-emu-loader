@@ -1,3 +1,4 @@
+#include <stdlib.h>
 #include "files.h"
 #include <stdio.h>
 #include <string.h>
@@ -159,14 +160,17 @@ bool checkApp(std::string const & path, AppInfo & info) {
   // checksum byte at the end of a 16 byte boundary, then the digest
   uint32_t length = (pos / 16 + 1) * 16 + 32;
   Sha256 sha;
-  uint8_t buf[4096], want[32], got[32];
-  ok = ok && fseek(f, 0, SEEK_SET) == 0;
+  // the web server task has a small stack: the buffer is reserved only while it runs
+  const uint32_t BUF = 4096;
+  uint8_t * buf = (uint8_t *) malloc(BUF), want[32], got[32];
+  ok = ok && buf && fseek(f, 0, SEEK_SET) == 0;
   for (uint32_t done = 0; ok && done < length - 32; ) {
-    uint32_t n = std::min<uint32_t>(sizeof(buf), length - 32 - done);
+    uint32_t n = std::min<uint32_t>(BUF, length - 32 - done);
     ok = fread(buf, 1, n, f) == n;
     sha.update(buf, n);
     done += n;
   }
+  free(buf);
   ok = ok && fread(want, 1, 32, f) == 32;
   fclose(f);
   if (!ok) return false;

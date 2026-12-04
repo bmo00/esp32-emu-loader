@@ -10,7 +10,9 @@
   screen, *Look for versions* on the web page; optionally a search when the network app starts.
 
 ### Changed
-- The screen of the network app uses 16 colours, to leave the memory HTTPS needs.
+- Less memory and flash used: the artwork is drawn straight from flash, buffers are reserved only
+  while they are used, the CRC32 comes from the ROM and the web page is stored compressed. The
+  network app is 40 KB smaller and keeps the 64 colour screen while it downloads over HTTPS.
 - Release workflow: GitHub Actions on Node 24; releases can be drafts and prereleases (versions such
   as 1.2.0-beta1).
 

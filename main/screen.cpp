@@ -36,23 +36,42 @@ Image loadImage(std::string const & name) {
     if (!a.data || name != a.name || a.size < 8 || memcmp(a.data, "IMG2", 4) != 0) continue;
     uint16_t dim[2];
     memcpy(dim, a.data + 4, 4);
-    size_t n = dim[0] * dim[1];
-    if (!n || dim[0] > 320 || dim[1] > 100) break;
-    // expanded in RAM: drawing may run while the flash cache is off
-    uint8_t * p = (uint8_t *) malloc(n);
-    if (!p) break;
-    size_t o = 0;
-    for (unsigned i = 8; i + 1 < a.size && o < n; i += 2)
-      for (int k = 0; k < a.data[i] && o < n; ++k) p[o++] = a.data[i + 1];
-    if (o != n) { free(p); break; }
-    img.w = dim[0]; img.h = dim[1]; img.data = p;
+    if (!dim[0] || !dim[1] || dim[0] > 320 || dim[1] > 100) break;
+    img.w = dim[0]; img.h = dim[1]; img.data = a.data; img.size = a.size;
     break;
   }
   return img;
 }
 
+// reads the (count, value) pairs of an image one pixel at a time
+struct Pixels {
+  Image const & img;
+  unsigned at = 8;
+  int left = 0;
+  uint8_t value = 0;
+  explicit Pixels(Image const & i) : img(i) {}
+  bool next(uint8_t & v) {
+    while (!left) {
+      if (at + 1 >= img.size) return false;
+      left = img.data[at]; value = img.data[at + 1]; at += 2;
+    }
+    --left;
+    v = value;
+    return true;
+  }
+};
+
+bool expandImage(Image const & img, uint8_t * out) {
+  Pixels p(img);
+  for (int i = 0; i < img.w * img.h; ++i) if (!p.next(out[i])) return false;
+  return true;
+}
+
 void Screen::begin(fabgl::PS2Controller * p, VideoMode m, int centerX, int centerY) {
   ps2 = p;
+  // the screens wait for each drawing to finish, so a few queued primitives are enough (FabGL
+  // reserves 1024 by default, some KB of RAM)
+  fabgl::BitmappedDisplayController::queueSize = 64;
   vga.begin();
   setMode(m, centerX, centerY);
 }
@@ -61,15 +80,6 @@ void Screen::setMode(VideoMode m, int centerX, int centerY) {
   mode = m;
   // in the CRT modes the 320x240 layout moves inside a bigger area with center_x / center_y
   vga.setResolution(VIDEO_SIGNAL[m].modeline, VIDEO_SIGNAL[m].w, VIDEO_SIGNAL[m].h);
-#ifdef SCREEN_VGA16
-  // the colours of the screens, then the most used ones of the logo; others go to the nearest
-  static const RGB888 PALETTE[16] = {
-    BLACK, WHITE, GREY, DARK, CYAN, AMBER, RED, YELLOW, GREEN, RGB888(85, 85, 85),
-    RGB888(0, 170, 255), RGB888(0, 170, 170), RGB888(0, 85, 255), RGB888(0, 85, 85),
-    RGB888(255, 85, 0), RGB888(170, 170, 0),
-  };
-  for (int i = 0; i < 16; ++i) vga.setPaletteItem(i, PALETTE[i]);
-#endif
   setOrigin(centerX, centerY);
   clear();
 }
@@ -126,9 +136,18 @@ void Screen::box(int x, int y, int w, int h, RGB888 fill, RGB888 border, int thi
 void Screen::image(int x, int y, Image const & img) {
   if (!img.data) return;
   fabgl::Canvas cv(&vga);
-  fabgl::Bitmap bmp(img.w, img.h, img.data, fabgl::PixelFormat::RGBA2222);
-  cv.drawBitmap(ox + x, oy + y, &bmp);
-  cv.waitCompletion(false);
+  cv.waitCompletion(false);  // nothing queued: the pixels go straight into the frame buffer
+  uint8_t raw[64];           // RGB222 -> signal byte
+  for (int i = 0; i < 64; ++i) raw[i] = vga.createRawPixel(RGB222(i & 3, i >> 2 & 3, i >> 4 & 3));
+  Pixels p(img);
+  for (int row = 0; row < img.h; ++row) {
+    uint8_t * line = (uint8_t *) vga.getScanline(oy + y + row);
+    for (int col = 0; col < img.w; ++col) {
+      uint8_t v;
+      if (!p.next(v)) return;
+      if (v >> 6) line[(ox + x + col) ^ 2] = raw[v & 63];  // alpha 0: transparent
+    }
+  }
 }
 
 // dir: 0 left, 1 right, 2 up, 3 down

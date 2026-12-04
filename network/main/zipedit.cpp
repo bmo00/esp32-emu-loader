@@ -70,7 +70,10 @@ bool zipRewrite(std::string const & zip, std::string const & entry, std::string 
   uint32_t written = 0, total = 0, done = 0;
   uint16_t kept = 0;
   for (auto const & r : records) total += u32(&r.raw[20]);
-  static uint8_t buf[4096];
+  // only while it runs (no exceptions on the ESP32: malloc, checked)
+  const size_t BUF = 4096;
+  uint8_t * buf = (uint8_t *) malloc(BUF);
+  if (!buf) { fclose(in); fclose(o); remove(out.c_str()); return false; }
   for (auto & r : records) {
     if (r.name == entry && newName.empty()) continue;
     const std::string & name = r.name == entry ? newName : r.name;
@@ -91,7 +94,7 @@ bool zipRewrite(std::string const & zip, std::string const & entry, std::string 
     written += 30 + name.size() + extra.size();
     ok = ok && fseek(in, data, SEEK_SET) == 0;
     for (uint32_t left = compressed; ok && left > 0; ) {
-      size_t n = left < sizeof(buf) ? left : sizeof(buf);
+      size_t n = left < BUF ? left : BUF;
       ok = fread(buf, 1, n, in) == n && fwrite(buf, 1, n, o) == n;
       left -= n; written += n; done += n;
       if (progress && total) progress((int)((uint64_t) done * 100 / total));
@@ -107,6 +110,7 @@ bool zipRewrite(std::string const & zip, std::string const & entry, std::string 
     central.insert(central.end(), rec.begin(), rec.end());
     ++kept;
   }
+  free(buf);
   fclose(in);
   uint8_t end[22] = { 0x50, 0x4b, 0x05, 0x06 };
   put16(end + 8, kept); put16(end + 10, kept);

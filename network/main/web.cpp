@@ -23,8 +23,9 @@
 #include "esp_wifi.h"
 #include "esp_timer.h"
 
-extern const char PAGE_START[] asm("_binary_page_html_start");
-extern const char PAGE_END[] asm("_binary_page_html_end");
+// page.html, compressed when built (main/CMakeLists.txt)
+extern const char PAGE_START[] asm("_binary_page_html_gz_start");
+extern const char PAGE_END[] asm("_binary_page_html_gz_end");
 
 static httpd_handle_t server = nullptr;
 static Lang language = LANG_EN;
@@ -38,7 +39,11 @@ static std::mutex activityLock;
 static Activity activity;
 static std::recursive_mutex card;
 static const int CHUNK = 4096;
-static char buffer[CHUNK];  // the server has a single task
+// a piece of a transfer, reserved only while a request needs it: the memory is for TLS otherwise
+struct Piece {
+  char * data = (char *) malloc(CHUNK);
+  ~Piece() { free(data); }
+};
 
 void cardLock()   { card.lock(); }
 void cardUnlock() { card.unlock(); }
@@ -120,7 +125,8 @@ static void space(uint64_t & freeBytes, uint64_t & total) {
 
 static esp_err_t page(httpd_req_t * r) {
   httpd_resp_set_type(r, "text/html; charset=utf-8");
-  return httpd_resp_send(r, PAGE_START, PAGE_END - PAGE_START - 1);  // without the final 0
+  httpd_resp_set_hdr(r, "Content-Encoding", "gzip");
+  return httpd_resp_send(r, PAGE_START, PAGE_END - PAGE_START);
 }
 
 static esp_err_t info(httpd_req_t * r) {
@@ -172,6 +178,9 @@ static esp_err_t list(httpd_req_t * r) {
 // the connection is to be closed, and the file is removed.
 // CRC32 of a file on the card, read back; mounted again if the card stops answering
 static bool cardCrc(std::string const & path, uint32_t & crc) {
+  Piece piece;
+  char * buffer = piece.data;
+  if (!buffer) return false;
   for (int attempt = 0; attempt < 3; ++attempt) {
     FILE * f = fopen(path.c_str(), "rb");
     crc = 0;
@@ -188,6 +197,9 @@ static bool cardCrc(std::string const & path, uint32_t & crc) {
 static std::string hex(uint32_t v) { char t[9]; snprintf(t, sizeof(t), "%08x", (unsigned) v); return t; }
 
 static esp_err_t receive(httpd_req_t * r, std::string const & part, std::string const & name, NStr doing = N_RECEIVING) {
+  Piece piece;
+  char * buffer = piece.data;
+  if (!buffer) { error(r, "500 Internal Server Error", "memory"); return ESP_ERR_INVALID_STATE; }
   uint64_t freeBytes, total;
   space(freeBytes, total);
   if (r->content_len + 65536 > freeBytes) { error(r, "507 Insufficient Storage", "space"); return ESP_ERR_INVALID_STATE; }
@@ -395,6 +407,9 @@ static esp_err_t move(httpd_req_t * r) {
 // piece, more than this app has, so the page decompresses it (headers X-Zip-Method, X-Zip-Size,
 // X-Zip-Crc) and checks its CRC32.
 static esp_err_t download(httpd_req_t * r) {
+  Piece piece;
+  char * buffer = piece.data;
+  if (!buffer) return error(r, "500 Internal Server Error", "memory");
   std::string rel = query(r, "path"), path = firmwarePath(rel, false), entry = query(r, "entry");
   if (path.empty()) return error(r, "400 Bad Request", "path");
   std::lock_guard<std::recursive_mutex> g(card);
@@ -456,6 +471,9 @@ static esp_err_t download(httpd_req_t * r) {
 }
 
 static esp_err_t sendLog(httpd_req_t * r) {
+  Piece piece;
+  char * buffer = piece.data;
+  if (!buffer) return error(r, "500 Internal Server Error", "memory");
   std::lock_guard<std::recursive_mutex> g(card);
   cardCheck();
   httpd_resp_set_type(r, "text/plain; charset=utf-8");
@@ -626,7 +644,7 @@ bool webStart(Lang lang, int kHz) {
   cardKHz = kHz;
   logCardLock(cardLock, cardUnlock);
   httpd_config_t c = HTTPD_DEFAULT_CONFIG();
-  c.stack_size = 8192;
+  c.stack_size = 6144;
   c.core_id = 0;  // with WiFi: core 1 generates the picture (see github.cpp)
   c.max_uri_handlers = 13;
   c.lru_purge_enable = true;

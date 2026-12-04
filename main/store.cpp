@@ -8,6 +8,13 @@ static uint8_t block[BLOCK];
 
 static bool readSum(std::string const & path, Sum & sum);
 
+#ifdef ESP_PLATFORM
+#include "esp_rom_crc.h"
+// the ESP32 has it in ROM: no table in RAM
+uint32_t crc32Update(uint32_t crc, const void * data, size_t len) {
+  return esp_rom_crc32_le(crc, (const uint8_t *) data, len);
+}
+#else
 uint32_t crc32Update(uint32_t crc, const void * data, size_t len) {
   static uint32_t table[256];
   if (!table[1])
@@ -21,6 +28,7 @@ uint32_t crc32Update(uint32_t crc, const void * data, size_t len) {
   while (len--) crc = table[(crc ^ *p++) & 0xFF] ^ (crc >> 8);
   return ~crc;
 }
+#endif
 
 static bool exists(std::string const & path) { struct stat st; return stat(path.c_str(), &st) == 0; }
 

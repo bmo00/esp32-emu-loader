@@ -25,11 +25,12 @@ bool NetUi::nextKey(fabgl::VirtualKeyItem & item) {
 
 const char * NetUi::t(NStr s) {
   if (!membrane) return NSTRINGS[s][lang];
-  static std::string cache[N_COUNT];
-  static Lang cached[N_COUNT];
-  static bool filled[N_COUNT];
-  if (!filled[s] || cached[s] != lang) { cache[s] = keys(NSTRINGS[s][lang]); cached[s] = lang; filled[s] = true; }
-  return cache[s].c_str();
+  // the texts with the key names of the membrane keyboard, made once: only with that keyboard
+  struct Entry { std::string text; Lang lang; bool filled = false; };
+  static Entry * cache = new Entry[N_COUNT];
+  Entry & e = cache[s];
+  if (!e.filled || e.lang != lang) { e.text = keys(NSTRINGS[s][lang]); e.lang = lang; e.filled = true; }
+  return e.text.c_str();
 }
 
 void NetUi::frame(std::string const & title) {

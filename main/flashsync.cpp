@@ -1,11 +1,11 @@
 #include "flashsync.h"
+#include <stdlib.h>
 #include <string.h>
 
 #define SECTOR 4096u
 #define BLOCK (16u * SECTOR)
 #define BLOCK_ERASE_FROM 4  // sectors of the image left after a block start to erase the whole block
 
-static uint8_t src[SECTOR], cur[SECTOR];
 
 static bool allErased(const uint8_t * d, uint32_t n) {
   for (uint32_t i = 0; i < n; ++i) if (d[i] != 0xFF) return false;
@@ -18,9 +18,22 @@ static bool writable(const uint8_t * flash, const uint8_t * data, uint32_t n) {
   return true;
 }
 
+static SyncResult run(FlashIo const & flash, uint32_t len, Reader const & source, Progress const & progress,
+                      SyncStats & stats, uint8_t * src, uint8_t * cur);
+
 SyncResult flashSync(FlashIo const & flash, uint32_t len, Reader const & source,
                      Progress const & progress, SyncStats & stats) {
   if (len > flash.size) return SYNC_FLASH_ERROR;
+  // two sectors, only while it runs
+  uint8_t * src = (uint8_t *) malloc(2 * SECTOR), * cur = src + SECTOR;
+  if (!src) return SYNC_SOURCE_ERROR;
+  SyncResult r = run(flash, len, source, progress, stats, src, cur);
+  free(src);
+  return r;
+}
+
+static SyncResult run(FlashIo const & flash, uint32_t len, Reader const & source, Progress const & progress,
+                      SyncStats & stats, uint8_t * src, uint8_t * cur) {
   int shown = -1;
   uint32_t erasedUntil = 0;  // end of the last block erased whole: its sectors hold 0xFF
   for (uint32_t o = 0; o < len; o += SECTOR) {
