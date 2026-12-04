@@ -1,6 +1,7 @@
 # Builds a branch, tag or commit and publishes it as a GitHub release named after version.txt.
 # Run it from Actions -> Release -> Run workflow. The description of the release is the section of
-# that version in CHANGELOG.md.
+# that version in CHANGELOG.md (for 1.2.0-beta1, the section of 1.2.0). A version with a suffix
+# (-beta1, -rc1) is published as a prerelease; draft keeps the release hidden until it is published.
 name: Release
 run-name: Release ${{ inputs.version || inputs.ref }}
 
@@ -19,6 +20,14 @@ on:
         description: Replace the release if it already exists
         type: boolean
         default: false
+      draft:
+        description: Draft (not visible until published by hand)
+        type: boolean
+        default: false
+      prerelease:
+        description: Prerelease (always for versions with a suffix such as -beta1)
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -33,7 +42,7 @@ jobs:
       version: ${{ steps.version.outputs.version }}
       sha: ${{ steps.version.outputs.sha }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref }}
 
@@ -43,7 +52,7 @@ jobs:
           REQUESTED: ${{ inputs.version }}
         run: |
           version=$(tr -d ' \r\n' < version.txt)
-          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "version.txt must hold x.y.z, not '$version'"; exit 1; }
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo "version.txt must hold x.y.z or x.y.z-suffix, not '$version'"; exit 1; }
           if [ -n "$REQUESTED" ] && [ "$REQUESTED" != "$version" ]; then
             echo "version.txt holds $version, not $REQUESTED"; exit 1
           fi
@@ -56,9 +65,9 @@ jobs:
           mkdir -p prepared
           python3 tools/release_notes.py "${{ steps.version.outputs.version }}" > prepared/notes.md
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: 24
 
       - name: Artwork
         run: |
@@ -67,7 +76,7 @@ jobs:
           node tools/make_assets.js
           cp main/generated/assets.inc prepared/
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: prepared
           path: prepared/
@@ -84,11 +93,11 @@ jobs:
       VERSION: ${{ needs.prepare.outputs.version }}
       TAG: v${{ needs.prepare.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.prepare.outputs.sha }}
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: prepared
           path: prepared
@@ -140,10 +149,12 @@ jobs:
           (cd sd && python3 -c 'import shutil; shutil.make_archive("../dist/sd", "zip", ".")')
           ls -l dist
 
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ env.TAG }}
           name: ${{ env.TAG }}
+          draft: ${{ inputs.draft }}
+          prerelease: ${{ inputs.prerelease || contains(env.VERSION, '-') }}
           target_commitish: ${{ needs.prepare.outputs.sha }}
           body_path: prepared/notes.md
           files: |
