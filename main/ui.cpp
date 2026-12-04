@@ -332,46 +332,55 @@ void Ui::options(Config & c) {
   static const int AUTOBOOT_STEPS[] = { 0, 1, 2, 3, 5, 10, 15, 30 };
   const int STEPS = sizeof(AUTOBOOT_STEPS) / sizeof(AUTOBOOT_STEPS[0]);
   bool crt = VIDEO_SIGNAL[mode].w > 320;  // the position only moves the picture in the CRT modes
+  bool * value[ROWS] = { nullptr, &c.verify, &c.videoSync, &c.log, &c.updatePrereleases };
   int sel = 0;
+  // one row, over its own background: moving or changing a value only redraws the rows involved
+  auto row = [&](int i) {
+    int y = 34 + i * 18;
+    bool usable = crt || (i != CENTER_X && i != CENTER_Y);
+    if (i == sel) box(12, y - 4, 296, 17, DARK, CYAN);
+    else box(12, y - 4, 296, 17, BLACK, BLACK, 0);
+    if (i == LANGUAGE) {
+      image(24, y - 2, flags[c.lang]);  // 14 high, inside the 15 of the row
+      text(56, y + 1, tr(S_OPT_LANGUAGE), WHITE, true);
+    } else if (i <= PRERELEASES) {
+      checkbox(26, y, *value[i]);
+      text(44, y + 1, tr(i == PRERELEASES ? S_OPT_PRERELEASES : (Str)(S_OPT_VERIFY + i - 1)), *value[i] ? WHITE : GREY, true);
+      return;
+    } else text(26, y + 1, tr((Str)(S_OPT_AUTOBOOT + i - AUTOBOOT)), usable ? WHITE : GREY, true);
+    std::string v;
+    if (i == LANGUAGE) v = LANG_NAME[c.lang];
+    else if (i == AUTOBOOT) v = c.autoboot ? format("%d s", c.autoboot) : tr(S_OFF);
+    else if (i == SCAN) v = format("%d s", c.scanSeconds);
+    else v = format("%+d", i == CENTER_X ? c.centerX : c.centerY);
+    v = "< " + v + " >";
+    text(300 - (int)latin1(v).size() * 6, y + 1, v, usable ? CYAN : GREY, true);
+  };
+  bool full = true;
   for (;;) {
-    lang = c.lang;  // the screen itself follows the language being chosen
-    setOrigin(c.centerX, c.centerY);
-    clear();
-    centered(160, 10, tr(S_OPTIONS), AMBER);
-    bool * value[ROWS] = { nullptr, &c.verify, &c.videoSync, &c.log, &c.updatePrereleases };
-    for (int i = 0; i < ROWS; ++i) {
-      int y = 34 + i * 18;
-      bool usable = crt || (i != CENTER_X && i != CENTER_Y);
-      if (i == sel) box(12, y - 4, 296, 17, DARK, CYAN);
-      if (i == LANGUAGE) {
-        image(24, y - 2, flags[c.lang]);  // 14 high, inside the 15 of the row
-        text(56, y + 1, tr(S_OPT_LANGUAGE), WHITE, true);
-      } else if (i <= PRERELEASES) {
-        checkbox(26, y, *value[i]);
-        text(44, y + 1, tr(i == PRERELEASES ? S_OPT_PRERELEASES : (Str)(S_OPT_VERIFY + i - 1)), *value[i] ? WHITE : GREY, true);
-        continue;
-      } else text(26, y + 1, tr((Str)(S_OPT_AUTOBOOT + i - AUTOBOOT)), usable ? WHITE : GREY, true);
-      std::string v;
-      if (i == LANGUAGE) v = LANG_NAME[c.lang];
-      else if (i == AUTOBOOT) v = c.autoboot ? format("%d s", c.autoboot) : tr(S_OFF);
-      else if (i == SCAN) v = format("%d s", c.scanSeconds);
-      else v = format("%+d", i == CENTER_X ? c.centerX : c.centerY);
-      v = "< " + v + " >";
-      text(300 - (int)latin1(v).size() * 6, y + 1, v, usable ? CYAN : GREY, true);
+    if (full) {
+      // the language (every text) or the position of the picture changed: all again
+      lang = c.lang;  // the screen itself follows the language being chosen
+      setOrigin(c.centerX, c.centerY);
+      clear();
+      centered(160, 10, tr(S_OPTIONS), AMBER);
+      for (int i = 0; i < ROWS; ++i) row(i);
+      centered(160, 200, tr(S_OPT_HELP), GREY, true);
+      version();
+      full = false;
     }
-    centered(160, 200, tr(S_OPT_HELP), GREY, true);
-    version();
     bool down = false;
     auto k = ps2->keyboard()->getNextVirtualKey(&down, -1);
     if (!down) continue;
     bool change = k == fabgl::VK_SPACE || k == fabgl::VK_RETURN || k == fabgl::VK_KP_ENTER;
     int dir = k == fabgl::VK_LEFT ? -1 : (k == fabgl::VK_RIGHT || change) ? 1 : 0;
+    int was = sel;
     if (k == fabgl::VK_UP) sel = (sel + ROWS - 1) % ROWS;
     else if (k == fabgl::VK_DOWN) sel = (sel + 1) % ROWS;
     else if (k == fabgl::VK_ESCAPE || k == fabgl::VK_o || k == fabgl::VK_O) return;
     else if (sel >= VERIFY && sel <= PRERELEASES) { if (change) *value[sel] = !*value[sel]; }
     else if (!dir) continue;
-    else if (sel == LANGUAGE) c.lang = (Lang)((c.lang + LANG_COUNT + dir) % LANG_COUNT);
+    else if (sel == LANGUAGE) { c.lang = (Lang)((c.lang + LANG_COUNT + dir) % LANG_COUNT); full = true; }
     else if (sel == AUTOBOOT) {
       // the next step up or down; a value from loader.ini between two steps goes to one of them
       int at = 0;
@@ -380,42 +389,53 @@ void Ui::options(Config & c) {
       else if (dir < 0) at = at > 0 ? at - 1 : 0;
       c.autoboot = AUTOBOOT_STEPS[at];
     } else if (sel == SCAN) c.scanSeconds = std::max(2, std::min(10, c.scanSeconds + dir));
-    else if (crt && sel == CENTER_X) c.centerX = std::max(-16, std::min(16, c.centerX + dir));
-    else if (crt && sel == CENTER_Y) c.centerY = std::max(-16, std::min(16, c.centerY + dir));
+    else if (crt && sel == CENTER_X) { c.centerX = std::max(-16, std::min(16, c.centerX + dir)); full = true; }
+    else if (crt && sel == CENTER_Y) { c.centerY = std::max(-16, std::min(16, c.centerY + dir)); full = true; }
+    if (full) continue;
+    if (was != sel) row(was);
+    row(sel);
   }
 }
 
 int Ui::chooseVideo() {
   int sel = mode;
-  for (;;) {
-    clear();
-    centered(160, 14, tr(S_VIDEO_TITLE), AMBER);
-    // 2+E is the same mode as 1+E: shown on that line
-    for (int i = 0, row = 0; i < VIDEO_COUNT; ++i) {
-      if (i == V_CRT384_2E) continue;
-      int y = 36 + row++ * 15;
-      bool on = i == sel || (i == V_CRT384 && sel == V_CRT384_2E);
-      bool current = i == mode || (i == V_CRT384 && mode == V_CRT384_2E);
-      if (on) box(24, y - 2, 272, 14, DARK, CYAN);
-      text(36, y, i == V_CRT384 ? "1+E 2+E" : VIDEO_INFO[i].keys, on ? CYAN : GREY, true);
-      text(96, y, VIDEO_INFO[i].name, current ? GREEN : WHITE, true);
-    }
-    // checkbox: write the mode into the emulator settings before booting
+  // a mode per line; 2+E is the same mode as 1+E: shown on that line
+  auto line = [&](int i) {
+    if (i == V_CRT384_2E) i = V_CRT384;
+    int y = 36 + (i > V_CRT384_2E ? i - 1 : i) * 15;
+    bool on = i == sel || (i == V_CRT384 && sel == V_CRT384_2E);
+    bool current = i == mode || (i == V_CRT384 && mode == V_CRT384_2E);
+    if (on) box(24, y - 2, 272, 14, DARK, CYAN);
+    else box(24, y - 2, 272, 14, BLACK, BLACK, 0);
+    text(36, y, i == V_CRT384 ? "1+E 2+E" : VIDEO_INFO[i].keys, on ? CYAN : GREY, true);
+    text(96, y, VIDEO_INFO[i].name, current ? GREEN : WHITE, true);
+  };
+  // checkbox: write the mode into the emulator settings before booting
+  auto sync = [&]() {
+    box(28, 176, 264, 12, BLACK, BLACK, 0);
     checkbox(30, 178, videoSync);
     text(48, 179, tr(S_VIDEO_SYNC), videoSync ? WHITE : GREY, true);
-    centered(160, 198, tr(S_VIDEO_HELP), GREY, true);
-    centered(160, 212, tr(S_VIDEO_BOOTKEYS), GREY, true);
-    version();
+  };
+  clear();
+  centered(160, 14, tr(S_VIDEO_TITLE), AMBER);
+  for (int i = 0; i < VIDEO_COUNT; ++i) if (i != V_CRT384_2E) line(i);
+  sync();
+  centered(160, 198, tr(S_VIDEO_HELP), GREY, true);
+  centered(160, 212, tr(S_VIDEO_BOOTKEYS), GREY, true);
+  version();
+  for (;;) {
     bool down = false;
     auto k = ps2->keyboard()->getNextVirtualKey(&down, -1);
     if (!down) continue;
     if (sel == V_CRT384_2E) sel = V_CRT384;
+    int was = sel;
     if (k == fabgl::VK_UP) sel = (sel + VIDEO_COUNT - 1) % VIDEO_COUNT;
     else if (k == fabgl::VK_DOWN) sel = (sel + 1) % VIDEO_COUNT;
     if (sel == V_CRT384_2E) sel = k == fabgl::VK_UP ? V_CRT384 : V_CRT768;
     else if (k == fabgl::VK_RETURN || k == fabgl::VK_KP_ENTER) return sel;
     else if (k == fabgl::VK_ESCAPE) return -1;
-    else if (k == fabgl::VK_a || k == fabgl::VK_A || k == fabgl::VK_SPACE) videoSync = !videoSync;
+    else if (k == fabgl::VK_a || k == fabgl::VK_A || k == fabgl::VK_SPACE) { videoSync = !videoSync; sync(); }
+    if (was != sel) { line(was); line(sel); }
   }
 }
 
