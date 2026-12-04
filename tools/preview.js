@@ -158,7 +158,59 @@ function scan(s) {
   s.centered(160, 186, s.tr('S_SCAN_NEXT').replace('%d', 2), GREY, true);
 }
 
+const versionLabel = s => {
+  const v = 'v' + read('version.txt').toString().trim();
+  s.text(318 - v.length * 6, 229, v, GREY, true);
+};
+const checkbox = (s, x, y, on) => { s.box(x, y, 10, 10, BLACK, WHITE); if (on) s.fill(x + 2, y + 2, 6, 6, GREEN); };
+
+// options screen (O), as Ui::options
+function options(s, sel, values) {
+  s.fill(0, 0, 320, 240, BLACK);
+  s.centered(160, 14, s.tr('S_OPTIONS'), AMBER);
+  const NAMES = { en: 'English', es: 'Español', pt: 'Português', it: 'Italiano', fr: 'Français' };
+  const rows = ['S_OPT_VERIFY', 'S_OPT_SYNC', 'S_OPT_LOG'];
+  for (let i = 0; i < 4; i++) {
+    const y = 52 + i * 26;
+    if (i === sel) s.box(12, y - 6, 296, 22, DARK, CYAN);
+    if (i === 0) {
+      s.image(24, y - 3, img(`flag_${s.lang}`));
+      s.text(56, y + 1, s.tr('S_OPT_LANGUAGE'), WHITE, true);
+      const name = `< ${NAMES[s.lang]} >`;
+      s.text(300 - name.length * 6, y + 1, name, CYAN, true);
+    } else {
+      checkbox(s, 26, y, values[i - 1]);
+      s.text(44, y + 1, s.tr(rows[i - 1]), values[i - 1] ? WHITE : GREY, true);
+    }
+  }
+  s.centered(160, 200, s.tr('S_OPT_HELP'), GREY, true);
+  versionLabel(s);
+}
+
+// list of video modes (V), as Ui::chooseVideo
+function videoModes(s, sel, current, sync) {
+  const MODES = [['1+Q', 'VGA 384x288 60Hz'], ['2+Q', 'VGA 400x300 60Hz'], ['3+Q', 'VGA 720x288 60Hz'],
+                 ['1+W', 'VGA 384x288 50Hz'], ['2+W', 'VGA 400x300 50Hz'], ['3+W', 'VGA 720x288 50Hz'],
+                 ['1+E 2+E', 'CRT 384x288 50Hz'], ['3+E', 'CRT 768x288 50Hz'], ['4+W', 'VGA 720x576 50Hz']];
+  s.fill(0, 0, 320, 240, BLACK);
+  s.centered(160, 14, s.tr('S_VIDEO_TITLE'), AMBER);
+  MODES.forEach(([keys, name], i) => {
+    const y = 36 + i * 15;
+    if (i === sel) s.box(24, y - 2, 272, 14, DARK, CYAN);
+    s.text(36, y, keys, i === sel ? CYAN : GREY, true);
+    s.text(96, y, name, i === current ? GREEN : WHITE, true);
+  });
+  checkbox(s, 30, 178, sync);
+  s.text(48, 179, s.tr('S_VIDEO_SYNC'), sync ? WHITE : GREY, true);
+  s.centered(160, 198, s.tr('S_VIDEO_HELP'), GREY, true);
+  s.centered(160, 212, s.tr('S_VIDEO_BOOTKEYS'), GREY, true);
+  versionLabel(s);
+}
+
 const shots = [
+  ['readme-menu', 'en', s => menu(s, { sel: 0, ver: index(0, '1.4.11'), loaded: 'espectrum-1.4.11', countdown: 3 })],
+  ['readme-options', 'en', s => options(s, 2, [false, true, false])],
+  ['readme-video', 'en', s => videoModes(s, 6, 1, true)],
   ['8-scan-es', 'es', scan],
   ['7-help-es', 'es', help],
   ['1-menu-es', 'es', s => menu(s, { sel: 0, ver: index(0, '1.4.11'), loaded: 'espectrum-1.4.11', countdown: 4 })],

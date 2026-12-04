@@ -8,6 +8,8 @@ The emulator images are kept on the microSD card. Choosing one flashes it into t
 the board, restores the settings it had the last time it ran and starts it. Pressing the reset button
 or powering the board on returns to the menu.
 
+<img src="docs/images/menu.png" width="480" alt="Main menu">
+
 ## Contents
 - [Installation](#installation)
 - [microSD card](#microsd-card)
@@ -110,6 +112,8 @@ When an emulator is already loaded, or `default=` is set in `loader.ini`, it sta
 `autoboot` seconds unless a key is pressed.
 
 ### Options (O)
+<img src="docs/images/options.png" width="480" alt="Options screen">
+
 | Option | Values |
 |---|---|
 | Language | English, Español, Português, Italiano, Français |
@@ -139,6 +143,8 @@ the same timing (read from the official image with `tools/video_modes.py`).
 The menu is drawn in a 320x240 area in the middle of the screen (352x272 in the CRT modes, which
 leaves room for `center_x` and `center_y`). The 720 and 768 pixel wide modes are drawn with half the
 pixels at half the pixel clock, which gives the same signal.
+
+<img src="docs/images/video-modes.png" width="480" alt="List of video modes">
 
 How the mode is chosen:
 - **Keys held at power on** select the mode at once.
@@ -294,8 +300,8 @@ ESP-IDF 4.4.8 with Arduino-ESP32 2.0.17 and FabGL as components:
   resetting the keyboard; many keyboards forget the keys held down after it (ESPectrum's FabGL does
   the same).
 - `tools/make_assets.js` downloads the logos and flags from the official sites and writes
-  `main/generated/assets.inc`. They belong to their authors and are not stored in this repository;
-  without them the firmware builds and the menu shows text.
+  `main/generated/assets.inc`. They belong to their authors and only appear in this repository in
+  the screenshots of `docs/images`; without them the firmware builds and the menu shows text.
 - `sdkconfig.defaults` selects newlib-nano formatting, no IDF log or error name strings and silent
   assertions, to keep the image small.
 - Releases are built by the GitHub Actions workflow `.github/workflows/release.yml` (Actions ->
@@ -314,7 +320,7 @@ ESP-IDF 4.4.8 with Arduino-ESP32 2.0.17 and FabGL as components:
 | `tools/check_firmware.py <files or folders>` | which emulator images fit the emulator slot |
 | `tools/video_modes.py <files or folders>` | prints the video mode table, size and SHA-256 of each image |
 | `tools/make_db.py add <folders>` | adds images to the fingerprint database; `tools/make_db.py` regenerates `main/firmware_db.inc` |
-| `tools/preview.js` | renders the menu screens into `out/preview` |
+| `tools/preview.js` | renders the menu screens into `out/preview` (the images in `docs/images` come from it) |
 | `tools/demo_preview.sh` | renders frames of the thanks screen into `out/preview/demo.png` |
 | `tools/release_notes.py <version>` | prints the section of `CHANGELOG.md` for a version |
 
