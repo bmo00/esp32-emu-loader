@@ -1,6 +1,6 @@
 # Changelog
 
-## [1.2.0] - unreleased
+## [1.2.0] - 2026-12-04
 
 ### Added
 - **Versions from GitHub**: the network app looks for new versions of the loader, the network app and
