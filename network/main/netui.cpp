@@ -1,0 +1,185 @@
+#include "netui.h"
+#include <algorithm>
+
+const KeyboardChoice KEYBOARDS[] = {
+  { "us", "US", &fabgl::USLayout },          { "uk", "UK", &fabgl::UKLayout },
+  { "es", "Español", &fabgl::SpanishLayout }, { "it", "Italiano", &fabgl::ItalianLayout },
+  { "fr", "Français", &fabgl::FrenchLayout }, { "de", "Deutsch", &fabgl::GermanLayout },
+  { "be", "Belge", &fabgl::BelgianLayout },   { "no", "Norsk", &fabgl::NorwegianLayout },
+};
+const int KEYBOARD_COUNT = sizeof(KEYBOARDS) / sizeof(KEYBOARDS[0]);
+
+int keyboardFor(std::string const & code, Lang lang) {
+  for (int i = 0; i < KEYBOARD_COUNT; ++i) if (code == KEYBOARDS[i].code) return i;
+  static const int BY_LANG[LANG_COUNT] = { 0, 2, 0, 3, 4 };  // there is no Portuguese layout
+  return BY_LANG[lang];
+}
+
+const char * NetUi::t(NStr s) {
+  if (!membrane) return NSTRINGS[s][lang];
+  static std::string cache[N_COUNT];
+  static Lang cached[N_COUNT];
+  static bool filled[N_COUNT];
+  if (!filled[s] || cached[s] != lang) { cache[s] = keys(NSTRINGS[s][lang]); cached[s] = lang; filled[s] = true; }
+  return cache[s].c_str();
+}
+
+void NetUi::frame(std::string const & title) {
+  clear();
+  const RGB888 stripes[4] = { RED, YELLOW, GREEN, CYAN };
+  for (int i = 0; i < 4; ++i) box(0, i * 2, 320, 2, stripes[i], stripes[i], 0);
+  image((320 - logo.w) / 2, 14, logo);
+  centered(160, 48, title, AMBER);
+  centered(160, 226, "www.retroespmachine.com", CYAN, true);
+  version();
+}
+
+void NetUi::message(NStr s, RGB888 color) {
+  frame(t(N_TITLE));
+  fitted(110, t(s), color);
+}
+
+void NetUi::status(WifiStatus const & w, std::string const & apPassword, std::string const & hostname,
+                   Activity const & a, bool full) {
+  if (full) {
+    frame(t(N_TITLE));
+    centered(160, 212, t(N_HELP), GREY, true);
+  }
+  const int CHARS = 53;  // small font, whole width
+  std::string first, second, state;
+  RGB888 color = WHITE;
+  switch (w.state) {
+    case WIFI_ACCESS_POINT:
+      first = format(t(N_OWN_NETWORK), w.ssid.c_str());
+      second = format(t(N_PASSWORD), apPassword.c_str());
+      break;
+    case WIFI_CONNECTING:
+      state = w.lost ? t(N_RECONNECTING) : format(t(N_CONNECTING), w.ssid.c_str());
+      color = YELLOW;
+      break;
+    case WIFI_CONNECTED: state = format(t(N_CONNECTED), w.ssid.c_str()); color = GREEN; break;
+    case WIFI_FAILED: state = format(t(N_FAILED), w.ssid.c_str()); color = RED; break;
+    case WIFI_OFF: state = t(N_NO_NETWORK); color = AMBER; break;
+  }
+  if (w.state == WIFI_ACCESS_POINT) {
+    line(0, 68, CHARS, first, WHITE, true);
+    line(0, 80, CHARS, second, YELLOW, true);
+  } else {
+    line(0, 68, CHARS, state, color, true);
+    line(0, 80, CHARS, "", WHITE, true);
+  }
+  bool reachable = !w.ip.empty();
+  line(0, 98, CHARS, reachable ? t(N_OPEN_BROWSER) : "", GREY, true);
+  line(0, 112, 40, reachable ? "http://" + hostname + ".local" : "", CYAN, false);
+  line(0, 128, 40, reachable ? "http://" + w.ip : "", WHITE, false);
+
+  // transfer in progress and the last things done
+  if (a.doing != N_COUNT) {
+    line(0, 150, CHARS, format(t(a.doing), a.name.c_str()), a.doing == N_UPDATING ? YELLOW : WHITE, true);
+    int pc = a.total ? (int)((uint64_t) a.done * 100 / a.total) : 0;
+    box(40, 163, 240, 8, BLACK, WHITE);
+    box(41, 164, 238 * pc / 100, 6, GREEN, GREEN, 0);
+    box(41 + 238 * pc / 100, 164, 238 - 238 * pc / 100, 6, BLACK, BLACK, 0);
+  } else {
+    line(0, 150, CHARS, "", WHITE, true);
+    box(40, 163, 240, 8, BLACK, BLACK, 0);
+  }
+  for (int i = 0; i < 3; ++i) {
+    int k = (int) a.events.size() - 3 + i;
+    std::string s;
+    RGB888 c = GREY;
+    if (k >= 0) {
+      s = format(t(a.events[k].what), a.events[k].name.c_str());
+      if (a.events[k].what == N_REJECTED || a.events[k].what == N_LOADER_FAILED) c = RED;
+      else if (k == (int) a.events.size() - 1) c = GREEN;
+    }
+    line(0, 176 + i * 11, CHARS, s, c, true);
+  }
+}
+
+void NetUi::progress(int percent) {
+  box(40, 140, 240, 12, BLACK, WHITE);
+  if (percent > 0) box(42, 142, 236 * percent / 100, 8, GREEN, GREEN, 0);
+}
+
+// signal strength as four bars
+static int bars(int rssi) { return rssi > -55 ? 4 : rssi > -65 ? 3 : rssi > -75 ? 2 : 1; }
+
+int NetUi::chooseNetwork(std::vector<Network> const & list, std::string const & current) {
+  int count = list.size() + 2, sel = 0;
+  for (int i = 0; i < (int) list.size(); ++i) if (list[i].ssid == current) sel = i;
+  const int ROWS = 9;
+  for (;;) {
+    clear();
+    centered(160, 10, t(N_NETWORKS), AMBER);
+    if (list.empty()) centered(160, 30, t(N_NONE_FOUND), GREY, true);
+    int first = std::max(0, std::min(sel - ROWS / 2, count - ROWS));
+    for (int r = 0; r < ROWS && first + r < count; ++r) {
+      int i = first + r, y = 46 + r * 16;
+      bool on = i == sel;
+      if (on) box(12, y - 3, 296, 15, DARK, CYAN);
+      if (i < (int) list.size()) {
+        Network const & n = list[i];
+        text(24, y, n.ssid.substr(0, 34), n.ssid == current ? GREEN : on ? WHITE : GREY, true);
+        for (int b = 0; b < 4; ++b)
+          box(268 + b * 5, y + 8 - b * 2, 3, 2 + b * 2, b < bars(n.rssi) ? WHITE : RGB888(85, 85, 85),
+              b < bars(n.rssi) ? WHITE : RGB888(85, 85, 85), 0);
+        if (!n.open) {  // padlock
+          box(254, y + 3, 7, 6, AMBER, AMBER, 0);
+          box(255, y, 5, 4, on ? DARK : BLACK, AMBER, 1);
+        }
+      } else text(24, y, t(i == (int) list.size() ? N_HIDDEN : N_ACCESS_POINT), CYAN, true);
+    }
+    if (first > 0) triangle(160, 38, 2, WHITE);
+    if (first + ROWS < count) triangle(160, 192, 3, WHITE);
+    centered(160, 204, t(N_LIST_HELP), GREY, true);
+    version();
+    bool down = false;
+    auto k = ps2->keyboard()->getNextVirtualKey(&down, -1);
+    if (!down) continue;
+    if (k == fabgl::VK_UP) sel = (sel + count - 1) % count;
+    else if (k == fabgl::VK_DOWN) sel = (sel + 1) % count;
+    else if (k == fabgl::VK_PAGEUP) sel = std::max(0, sel - ROWS);
+    else if (k == fabgl::VK_PAGEDOWN) sel = std::min(count - 1, sel + ROWS);
+    else if (k == fabgl::VK_r || k == fabgl::VK_R) return CHOOSE_SCAN;
+    else if (k == fabgl::VK_ESCAPE) return -1;
+    else if (k == fabgl::VK_RETURN || k == fabgl::VK_KP_ENTER)
+      return sel < (int) list.size() ? sel : sel == (int) list.size() ? CHOOSE_HIDDEN : CHOOSE_OWN;
+  }
+}
+
+bool NetUi::input(std::string const & title, std::string & value, size_t maxLength, bool secret, int & keyboard) {
+  std::string s = value;
+  bool shown = !secret;
+  ps2->keyboard()->setLayout(KEYBOARDS[keyboard].layout);
+  clear();
+  centered(160, 40, title, AMBER, latin1(title).size() > 38);
+  centered(160, 150, t(N_INPUT_HELP), GREY, true);
+  ps2->keyboard()->emptyVirtualKeyQueue();
+  for (;;) {
+    // the end of the text stays visible
+    const int CHARS = 36;
+    std::string v = shown ? s : std::string(s.size(), '*');
+    if ((int) v.size() > CHARS - 1) v = v.substr(v.size() - (CHARS - 1));
+    box(10, 96, 300, 24, BLACK, CYAN, 2);
+    text(16, 102, v + "_", WHITE);
+    line(0, 170, 53, format(t(N_LAYOUT), KEYBOARDS[keyboard].name), GREY, true);
+    version();
+    fabgl::VirtualKeyItem item;
+    if (!ps2->keyboard()->getNextVirtualKey(&item, -1) || !item.down) continue;
+    switch (item.vk) {
+      case fabgl::VK_RETURN: case fabgl::VK_KP_ENTER: value = s; return true;
+      case fabgl::VK_ESCAPE: return false;
+      case fabgl::VK_BACKSPACE: if (!s.empty()) s.pop_back(); break;
+      case fabgl::VK_TAB: shown = !shown; break;
+      case fabgl::VK_F2:
+        keyboard = (keyboard + 1) % KEYBOARD_COUNT;
+        ps2->keyboard()->setLayout(KEYBOARDS[keyboard].layout);
+        break;
+      default:
+        // printable ASCII only: names with other characters can be written in loader.ini
+        if (item.ASCII >= 32 && item.ASCII < 127 && s.size() < maxLength) s += (char) item.ASCII;
+        break;
+    }
+  }
+}

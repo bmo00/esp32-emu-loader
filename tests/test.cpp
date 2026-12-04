@@ -13,6 +13,10 @@
 #include "flashsync.h"
 #include "fingerprint.h"
 #include "binfile.h"
+#include "files.h"
+#include "zipedit.h"
+#include "video.h"
+#include "sha256.h"
 
 static int failures = 0;
 #define CHECK(x) do { if (!(x)) { printf("FAIL line %d: %s\n", __LINE__, #x); ++failures; } } while (0)
@@ -170,10 +174,41 @@ static void testConfig() {
   CHECK(sameReleaseLine("1.5.rc5", "1.5.rc6") && !sameReleaseLine("1.4.15", "1.5.rc6"));
   CHECK(!sameReleaseLine("0.90.pr9", "1.0") && sameReleaseLine("1.0", "1.0.1") && !sameReleaseLine("-", "1.0"));
   CHECK(versionOfId("espectrum/ESPectrum.1.4.15") == "1.4.15" && versionOfId("cpcesp/CPCESP 0.84.1 alpha") == "0.84.1 alpha");
+  CHECK(versionBefore("0.90.pr4", "0.90.pr5") && versionBefore("0.90.pr1.2", "0.90.pr5") &&
+        versionBefore("0.84.1 alpha", "0.90.pr5") && versionBefore("0.86.pr1", "0.90.pr5"));
+  CHECK(!versionBefore("0.90.pr5", "0.90.pr5") && !versionBefore("0.90.pr9", "0.90.pr5") &&
+        !versionBefore("0.90", "0.90.pr5") && !versionBefore("1.0", "0.90.pr5") && !versionBefore("-", "1.0"));
+  CHECK(std::string(emulatorNamespace("cpcesp", "0.90.pr4")) == "storage" &&
+        std::string(emulatorNamespace("cpcesp", "0.84.1 alpha")) == "storage" &&
+        std::string(emulatorNamespace("cpcesp", "0.90.pr5")) == "cpcesp" &&
+        std::string(emulatorNamespace("cpcesp", "1.0")) == "cpcesp");
   CHECK(releaseBefore("0.84", "0.84.1") && !releaseBefore("0.84.1 alpha", "0.84.1") && !releaseBefore("-", "1.0"));
   CHECK(emulatorVideoMode("espectrum", "1.4.15", V_CRT768) == 2 && emulatorVideoMode("espectrum", "1.4.15", V_VGA720X576_50) == 1);
   CHECK(emulatorVideoMode("espectrum", "1.4.15", V_VGA720_60) == 0 && emulatorVideoMode("espectrum", "1.4.15", V_VGA384_50) == 1);
   CHECK(emulatorVideoMode("mspx", "0.1.alpha", V_CRT384) == 2 && emulatorVideoMode("amiga", "1", 0) == -1);
+
+  // values of the options screen
+  {
+    Config o;
+    o.load();
+    o.autoboot = 10; o.scanSeconds = 7; o.centerX = -5; o.centerY = 12;
+    CHECK(o.save());
+    Config o2;
+    o2.load();
+    CHECK(o2.autoboot == 10 && o2.scanSeconds == 7 && o2.centerX == -5 && o2.centerY == 12);
+  }
+
+  // network names and passwords keep ; and #
+  write(SD_ROOT "/loader.ini", "wifi_ssid=Casa;Wifi \nwifi_password=p#a;s=s\nwifi_mode=AP\nhostname=zx\nkeyboard=es\n");
+  Config w;
+  w.load();
+  CHECK(w.wifiSsid == "Casa;Wifi " && w.wifiPassword == "p#a;s=s" && w.wifiAccessPoint && w.hostname == "zx" && w.keyboard == "es");
+  w.wifiPassword = "new;pass#1";
+  w.wifiAccessPoint = false;
+  CHECK(w.save());
+  Config w2;
+  w2.load();
+  CHECK(w2.wifiPassword == "new;pass#1" && !w2.wifiAccessPoint && w2.wifiSsid == "Casa;Wifi ");
 
   // the reference file is larger than 4 KB: keys at its end must survive a save
   {
@@ -207,6 +242,8 @@ static void testMenu() {
   CHECK(stable.size() == 5 && zx.versions[stable[0]].version == "1.4.11");
   CHECK(visibleVersions(zx, FILTER_STABLE, zx.versions[0].id, "").size() == 6);  // the loaded one stays
   CHECK(visibleVersions(msx, FILTER_STABLE, "", "").size() == 1);  // only the test file 0.0.1
+  CHECK(visibleVersions(msx, FILTER_RC, "", "").empty());  // nothing of that kind: nothing shown
+  CHECK(visibleVersions(msx, FILTER_RC, msx.versions[0].id, "").size() == 1);  // but the loaded one
   CHECK(visibleVersions(msx, FILTER_ALPHA, "", "").size() == msx.versions.size() - 1);  // 0.0.1 is stable
   std::vector<int> rc = visibleVersions(zx, FILTER_RC, "", "");
   CHECK(rc.size() == 11 && zx.versions[rc[0]].version == "1.5.rc6" && zx.versions[rc.back()].version == "1.0rc1.villena");
@@ -393,6 +430,34 @@ static void testFingerprint() {
   std::vector<Emulator> again = scanCatalog();
   loadFingerprints(again);
   CHECK(again[1].versions[0].check == CHECK_PENDING && again[1].versions[1].check == CHECK_MISMATCH);
+  CHECK(again[1].versions[1].features == 0);  // restored from the cache too
+
+  // what an image needs, found in its text even across two pieces of the read
+  std::string dir = SD_ROOT "/.loader/firmwares/mspx";
+  std::string image(10000, 'x');
+  image.replace(4096 - 4, 8, "MCP23017");                      // split over the first 4 KB piece
+  image.replace(7000, 28, "Failed to init external RAM!");
+  write(dir + "/MSPX.9.0.alpha.bin", image);
+  write(dir + "/MSPX.9.1.alpha.bin", std::string(5000, 'y'));
+  std::vector<Emulator> scanned = scanCatalog();
+  FingerprintWorker worker;
+  for (int n = 0; !worker.idle(scanned) && n < 10000; ++n) worker.step(scanned, nullptr, 4096);
+  Version const * needs = nullptr, * plain = nullptr;
+  for (auto const & v : scanned[2].versions) {
+    if (v.version == "9.0.alpha") needs = &v;
+    if (v.version == "9.1.alpha") plain = &v;
+  }
+  CHECK(needs && plain && needs->features == (FEATURE_NEEDS_PSRAM | FEATURE_MCP_KEYBOARD) && plain->features == 0);
+  hostBoard = HostBoard();
+  CHECK(problem(*needs) == PROBLEM_NONE && problem(*plain) == PROBLEM_NONE);  // board not known
+  hostBoard.psramKB = 0;
+  CHECK(problem(*needs) == PROBLEM_PSRAM && !bootable(*needs) && problem(*plain) == PROBLEM_NONE);
+  hostBoard.psramKB = 4096;
+  hostBoard.espectrumPlus = true;
+  CHECK(problem(*needs) == PROBLEM_NONE && problem(*plain) == PROBLEM_KEYBOARD && bootable(*plain));
+  hostBoard = HostBoard();
+  remove((dir + "/MSPX.9.0.alpha.bin").c_str());
+  remove((dir + "/MSPX.9.1.alpha.bin").c_str());
 }
 
 static void testZip() {
@@ -456,6 +521,106 @@ static void testZip() {
   remove((mspx + "locked.zip").c_str());
 }
 
+static void testFiles() {
+  const std::string F = SD_ROOT "/.loader/firmwares";
+  CHECK(firmwarePath("espectrum/a.bin", true) == F + "/espectrum/a.bin");
+  CHECK(firmwarePath("mspx/a/b/c/x.ZIP", true) == F + "/mspx/a/b/c/x.ZIP");
+  CHECK(firmwarePath("mspx/a/b/c/d/x.bin", true).empty());  // 4 folders
+  CHECK(firmwarePath("other/x.bin", true).empty());
+  CHECK(firmwarePath("espectrum/../x.bin", true).empty());
+  CHECK(firmwarePath("espectrum/.x.bin", true).empty());
+  CHECK(firmwarePath("espectrum//x.bin", true).empty());
+  CHECK(firmwarePath("espectrum/x.txt", true).empty());
+  CHECK(firmwarePath("espectrum/x.txt", false) == F + "/espectrum/x.txt");
+  CHECK(firmwarePath("espectrum/a:b.bin", true).empty());
+  CHECK(firmwarePath("espectrum/x.bin" UPLOAD_SUFFIX, false).empty());
+  CHECK(firmwarePath("espectrum", false).empty());
+
+  std::string p = firmwarePath("cpcesp/new/deep/x.bin", true);
+  CHECK(makeParents(p));
+  write(p, std::string("\xE9\x04\x02\x20", 4) + std::string(300, 'x'));
+  CHECK(checkContent(p, "x.bin") == CONTENT_OK);
+  write(p + UPLOAD_SUFFIX, "partial");
+  std::vector<FileInfo> l = listFirmwares("cpcesp");
+  bool seen = false, partial = false;
+  for (auto const & i : l) { seen |= i.path == "cpcesp/new/deep/x.bin" && i.size == 304; partial |= i.path.find(UPLOAD_SUFFIX) != std::string::npos; }
+  CHECK(seen && !partial);
+  removePartial("cpcesp");
+  CHECK(!exists(p + UPLOAD_SUFFIX));
+  CHECK(remove(p.c_str()) == 0);
+  removeEmptyParents(p);
+  CHECK(!exists(F + "/cpcesp/new") && exists(F + "/cpcesp"));
+
+  std::string bad = F + "/mspx/bad.bin";
+  write(bad, "hello");
+  CHECK(checkContent(bad, "bad.bin") == CONTENT_NOT_FIRMWARE);
+  std::string merged(0x9000, '\xFF');
+  merged[0x1000] = '\xE9'; merged[0x8000] = '\xAA'; merged[0x8001] = '\x50';
+  write(bad, merged);
+  CHECK(checkContent(bad, "bad.bin") == CONTENT_OK);
+  remove(bad.c_str());
+  CHECK(checkContent(ZIPS "/deflated.zip", "deflated.zip") == CONTENT_OK);
+  CHECK(checkContent(ZIPS "/broken.zip", "broken.zip") == CONTENT_NOT_FIRMWARE);
+  CHECK(checkContent(ZIPS "/encrypted.zip", "e.zip") == CONTENT_NO_BIN_IN_ZIP);
+
+  // a small app image: header, two segments, padding with the checksum, digest
+  std::string app(24, 0);
+  app[0] = (char)0xE9; app[1] = 2; app[23] = 1;
+  std::string desc(256, 0);
+  desc[0] = 0x32; desc[1] = 0x54; desc[2] = (char)0xCD; desc[3] = (char)0xAB;
+  memcpy(&desc[16], "1.2.3", 5);
+  memcpy(&desc[48], "loader-network", 14);
+  auto segment = [](std::string const & data) { uint32_t h[2] = { 0x3f400020, (uint32_t) data.size() }; return std::string((char *) h, 8) + data; };
+  app += segment(desc) + segment(std::string(1000, 'x'));
+  app += std::string((app.size() / 16 + 1) * 16 - app.size(), 0);
+  Sha256 sh; uint8_t dg[32];
+  sh.update(app.data(), app.size()); sh.final(dg);
+  std::string image = app + std::string((char *) dg, 32);
+  std::string ap = SD_ROOT "/app.bin";
+  write(ap, image + std::string(500, (char)0xFF));  // padded, as when read back from flash
+  AppInfo ai;
+  CHECK(checkApp(ap, ai) && ai.project == "loader-network" && ai.version == "1.2.3" && ai.length == image.size());
+  image[300] ^= 1;
+  write(ap, image);
+  CHECK(!checkApp(ap, ai));
+  write(ap, image.substr(0, 600));
+  CHECK(!checkApp(ap, ai));
+  remove(ap.c_str());
+
+  // one entry of a zip renamed or deleted; the others copied as they are
+  {
+    std::string src = ZIPS "/deflated.zip", a = SD_ROOT "/a.zip", b = SD_ROOT "/b.zip";
+    std::string data = read(ZIPS "/image.bin"), other = read(ZIPS "/other.bin");
+    int last = -1;
+    CHECK(zipRewrite(src, "MSPX.0.31.alpha.bin", "beta/MSPX.0.32.bin", a, [&](int pc) { last = pc; }) && last == 100);
+    std::vector<ZipEntry> z;
+    CHECK(zipEntries(a, z) && z.size() == 3 && z[2].name == "beta/MSPX.0.32.bin" && z[0].name == "notes.txt");
+    BinFile f;
+    std::string got(other.size(), 0);
+    CHECK(f.open(a, "beta/MSPX.0.32.bin") && f.size() == other.size() && f.read(0, &got[0], got.size()) && got == other);
+    f.close();
+    CHECK(zipRewrite(a, "notes.txt", "", b, nullptr));
+    CHECK(zipEntries(b, z) && z.size() == 2 && z[0].name == "1.0/MSPX.0.30.alpha.bin");
+    got.assign(data.size(), 0);
+    CHECK(f.open(b, "1.0/MSPX.0.30.alpha.bin") && f.read(0, &got[0], got.size()) && got == data);
+    f.close();
+    CHECK(!zipRewrite(b, "missing.bin", "", a, nullptr));
+    CHECK(!zipRewrite(b, "1.0/MSPX.0.30.alpha.bin", "beta/MSPX.0.32.bin", a, nullptr));  // name taken
+    CHECK(!zipRewrite(ZIPS "/broken.zip", "x", "", a, nullptr));
+    CHECK(zipEntries(ZIPS "/comment.zip", z) && z.size() == 1 && z[0].name == "a/MSPX.0.40.alpha.bin");
+    CHECK(zipRewrite(ZIPS "/comment.zip", "a/MSPX.0.40.alpha.bin", "b.bin", a, nullptr) && zipEntries(a, z) &&
+          z.size() == 1 && z[0].name == "b.bin" &&
+          read(a).substr(read(a).size() - 3000) == read(ZIPS "/comment.zip").substr(read(ZIPS "/comment.zip").size() - 3000));
+    CHECK(zipRewrite(ZIPS "/stored.zip", "image.bin", "", a, nullptr) && zipEntries(a, z) && z.empty());
+    remove(a.c_str()); remove(b.c_str());
+    CHECK(zipEntryName("a/b.bin") && !zipEntryName("../b.bin") && !zipEntryName("/b.bin") &&
+          !zipEntryName("a//b.bin") && !zipEntryName("a\\b.bin") && !zipEntryName(""));
+  }
+  CHECK(decimal(0) == "0" && decimal(7948206080LL) == "7948206080" && decimal(-1735000000) == "-1735000000");
+  CHECK(urlDecode("a%20b+c%2Fd%zz") == "a b c/d%zz");
+  CHECK(jsonString("a\"b\\c\n") == "\"a\\\"b\\\\c\\u000a\"");
+}
+
 int main() {
   testCatalog();
   testConfig();
@@ -464,6 +629,7 @@ int main() {
   testFlashSync();
   testFingerprint();
   testZip();
+  testFiles();
   printf(failures ? "%d checks failed\n" : "all tests passed\n", failures);
   return failures != 0;
 }
