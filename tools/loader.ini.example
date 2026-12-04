@@ -1,17 +1,20 @@
 ; =============================================================================
 ;  RETROESPMachine loader - settings reference
 ; =============================================================================
-;  Rename this file to loader.ini and copy it to the root of the microSD card.
+;  Rename this file to loader.ini and copy it to the root of the SD card.
 ;  If loader.ini does not exist, the loader creates one with the default values.
 ;
 ;  - One option per line: name=value. Names are not case sensitive.
 ;  - Everything after ';' or '#' is a comment. Comments are kept when the
-;    loader saves its settings.
+;    loader saves its settings. Except in wifi_ssid, wifi_password and
+;    ap_password: their value is everything after the '=', ';' and '#' included.
 ;  - Missing options take their default value. Invalid values are ignored
 ;    (the default is used) and numbers out of range are clamped.
 ;  - The loader itself writes: video (V key, keys at power on, mode search),
 ;    filter (F key) and the options of the O screen (language, verify,
-;    video_sync, log), which are applied as soon as the screen is left.
+;    video_sync, log), which are applied as soon as the screen is left. The
+;    WiFi screen (W key) writes wifi_ssid, wifi_password, wifi_mode, ap_password
+;    and keyboard.
 ; =============================================================================
 
 [loader]
@@ -94,20 +97,58 @@ language=en
 ;   prerelease = prereleases ("pr" or "pre" in the name)
 ;   beta       = betas ("beta" in the name)
 ;   alpha      = alphas ("alpha" in the name)
-; The loaded version is always shown. If nothing passes the filter, all are shown.
+; The loaded version is always shown. An emulator with no version of that kind
+; shows none (its card counts 0).
 ; Default: all
 filter=all
 
-; Check the SHA-256 fingerprint of each .bin against the database built into
-; the loader, and show "verified", "known", "unknown" or "does not match" next to
-; the version. Also a checkbox of the O screen.
+; Show next to each version whether its SHA-256 fingerprint is in the database
+; built into the loader: green tick verified, amber tick known, red cross not
+; verified. The fingerprints are always computed (they also tell what an image
+; needs); this only shows them. Also a checkbox of the O screen.
 ;   0 = off, 1 = on
 ; Default: 0
 verify=0
 
+; --- WiFi transfer (W key) ------------------------------------------------------
+
+; The W key starts the network app: a web page to upload, download, rename and
+; delete firmware files without taking the card out. Open http://<hostname>.local
+; or the address shown on the screen. The page has no password: use it only on
+; your own network. Networks can also be chosen on the screen (N key), with the
+; PS/2 keyboard; hidden networks too.
+
+; Network to join and its password (empty for open networks). Names with
+; characters other than plain ASCII can only be written here.
+; Default: empty (the list of networks is shown)
+wifi_ssid=
+wifi_password=
+
+; How to connect:
+;   station = join the network of wifi_ssid
+;   ap      = own network "retroespmachine-XXXX" (XXXX from the board), for
+;             places without WiFi; the page is then at http://192.168.4.1
+; Default: station
+wifi_mode=station
+
+; Password of the own network (wifi_mode=ap), 8 to 63 characters. If empty, one
+; is generated, saved here and shown on the screen.
+; Default: empty
+ap_password=
+
+; Name of the board on the network: http://<hostname>.local
+; Default: retroespmachine
+hostname=retroespmachine
+
+; Keyboard layout for typing network names and passwords (F2 changes it):
+;   us, uk, es, it, fr, de, be, no
+;   (empty) = from the language (Portuguese uses us)
+; Default: empty
+keyboard=
+
 ; --- Advanced -------------------------------------------------------------------
 
-; Clock of the microSD card, in kHz. Higher may be faster with good cards.
+; Clock of the SD card, in kHz. Higher may be faster with good cards.
 ; If the card does not answer, the loader goes back to 19000 by itself.
 ;   400..40000
 ; Default: 19000 (the value ESPectrum uses on this board)

@@ -1,4 +1,5 @@
-// microSD card on the SPI pins of the TTGO VGA32, mounted at SD_ROOT.
+// SD card on SPI, mounted at SD_ROOT. Same pins on every board but MISO: GPIO 2 (TTGO VGA32,
+// ESPectrum) or GPIO 35 (Olimex ESP32-SBC-FabGL). Both are tried the first time.
 #pragma once
 
 // Mounts the card and then sets its clock explicitly, as ESPectrum does: with a big frame buffer
@@ -6,3 +7,4 @@
 bool sdMount(int kHz);
 void sdUnmount();
 int sdClockKHz();  // the clock in use after mounting, for the log
+int sdMisoPin();   // GPIO the card answered on, -1 if it never did

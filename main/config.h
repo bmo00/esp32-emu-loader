@@ -22,6 +22,12 @@ struct Config {
   std::string defaultBoot;       // fixed auto boot, empty for the loaded firmware
   int centerX = 0, centerY = 0;  // picture position in CRT mode, -16 to 16
   int sdKHz = 19000;             // SD card clock; 19000 is what ESPectrum uses on this board
+  // WiFi transfer (network app)
+  std::string wifiSsid, wifiPassword;
+  bool wifiAccessPoint = false;  // own network instead of joining one
+  std::string apPassword;        // of the own network; generated the first time it is used
+  std::string hostname = "retroespmachine";
+  std::string keyboard;          // layout for typing: us, uk, es, it, fr, de; empty: from the language
 
   void load();                   // creates the file if it does not exist
   bool save() const;             // keeps the comments written by the user

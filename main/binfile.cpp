@@ -11,44 +11,54 @@
 static uint16_t u16(const uint8_t * p) { return p[0] | p[1] << 8; }
 static uint32_t u32(const uint8_t * p) { return p[0] | p[1] << 8 | p[2] << 16 | (uint32_t) p[3] << 24; }
 
+long zipEnd(FILE * f, long size, uint8_t eocd[22]) {
+  // the record is in the last 22 + 65535 bytes (its comment); pieces overlap by 21 bytes
+  uint8_t piece[1024];
+  long limit = size - 22 - 65535 > 0 ? size - 22 - 65535 : 0;
+  for (long end = size; end - 22 >= limit; ) {
+    long from = end - (long) sizeof(piece) > limit ? end - (long) sizeof(piece) : limit;
+    long n = end - from;
+    if (n < 22 || fseek(f, from, SEEK_SET) != 0 || fread(piece, 1, n, f) != (size_t) n) return -1;
+    for (long i = n - 22; i >= 0; --i)
+      if (u32(piece + i) == 0x06054b50) { memcpy(eocd, piece + i, 22); return from + i; }
+    if (from == limit) break;
+    end = from + 21;
+  }
+  return -1;
+}
+
 bool zipEntries(std::string const & path, std::vector<ZipEntry> & entries) {
   entries.clear();
   FILE * f = fopen(path.c_str(), "rb");
   if (!f) return false;
   bool ok = false;
-  // the end of central directory record is in the last 22 + 65535 bytes (its comment)
-  if (fseek(f, 0, SEEK_END) == 0) {
-    long size = ftell(f);
-    long tail = size < 22 + 65535 ? size : 22 + 65535;
-    uint8_t * buf = (uint8_t *) malloc(tail);
-    if (buf && tail >= 22 && fseek(f, size - tail, SEEK_SET) == 0 && fread(buf, 1, tail, f) == (size_t) tail) {
-      for (long i = tail - 22; i >= 0 && !ok; --i) {
-        if (u32(buf + i) != 0x06054b50) continue;
-        uint32_t count = u16(buf + i + 10), dirSize = u32(buf + i + 12), dirStart = u32(buf + i + 16);
-        if ((long) dirStart + dirSize > size) break;
-        uint8_t * dir = (uint8_t *) malloc(dirSize ? dirSize : 1);
-        if (dir && fseek(f, dirStart, SEEK_SET) == 0 && fread(dir, 1, dirSize, f) == dirSize) {
-          ok = true;
-          uint32_t p = 0;
-          for (uint32_t n = 0; n < count && ok; ++n) {
-            if (p + 46 > dirSize || u32(dir + p) != 0x02014b50) { ok = false; break; }
-            uint16_t nameLength = u16(dir + p + 28), extra = u16(dir + p + 30), comment = u16(dir + p + 32);
-            if (p + 46 + nameLength > dirSize) { ok = false; break; }
-            ZipEntry e;
-            e.flags = u16(dir + p + 8);
-            e.method = u16(dir + p + 10);
-            e.compressed = u32(dir + p + 20);
-            e.size = u32(dir + p + 24);
-            e.localHeader = u32(dir + p + 42);
-            e.name.assign((const char *) dir + p + 46, nameLength);
-            entries.push_back(e);
-            p += 46 + nameLength + extra + comment;
-          }
+  uint8_t e[22];
+  long size = fseek(f, 0, SEEK_END) == 0 ? ftell(f) : -1;
+  if (size >= 22 && zipEnd(f, size, e) >= 0) {
+    uint32_t count = u16(e + 10), dirSize = u32(e + 12), dirStart = u32(e + 16);
+    if ((long) dirStart + dirSize <= size) {
+      uint8_t * dir = (uint8_t *) malloc(dirSize ? dirSize : 1);
+      if (dir && fseek(f, dirStart, SEEK_SET) == 0 && fread(dir, 1, dirSize, f) == dirSize) {
+        ok = true;
+        uint32_t p = 0;
+        for (uint32_t n = 0; n < count && ok; ++n) {
+          if (p + 46 > dirSize || u32(dir + p) != 0x02014b50) { ok = false; break; }
+          uint16_t nameLength = u16(dir + p + 28), extra = u16(dir + p + 30), comment = u16(dir + p + 32);
+          if (p + 46 + nameLength > dirSize) { ok = false; break; }
+          ZipEntry z;
+          z.flags = u16(dir + p + 8);
+          z.method = u16(dir + p + 10);
+          z.crc = u32(dir + p + 16);
+          z.compressed = u32(dir + p + 20);
+          z.size = u32(dir + p + 24);
+          z.localHeader = u32(dir + p + 42);
+          z.name.assign((const char *) dir + p + 46, nameLength);
+          entries.push_back(z);
+          p += 46 + nameLength + extra + comment;
         }
-        free(dir);
       }
+      free(dir);
     }
-    free(buf);
   }
   fclose(f);
   if (!ok) entries.clear();

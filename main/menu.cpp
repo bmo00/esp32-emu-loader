@@ -7,16 +7,10 @@
 std::vector<int> visibleVersions(Emulator const & e, Filter filter, std::string const & keep,
                                  std::string const & pinned) {
   std::vector<int> v;
-  bool passed = false;
   for (int i = 0; i < (int)e.versions.size(); ++i) {
     Version const & x = e.versions[i];
     bool ok = filter == FILTER_ALL || x.stage == STAGE_STABLE + FILTER_STABLE - filter;
-    passed = passed || ok;
     if (ok || x.id == keep || x.id == pinned) v.push_back(i);
-  }
-  if (!passed) {
-    v.clear();
-    for (int i = 0; i < (int)e.versions.size(); ++i) v.push_back(i);
   }
   return v;
 }

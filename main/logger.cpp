@@ -10,8 +10,11 @@
 #define LOG_LIMIT (64 * 1024)
 
 static bool toCard = false;
+static void (*lockCard)() = nullptr;
+static void (*unlockCard)() = nullptr;
 
 void logToCard(bool enabled) { toCard = enabled; }
+void logCardLock(void (*lock)(), void (*unlock)()) { lockCard = lock; unlockCard = unlock; }
 
 void logf_(const char * format, ...) {
   char line[200];
@@ -21,6 +24,7 @@ void logf_(const char * format, ...) {
   va_end(args);
   printf("loader: %s\n", line);
   if (!toCard) return;
+  if (lockCard) lockCard();
   struct stat st;
   if (stat(LOG_FILE, &st) == 0 && st.st_size > LOG_LIMIT) {
     remove(OLD_FILE);
@@ -28,7 +32,9 @@ void logf_(const char * format, ...) {
   }
   // opened and closed every time: the board can be reset at any moment
   FILE * f = fopen(LOG_FILE, "ab");
-  if (!f) return;
-  fprintf(f, "%8d ms  %s\r\n", (int)(esp_timer_get_time() / 1000), line);
-  fclose(f);
+  if (f) {
+    fprintf(f, "%8d ms  %s\r\n", (int)(esp_timer_get_time() / 1000), line);
+    fclose(f);
+  }
+  if (unlockCard) unlockCard();
 }

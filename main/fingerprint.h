@@ -1,25 +1,14 @@
 // Firmware fingerprints: SHA-256 of each .bin compared with a database built into the loader
-// (tools/firmware_db.csv). The result is cached on the card, and the work is done in small
-// steps while the menu waits for keys. Plain C++, tested on the PC (tests/).
+// (tools/firmware_db.csv), and what each image needs (FEATURE_*, catalog.h), found in its text in
+// the same read. The results are cached on the card, and the work is done in small steps while
+// the menu waits for keys. Plain C++, tested on the PC (tests/).
 #pragma once
 #include <stdint.h>
 #include <string>
 #include <vector>
 #include "catalog.h"
 #include "binfile.h"
-
-class Sha256 {
-public:
-  Sha256();
-  void update(const void * data, size_t len);
-  void final(uint8_t digest[32]);
-private:
-  void block(const uint8_t * p);
-  uint32_t h[8];
-  uint64_t bits;
-  uint8_t buf[64];
-  size_t used;
-};
+#include "sha256.h"
 
 struct DbEntry {
   uint8_t sha[32];
@@ -48,4 +37,7 @@ private:
   BinFile file;
   uint32_t offset = 0;
   Sha256 sha;
+  int found = 0;           // FEATURE_* seen so far
+  uint8_t tail[32];        // end of the previous piece, for texts across two pieces
+  size_t tailLength = 0;
 };

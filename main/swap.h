@@ -5,7 +5,9 @@
 #include "i18n.h"
 
 struct SwapUi {
-  virtual void step(Str s) = 0;
+  // a step, with a line under it saying what it works on
+  virtual void step(Str s, std::string const & detail = "") = 0;
+  virtual const char * translate(Str s) = 0;  // in the language of the screen
   virtual void progress(int percent) = 0;
   // asks whether the settings of another version must be copied
   virtual bool confirmCopy(std::string const & fromId) = 0;
@@ -25,6 +27,13 @@ std::string loadedId();
 
 // Deletes the saved settings of a version (not a saved firmware).
 Failure resetSettings(Version const & version);
+
+// Points otadata back to the emulator if the network app was the last one started.
+void repairBoot();
+
+// Starts the network app in esp1, installing it first from /.loader/network.bin if that file is a
+// different build. Only returns on failure.
+Failure startNetwork(SwapUi & ui);
 
 // Boots the given firmware. Only returns on failure.
 // videoMode: loader mode to set in the emulator settings, -1 to leave them alone.

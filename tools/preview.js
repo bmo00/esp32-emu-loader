@@ -13,6 +13,12 @@ const names = i18n.match(/enum Str \{([\s\S]*?)S_COUNT/)[1].match(/S_\w+/g);
 const table = i18n.slice(i18n.indexOf('STRINGS['));
 const rows = [...table.matchAll(/^\s*\{ ((?:"[^"]*",?\s*)+)\},/gm)].map(m => [...m[1].matchAll(/"([^"]*)"/g)].map(s => s[1]));
 const STR = Object.fromEntries(names.map((n, i) => [n, rows[i]]));
+// strings of the network app
+const netI18n = read('network/main/net_i18n.h').toString();
+const netNames = netI18n.match(/enum NStr \{([\s\S]*?)N_COUNT/)[1].match(/N_\w+/g);
+const netRows = [...netI18n.slice(netI18n.indexOf('NSTRINGS[')).matchAll(/^\s*\{ ((?:"[^"]*",?\s*)+)\},/gm)]
+  .map(m => [...m[1].matchAll(/"([^"]*)"/g)].map(s => s[1]));
+netNames.forEach((n, i) => { STR[n] = netRows[i]; });
 
 function font(name, w, h) {
   const src = read(`components/fabgl/src/fonts/${name}.h`).toString();
@@ -91,7 +97,14 @@ const incompatible = (key, v) => key === 'espectrum' && /^1\.0($|beta|rc)/.test(
 const LIST = Object.keys(SAMPLE).map(key => ({ key, system: SYSTEM[key], versions: [...SAMPLE[key]].sort(newerFirst) }));
 const index = (n, v) => { const i = LIST[n].versions.indexOf(v); if (i < 0) throw new Error(v); return i; };
 
-function menu(s, { sel, ver, loaded, countdown, video = 'VGA 400x300 60Hz' }) {
+// fingerprint marks of Ui::icon
+function icon(s, x, y, mark, c) {
+  if (mark === 'ok' || mark === 'known') [[0,4],[1,5],[2,6],[3,5],[4,4],[5,3],[6,2],[7,1]].forEach(([i, j]) => s.fill(x + i, y + j, 1, 2, c));
+  else if (mark === 'bad') for (let i = 0; i < 7; i++) { s.fill(x + i, y + i, 2, 1, c); s.fill(x + 6 - i, y + i, 2, 1, c); }
+  else for (let i = 0; i < 3; i++) s.fill(x + i * 3, y + 6, 1, 1, c);
+}
+
+function menu(s, { sel, ver, loaded, countdown, video = 'VGA 400x300 60Hz', board = 'TTGO VGA32', check }) {
   [RED, YELLOW, GREEN, CYAN].forEach((c, i) => s.fill(0, i * 2, 320, 2, c));
   const logo = img('logo');
   s.image(Math.floor((320 - logo.w) / 2), 14, logo);
@@ -109,8 +122,17 @@ function menu(s, { sel, ver, loaded, countdown, video = 'VGA 400x300 60Hz' }) {
   s.centered(160, 155, `${s.tr('S_VERSION')}: ${e.versions[ver]}`, WHITE);
   const v = e.versions[ver], bad = incompatible(e.key, v), isLoaded = loaded === `${e.key}-${v}`;
   const kind = s.tr(bad ? 'S_INCOMPATIBLE' : ['S_STAGE_ALPHA', 'S_STAGE_BETA', 'S_STAGE_PRERELEASE', 'S_STAGE_RC', 'S_STAGE_STABLE'][parseVersion(v).stage]);
-  s.centered(160, 171, `${ver + 1}/${e.versions.length}  -  ${kind}` + (isLoaded ? `  -  ${s.tr('S_LOADED')}` : ''),
-             bad ? RED : isLoaded ? GREEN : GREY, true);
+  // second line, as Ui::menu: position, kind, loaded, fingerprint mark (8x8 tick, cross or dots)
+  const pieces = [[`${ver + 1}/${e.versions.length}`, GREY], [kind, bad ? RED : GREY]];
+  if (isLoaded) pieces.push([s.tr('S_LOADED'), GREEN]);
+  if (check) pieces.push(['  ', check === 'ok' ? GREEN : check === 'known' ? AMBER : check === 'bad' ? RED : GREY, check]);
+  const length = pieces.reduce((n, p, i) => n + p[0].length + (i ? 5 : 0), 0);
+  let x = 22 + Math.floor((47 - length) / 2) * 6;
+  pieces.forEach(([t, c, mark], i) => {
+    if (i) { s.text(x, 171, '  -  ', GREY, true); x += 30; }
+    if (mark) icon(s, x + 2, 172, mark, c); else s.text(x, 171, t, c, true);
+    x += t.length * 6;
+  });
   if (countdown) s.centered(160, 188, s.tr('S_AUTOBOOT').replace('%d', countdown), YELLOW, true);
   const help = s.tr('S_HELP'), hx = 160 - Math.floor((help.length * 6 + 28) / 2) + 28, gap = help.indexOf('     ');
   s.tri(hx - 22, 203, 0, WHITE); s.tri(hx - 12, 203, 1, WHITE);
@@ -118,6 +140,7 @@ function menu(s, { sel, ver, loaded, countdown, video = 'VGA 400x300 60Hz' }) {
   s.tri(hx + (gap + 1) * 6 + 2, 203, 2, WHITE); s.tri(hx + (gap + 3) * 6 + 2, 203, 3, WHITE);
   s.centered(160, 209, s.tr('S_HELP2').replace('%s', video), GREY, true);
   s.centered(160, 226, 'www.retroespmachine.com', CYAN, true);
+  s.text(2, 229, board, GREY, true);
   const version = 'v' + read('version.txt').toString().trim();
   s.text(318 - version.length * 6, 229, version, GREY, true);
 }
@@ -134,15 +157,15 @@ function keepMode(s) {
 function help(s) {
   s.fill(0, 0, 320, 240, BLACK);
   s.centered(160, 10, s.tr('S_KEYS'), AMBER);
-  const keys = ['', '', 'PgUp PgDn', 'Home End', 'ENTER', 'DEL', 'F', 'Ctrl+Alt+Del', 'V', 'O', 'C'];
-  const names = ['EMULATOR', 'VERSION', 'JUMP', 'ENDS', 'BOOT', 'RESET', 'FILTER', 'RESTART', 'VIDEO', 'OPTIONS', 'CREDITS'];
+  const keys = ['', '', 'PgUp PgDn', 'Home End', 'ENTER', 'DEL', 'F', 'Ctrl+Alt+Del', 'V', 'O', 'C', 'W'];
+  const names = ['EMULATOR', 'VERSION', 'JUMP', 'ENDS', 'BOOT', 'RESET', 'FILTER', 'RESTART', 'VIDEO', 'OPTIONS', 'CREDITS', 'WIFI'];
   keys.forEach((k, i) => {
-    const y = 30 + i * 16;
+    const y = 30 + i * 15;
     if (i < 2) { s.tri(20, y + 5, i === 0 ? 0 : 2, CYAN); s.tri(32, y + 5, i === 0 ? 1 : 3, CYAN); }
     else s.text(16, y, k, CYAN, true);
     s.text(96, y, s.tr(`S_H_${names[i]}`), WHITE, true);
   });
-  s.centered(160, 210, s.tr('S_H_CLOSE'), GREY, true);
+  s.centered(160, 212, s.tr('S_H_CLOSE'), GREY, true);
 }
 
 function scan(s) {
@@ -165,23 +188,32 @@ const versionLabel = s => {
 const checkbox = (s, x, y, on) => { s.box(x, y, 10, 10, BLACK, WHITE); if (on) s.fill(x + 2, y + 2, 6, 6, GREEN); };
 
 // options screen (O), as Ui::options
-function options(s, sel, values) {
+// options (O), as Ui::options; values: [verify, sync, log, autoboot, scan seconds, centre x, centre y]
+function options(s, sel, values, crt = false) {
   s.fill(0, 0, 320, 240, BLACK);
-  s.centered(160, 14, s.tr('S_OPTIONS'), AMBER);
+  s.centered(160, 10, s.tr('S_OPTIONS'), AMBER);
   const NAMES = { en: 'English', es: 'Español', pt: 'Português', it: 'Italiano', fr: 'Français' };
-  const rows = ['S_OPT_VERIFY', 'S_OPT_SYNC', 'S_OPT_LOG'];
-  for (let i = 0; i < 4; i++) {
-    const y = 52 + i * 26;
-    if (i === sel) s.box(12, y - 6, 296, 22, DARK, CYAN);
+  const checks = ['S_OPT_VERIFY', 'S_OPT_SYNC', 'S_OPT_LOG'];
+  const named = ['S_OPT_AUTOBOOT', 'S_OPT_SCAN', 'S_OPT_CENTER_X', 'S_OPT_CENTER_Y'];
+  for (let i = 0; i < 8; i++) {
+    const y = 36 + i * 20, usable = crt || i < 6;
+    if (i === sel) s.box(12, y - 4, 296, 18, DARK, CYAN);
+    let v;
     if (i === 0) {
       s.image(24, y - 3, img(`flag_${s.lang}`));
       s.text(56, y + 1, s.tr('S_OPT_LANGUAGE'), WHITE, true);
-      const name = `< ${NAMES[s.lang]} >`;
-      s.text(300 - name.length * 6, y + 1, name, CYAN, true);
-    } else {
+      v = NAMES[s.lang];
+    } else if (i <= 3) {
       checkbox(s, 26, y, values[i - 1]);
-      s.text(44, y + 1, s.tr(rows[i - 1]), values[i - 1] ? WHITE : GREY, true);
+      s.text(44, y + 1, s.tr(checks[i - 1]), values[i - 1] ? WHITE : GREY, true);
+      continue;
+    } else {
+      s.text(26, y + 1, s.tr(named[i - 4]), usable ? WHITE : GREY, true);
+      const n = values[i - 1];
+      v = i === 4 ? (n ? n + ' s' : s.tr('S_OFF')) : i === 5 ? n + ' s' : (n >= 0 ? '+' : '') + n;
     }
+    v = `< ${v} >`;
+    s.text(300 - v.length * 6, y + 1, v, usable ? CYAN : GREY, true);
   }
   s.centered(160, 200, s.tr('S_OPT_HELP'), GREY, true);
   versionLabel(s);
@@ -207,9 +239,77 @@ function videoModes(s, sel, current, sync) {
   versionLabel(s);
 }
 
+// network app, mirrors network/main/netui.cpp
+function netFrame(s) {
+  [RED, YELLOW, GREEN, CYAN].forEach((c, i) => s.fill(0, i * 2, 320, 2, c));
+  const logo = img('logo');
+  s.image(Math.floor((320 - logo.w) / 2), 14, logo);
+  s.centered(160, 48, s.tr('N_TITLE'), AMBER);
+  s.centered(160, 226, 'www.retroespmachine.com', CYAN, true);
+  versionLabel(s);
+}
+function wifi(s, { ssid, ip, host = 'retroespmachine', receiving, percent, events = [] }) {
+  netFrame(s);
+  s.centered(160, 212, s.tr('N_HELP'), GREY, true);
+  s.centered(160, 68, s.tr('N_CONNECTED').replace('%s', ssid), GREEN, true);
+  s.centered(160, 98, s.tr('N_OPEN_BROWSER'), GREY, true);
+  s.centered(160, 112, `http://${host}.local`, CYAN);
+  s.centered(160, 128, `http://${ip}`, WHITE);
+  if (receiving) {
+    s.centered(160, 150, s.tr('N_RECEIVING').replace('%s', receiving), WHITE, true);
+    s.box(40, 163, 240, 8, BLACK, WHITE);
+    s.fill(41, 164, Math.floor(238 * percent / 100), 6, GREEN);
+  }
+  events.slice(-3).forEach(([what, name], i, a) => {
+    const c = what === 'N_REJECTED' ? RED : i === a.length - 1 ? GREEN : GREY;
+    s.centered(160, 176 + (i + 3 - a.length) * 11, s.tr(what).replace('%s', name), c, true);
+  });
+}
+function networks(s, list, sel, current) {
+  s.fill(0, 0, 320, 240, BLACK);
+  s.centered(160, 10, s.tr('N_NETWORKS'), AMBER);
+  const rows = [...list, [s.tr('N_HIDDEN')], [s.tr('N_ACCESS_POINT')]];
+  rows.forEach(([name, rssi, open], i) => {
+    const y = 46 + i * 16, on = i === sel;
+    if (on) s.box(12, y - 3, 296, 15, DARK, CYAN);
+    if (i >= list.length) { s.text(24, y, name, CYAN, true); return; }
+    s.text(24, y, name, name === current ? GREEN : on ? WHITE : GREY, true);
+    const bars = rssi > -55 ? 4 : rssi > -65 ? 3 : rssi > -75 ? 2 : 1;
+    for (let b = 0; b < 4; b++) s.fill(268 + b * 5, y + 8 - b * 2, 3, 2 + b * 2, b < bars ? WHITE : DIM);
+    if (!open) { s.fill(254, y + 3, 7, 6, AMBER); s.box(255, y, 5, 4, on ? DARK : BLACK, AMBER); }
+  });
+  s.centered(160, 204, s.tr('N_LIST_HELP'), GREY, true);
+  versionLabel(s);
+}
+
+// a step of the swap with its detail line and progress (Ui::step, Ui::progress)
+function step(s, title, detail, percent) {
+  panel(s);
+  s.centered(160, 82, s.tr(title), WHITE, s.tr(title).length > 33);
+  s.centered(160, 98, detail, CYAN, true);
+  s.box(40, 124, 240, 18, BLACK, WHITE);
+  s.fill(42, 126, Math.floor(236 * percent / 100), 14, GREEN);
+  s.centered(160, 150, percent + '%', WHITE);
+}
+
+// Ui::message: the logo and one line (no card, no files)
+function message(s, str) {
+  const logo = img('logo');
+  s.image(Math.floor((320 - logo.w) / 2), 14, logo);
+  s.centered(160, 110, s.tr(str), WHITE, true);
+  versionLabel(s);
+}
+
 const shots = [
-  ['readme-menu', 'en', s => menu(s, { sel: 0, ver: index(0, '1.4.11'), loaded: 'espectrum-1.4.11', countdown: 3 })],
-  ['readme-options', 'en', s => options(s, 2, [false, true, false])],
+  ['10-flash-es', 'es', s => { menu(s, { sel: 1, ver: index(1, '0.90.pr9'), loaded: 'espectrum-1.4.11' }); step(s, 'S_FLASHING', 'CPCESP.0.90.pr4, desde all.zip', 47); }],
+  ['readme-wifi', 'en', s => wifi(s, { ssid: 'Home', ip: '192.168.1.57', receiving: 'ESPectrum.1.5.bin', percent: 62,
+                                       events: [['N_DELETED', 'ESPectrum.1.4.pr1.bin'], ['N_RECEIVED', 'CPCESP-1.0.zip']] })],
+  ['readme-networks', 'en', s => networks(s, [['Home', -48, false], ['Home-5G', -61, false], ['Neighbours', -79, false],
+                                              ['Cafe guests', -70, true]], 0, 'Home')],
+  ['9-wifi-es', 'es', s => wifi(s, { ssid: 'Casa', ip: '192.168.1.57', events: [['N_RECEIVED', 'MSPX.0.28.alpha.bin']] })],
+  ['readme-menu', 'en', s => menu(s, { sel: 0, ver: index(0, '1.4.11'), loaded: 'espectrum-1.4.11', countdown: 3, check: 'ok' })],
+  ['readme-sd', 'en', s => message(s, 'S_INSERT_SD')],
+  ['readme-options', 'en', s => options(s, 4, [false, true, false, 3, 3, 0, 0])],
   ['readme-video', 'en', s => videoModes(s, 6, 1, true)],
   ['8-scan-es', 'es', scan],
   ['7-help-es', 'es', help],

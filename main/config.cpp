@@ -39,7 +39,18 @@ static const char * const TEMPLATE =
   "center_x=0\n"
   "center_y=0\n"
   "; SD card clock in kHz (19000 is safe; up to 40000 may be faster on good cards)\n"
-  "sd_khz=19000\n";
+  "sd_khz=19000\n"
+  "; WiFi transfer (W key): network to join, or wifi_mode=ap for an own network. Everything after\n"
+  "; the = of wifi_ssid and wifi_password is part of the value, ; and # included\n"
+  "wifi_ssid=\n"
+  "wifi_password=\n"
+  "wifi_mode=station\n"
+  "; password of the own network (wifi_mode=ap), 8 to 63 characters; generated if empty\n"
+  "ap_password=\n"
+  "; name of the board on the network: http://<hostname>.local\n"
+  "hostname=retroespmachine\n"
+  "; keyboard layout for typing passwords: us, uk, es, it, fr, de (empty: from the language)\n"
+  "keyboard=\n";
 
 static std::string trim(std::string const & s) {
   size_t a = 0, b = s.size();
@@ -48,14 +59,22 @@ static std::string trim(std::string const & s) {
   return s.substr(a, b - a);
 }
 
+// keys whose value is everything after the =, comment characters included (network names and passwords)
+static bool rawKey(std::string const & key) {
+  return key == "wifi_ssid" || key == "wifi_password" || key == "ap_password";
+}
+
 // splits "key = value ; comment"; false for comments, sections and empty lines
 static bool parse(std::string const & line, std::string & key, std::string & value) {
   std::string s = trim(line.substr(0, line.find_first_of(";#")));
   size_t eq = s.find('=');
   if (eq == std::string::npos) return false;
   key = trim(s.substr(0, eq));
-  value = trim(s.substr(eq + 1));
   for (auto & c : key) c = tolower((unsigned char)c);
+  if (rawKey(key)) {
+    value = line.substr(line.find('=') + 1);
+    while (!value.empty() && (value.back() == '\r' || value.back() == '\n')) value.pop_back();
+  } else value = trim(s.substr(eq + 1));
   return true;
 }
 
@@ -128,6 +147,21 @@ void Config::load() {
         centerX = offset(value);
       } else if (key == "center_y") {
         centerY = offset(value);
+      } else if (key == "wifi_ssid") {
+        wifiSsid = value;
+      } else if (key == "wifi_password") {
+        wifiPassword = value;
+      } else if (key == "wifi_mode") {
+        wifiAccessPoint = strcasecmp(value.c_str(), "ap") == 0;
+      } else if (key == "ap_password") {
+        apPassword = value;
+      } else if (key == "hostname") {
+        // letters, digits and '-' only, as mDNS names
+        std::string h;
+        for (char c : value) if (isalnum((unsigned char)c) || c == '-') h += tolower((unsigned char)c);
+        if (!h.empty()) hostname = h.substr(0, 32);
+      } else if (key == "keyboard") {
+        keyboard = value;
       } else if (key == "sd_khz") {
         int n = atoi(value.c_str());
         sdKHz = n < 400 ? 400 : (n > 40000 ? 40000 : n);
@@ -141,13 +175,20 @@ void Config::load() {
 }
 
 bool Config::save() const {
-  const int KEYS = 8;
-  const char * keys[KEYS] = { "autoboot", "video", "video_try", "language", "log", "filter", "video_sync", "verify" };
-  char number[12];
+  const int KEYS = 16;
+  const char * keys[KEYS] = { "autoboot", "video", "video_try", "language", "log", "filter", "video_sync", "verify",
+                              "wifi_ssid", "wifi_password", "wifi_mode", "ap_password", "keyboard",
+                              "scan_seconds", "center_x", "center_y" };
+  char number[12], scan[12], cx[12], cy[12];
   snprintf(number, sizeof(number), "%d", autoboot);
+  snprintf(scan, sizeof(scan), "%d", scanSeconds);
+  snprintf(cx, sizeof(cx), "%d", centerX);
+  snprintf(cy, sizeof(cy), "%d", centerY);
   const char * values[KEYS] = { number, videoAuto ? "auto" : VIDEO_INFO[video].key, videoTry >= 0 ? VIDEO_INFO[videoTry].key : nullptr,
                                 LANG_CODE[lang], log ? "1" : "0", FILTER_KEY[filter],
-                                videoSync ? "1" : "0", verify ? "1" : "0" };
+                                videoSync ? "1" : "0", verify ? "1" : "0",
+                                wifiSsid.c_str(), wifiPassword.c_str(), wifiAccessPoint ? "ap" : "station",
+                                apPassword.c_str(), keyboard.c_str(), scan, cx, cy };
   bool done[KEYS] = {};
 
   std::string text = readAll(INI), out, key, value;

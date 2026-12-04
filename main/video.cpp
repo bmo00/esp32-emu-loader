@@ -15,6 +15,25 @@ const VideoInfo VIDEO_INFO[VIDEO_COUNT] = {
   { "vga720x576_50",  "VGA 720x576 50Hz", "4+W" },
 };
 
+// Signal of each mode: the timing table of CPCESP 1.0 (tools/video_modes.py), as FabGL modelines.
+// Doublescanned modes count lines in pairs, so odd porches are rounded by one line. The 720 and
+// 768 wide modes are drawn with half the pixels at half the clock: the monitor gets the same
+// signal. The menu is drawn in a 320x240 area (352x272 in CRT, room for centering) in the middle.
+#define CRT_384 "\"384x288@50 15kHz\" 8 384 412 460 512 288 298 301 312 +HSync +VSync"
+
+const VideoSignal VIDEO_SIGNAL[VIDEO_COUNT] = {
+  { "\"384x288@60\" 17 384 400 432 480 288 290 295 300 +HSync +VSync DoubleScan",         320, 240 },
+  { "\"400x300@60\" 20 400 420 484 528 300 300 302 314 +HSync +VSync DoubleScan",         320, 240 },
+  { "\"720x288@60\" 16.3339 360 372 408 456 288 289 291 299 +HSync +VSync DoubleScan",    320, 240 },
+  { "\"384x288@50\" 14.7736 384 416 440 472 288 290 293 312 +HSync +VSync DoubleScan",    320, 240 },
+  { "\"400x300@50\" 16.5264 400 420 484 528 300 300 302 312 +HSync +VSync DoubleScan",    320, 240 },
+  { "\"720x288@50\" 14.2729 360 372 408 456 288 299 301 312 +HSync +VSync DoubleScan",    320, 240 },
+  { CRT_384, 352, 272 },
+  { CRT_384, 352, 272 },
+  { CRT_384, 352, 272 },                                                                    // 768 wide
+  { "\"720x576@50\" 13.5217 360 366 398 432 288 290 293 312 -HSync -VSync DoubleScan",    320, 240 },
+};
+
 int videoFromKeys(int digit, char letter) {
   if (digit == 4) return letter == 'W' ? V_VGA720X576_50 : -1;
   if (digit < 1 || digit > 3) return -1;
@@ -27,7 +46,8 @@ int videoFromKeys(int digit, char letter) {
 }
 
 const char * emulatorNamespace(const char * emulator, std::string const & version) {
-  if (strcmp(emulator, "cpcesp") == 0) return "cpcesp";
+  // CPCESP up to 0.90.pr4 used "storage", as ESPectrum 1.4 (checked in the images)
+  if (strcmp(emulator, "cpcesp") == 0) return versionBefore(version, "0.90.pr5") ? "storage" : "cpcesp";
   if (strcmp(emulator, "mspx") == 0) return "espectrum";
   if (strcmp(emulator, "espectrum") == 0) return releaseBefore(version, "1.5") ? "storage" : "espectrum";
   return nullptr;

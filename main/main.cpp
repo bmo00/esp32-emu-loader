@@ -3,11 +3,12 @@
 // (VGA 720x576 50Hz), as in CPCESP. V alone, the first start or video=auto: try the modes in turn.
 // Keys: arrows, PgUp/PgDn, Home/End, ENTER, DEL reset settings, F filter, O options (language,
 //       checks, log), C thanks to Eremus, CTRL+ALT+DEL or F12 restart,
-//       V video mode (VGA / CRT 15 kHz), F1 help.
+//       V video mode (VGA / CRT 15 kHz), W firmware files over WiFi (network app), F1 help.
 // SD layout: /loader.ini                          settings
 //            /.loader/firmwares/<emulator>/*.bin  firmware files, official names work as they are
 //            /.loader/settings/<emulator>/...      settings saved for each firmware
 //            /.loader/cache/                      fingerprints and compatibility
+//            /.loader/network.bin                 network app (W key), installed into esp1
 #include <stdio.h>
 #include "esp_ota_ops.h"
 #include "esp_timer.h"
@@ -18,6 +19,8 @@
 #include "menu.h"
 #include "fingerprint.h"
 #include "sdcard.h"
+#include "board.h"
+#include "zxkeyboard.h"
 #include "restart.h"
 #include "swap.h"
 #include "ui.h"
@@ -134,7 +137,9 @@ static int bootKeys(int64_t until) {
 }
 
 extern "C" void app_main() {
+  BoardInfo board = detectBoard();  // before PS/2: it uses GPIO 26 and 27 for a moment
   PS2.begin(fabgl::PS2Preset::KeyboardPort0);
+  if (board.zxKeyboard || board.mcpKeyboard) zxStart(PS2.keyboard(), board.zxKeyboard ? ZX_SHIFT_REGISTER : ZX_MCP23017);  // the membrane too, into the same queue
   int64_t keyboardStart = nowMs();
 
   if (!mountCard()) {
@@ -153,6 +158,13 @@ extern "C" void app_main() {
   setCardClock(config.sdKHz);
   LOG("version %s, autoboot %d s, video %d, try %d", esp_ota_get_app_description()->version,
       config.autoboot, config.video, config.videoTry);
+  board.sdMiso = sdMisoPin();
+  classifyBoard(board);
+  ui.board = boardShortName(board.board) ? boardShortName(board.board) : "";
+  ui.membrane = board.zxKeyboard || board.mcpKeyboard;
+  hostBoard.psramKB = board.psramKB;
+  hostBoard.espectrumPlus = board.board == BOARD_ESPECTRUM_PLUS;
+  LOG("%s", boardSummary(board).c_str());
 
   // the keys win over everything and need no confirmation: they are the way back to a picture
   int forced = bootKeys(keyboardStart + 1500);
@@ -194,6 +206,7 @@ extern "C" void app_main() {
   ui.loadImages(list);
 
   // preselect what is currently flashed
+  repairBoot();
   std::string loaded = loadedId();
   std::vector<int> ver(list.size(), 0);
   int sel = 0; bool found = false;
@@ -213,9 +226,17 @@ extern "C" void app_main() {
       found = true;
     } else LOG("default=%s not found", config.defaultBoot.c_str());
   }
-  if (config.verify) loadFingerprints(list);
+  loadFingerprints(list);  // fingerprints and what each image needs, always
   applyFilter(list, ver, sel, loaded);
   LOG("card read in %d ms, loaded: %s", (int)(nowMs() - t), loaded.empty() ? "none" : loaded.c_str());
+
+  // the network app received a new version of itself: install it and go back to it
+  if (remove(NETWORK_START) == 0) {
+    LOG("new network app on the card, starting it");
+    ui.menu(list, ver, sel, loaded, 0);
+    ui.error(startNetwork(ui));  // only returns on failure
+    waitKey();
+  }
 
   if (trying) {
     ui.menu(list, ver, sel, loaded, 0);
@@ -240,7 +261,7 @@ extern "C" void app_main() {
   for (;;) {
     bool down = false;
     // fingerprints are computed in small steps while no key is waiting
-    bool working = config.verify && !fingerprints.idle(list);
+    bool working = !fingerprints.idle(list);
     fabgl::VirtualKey k = PS2.keyboard()->getNextVirtualKey(&down, working ? 0 : countdown > 0 ? 100 : -1);
     if (working && k == fabgl::VK_NONE) {
       Version const & shown = list[sel].versions[ver[sel]];
@@ -252,6 +273,8 @@ extern "C" void app_main() {
       }
     }
     bool boot = false;
+    static int logged = 0;  // the first keys, to check keyboards (PS/2 and membrane)
+    if (k != fabgl::VK_NONE && logged < 12) { ++logged; LOG("key %d %s", (int)k, down ? "down" : "up"); }
     if (k != fabgl::VK_NONE && down) {
       countdown = 0;
       int n = list.size();
@@ -280,23 +303,28 @@ extern "C" void app_main() {
           break;
         }
         case fabgl::VK_F1: ui.help(); waitKey(); break;
+        case fabgl::VK_w: case fabgl::VK_W:
+          fingerprints.stop();  // the card is needed
+          ui.error(startNetwork(ui));  // only returns on failure
+          waitKey();
+          break;
         case fabgl::VK_c: case fabgl::VK_C: ui.credits(); break;
         case fabgl::VK_o: case fabgl::VK_O: {
           bool wasVerify = config.verify;
-          ui.options(config.lang, config.verify, config.videoSync, config.log);
+          ui.options(config);
           // saved and applied at once
           ui.lang = config.lang;
           ui.verify = config.verify;
           ui.videoSync = config.videoSync;
           logToCard(config.log);
           if (!config.save()) { ui.error({ S_ERR_SAVE, "loader.ini" }); waitKey(); }
-          LOG("options: language %s, verify %d, video sync %d, log %d", LANG_CODE[config.lang], config.verify,
-              config.videoSync, config.log);
-          if (config.verify && !wasVerify) loadFingerprints(list);
-          if (!config.verify) fingerprints.stop();
+          LOG("options: language %s, verify %d, video sync %d, log %d, autoboot %d, scan %d s, center %d %d",
+              LANG_CODE[config.lang], config.verify, config.videoSync, config.log, config.autoboot,
+              config.scanSeconds, config.centerX, config.centerY);
+          (void) wasVerify;  // fingerprints are always computed; verify only shows them
           break;
         }
-        case fabgl::VK_DELETE: case fabgl::VK_KP_DELETE:
+        case fabgl::VK_DELETE: case fabgl::VK_KP_DELETE: case fabgl::VK_BACKSPACE:  // DELETE on the membrane
           // CTRL+ALT+DEL restarts the loader, as ESPectrum does with the ESP32
           if ((PS2.keyboard()->isVKDown(fabgl::VK_LCTRL) || PS2.keyboard()->isVKDown(fabgl::VK_RCTRL)) &&
               (PS2.keyboard()->isVKDown(fabgl::VK_LALT) || PS2.keyboard()->isVKDown(fabgl::VK_RALT)))
@@ -319,6 +347,10 @@ extern "C" void app_main() {
       int left = (int)((deadline - nowMs() + 999) / 1000);
       if (left <= 0) { countdown = 0; boot = true; }
       else if (left != countdown) { countdown = left; ui.countdown(countdown); }
+    }
+    if (boot && visibleVersions(list[sel], ui.filter, loaded, ui.pinned).empty()) {  // nothing of the filter's kind
+      boot = false;
+      ui.menu(list, ver, sel, loaded, 0);
     }
     if (boot && config.verify && list[sel].versions[ver[sel]].check == CHECK_MISMATCH && !ui.confirm(S_Q_MISMATCH)) {
       boot = false;

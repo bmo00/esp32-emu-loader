@@ -6,100 +6,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <algorithm>
-#include "esp_ota_ops.h"
 #include "esp_timer.h"
-
-static const RGB888 BLACK(0, 0, 0), WHITE(255, 255, 255), GREY(170, 170, 170), DARK(0, 0, 85),
-                    CYAN(0, 255, 255), AMBER(255, 170, 0), RED(255, 0, 0), YELLOW(255, 255, 0), GREEN(0, 255, 0);
-
-// UTF-8 to Latin-1 (the fonts used are codepage 1252)
-static std::string latin1(std::string const & s) {
-  std::string out;
-  for (size_t i = 0; i < s.size(); ++i) {
-    uint8_t c = s[i];
-    if (c < 0x80) out += (char)c;
-    else if ((c == 0xC2 || c == 0xC3) && i + 1 < s.size()) out += (char)(((c & 3) << 6) | (s[++i] & 0x3F));
-    else { out += '?'; while (i + 1 < s.size() && (s[i + 1] & 0xC0) == 0x80) ++i; }
-  }
-  return out;
-}
-
-// Signal of each mode: the timing table of CPCESP 1.0 (tools/video_modes.py), as FabGL modelines.
-// Doublescanned modes count lines in pairs, so odd porches are rounded by one line. The 720 and
-// 768 wide modes are drawn with half the pixels at half the clock: the monitor gets the same
-// signal. The menu is drawn in a 320x240 area (352x272 in CRT, room for centering) in the middle.
-struct Video { const char * modeline; int w, h; };
-
-#define CRT_384 "\"384x288@50 15kHz\" 8 384 412 460 512 288 298 301 312 +HSync +VSync"
-
-static const Video VIDEO[VIDEO_COUNT] = {
-  { "\"384x288@60\" 17 384 400 432 480 288 290 295 300 +HSync +VSync DoubleScan",         320, 240 },
-  { "\"400x300@60\" 20 400 420 484 528 300 300 302 314 +HSync +VSync DoubleScan",         320, 240 },
-  { "\"720x288@60\" 16.3339 360 372 408 456 288 289 291 299 +HSync +VSync DoubleScan",    320, 240 },
-  { "\"384x288@50\" 14.7736 384 416 440 472 288 290 293 312 +HSync +VSync DoubleScan",    320, 240 },
-  { "\"400x300@50\" 16.5264 400 420 484 528 300 300 302 312 +HSync +VSync DoubleScan",    320, 240 },
-  { "\"720x288@50\" 14.2729 360 372 408 456 288 299 301 312 +HSync +VSync DoubleScan",    320, 240 },
-  { CRT_384, 352, 272 },
-  { CRT_384, 352, 272 },
-  { CRT_384, 352, 272 },                                                                    // 768 wide
-  { "\"720x576@50\" 13.5217 360 366 398 432 288 290 293 312 -HSync -VSync DoubleScan",    320, 240 },
-};
-
-static std::string format(const char * fmt, const char * a) { char t[128]; snprintf(t, sizeof(t), fmt, a); return t; }
-static std::string format(const char * fmt, int a)          { char t[128]; snprintf(t, sizeof(t), fmt, a); return t; }
-
-// Artwork built into the firmware by tools/make_assets.js (main/generated/assets.inc).
-// Format of each image: "IMG2", uint16 width, uint16 height, then (count, value) byte pairs that
-// expand to width*height RGBA2222 pixels.
-struct Asset { const char * name; const uint8_t * data; unsigned size; };
-#if __has_include("generated/assets.inc")
-#include "generated/assets.inc"
-#else
-static const Asset ASSETS[] = { { "", nullptr, 0 } };  // built without artwork: text only
-#endif
-
-static Image loadImage(std::string const & name) {
-  Image img;
-  for (auto const & a : ASSETS) {
-    if (!a.data || name != a.name || a.size < 8 || memcmp(a.data, "IMG2", 4) != 0) continue;
-    uint16_t dim[2];
-    memcpy(dim, a.data + 4, 4);
-    size_t n = dim[0] * dim[1];
-    if (!n || dim[0] > 320 || dim[1] > 100) break;
-    // expanded in RAM: drawing may run while the flash cache is off
-    uint8_t * p = (uint8_t *) malloc(n);
-    if (!p) break;
-    size_t o = 0;
-    for (unsigned i = 8; i + 1 < a.size && o < n; i += 2)
-      for (int k = 0; k < a.data[i] && o < n; ++k) p[o++] = a.data[i + 1];
-    if (o != n) { free(p); break; }
-    img.w = dim[0]; img.h = dim[1]; img.data = p;
-    break;
-  }
-  return img;
-}
-
-void Ui::begin(fabgl::PS2Controller * p, VideoMode m, int centerX, int centerY) {
-  ps2 = p;
-  vga.begin();
-  setMode(m, centerX, centerY);
-}
-
-void Ui::setMode(VideoMode m, int centerX, int centerY) {
-  mode = m;
-  // in the CRT modes the 320x240 layout moves inside a bigger area with center_x / center_y
-  ox = (VIDEO[m].w - 320) / 2 + centerX * (VIDEO[m].w > 320);
-  oy = (VIDEO[m].h - 240) / 2 + centerY * (VIDEO[m].h > 240);
-  vga.setResolution(VIDEO[m].modeline, VIDEO[m].w, VIDEO[m].h);
-  clear();
-}
-
-void Ui::clear() {
-  fabgl::Canvas cv(&vga);
-  cv.setBrushColor(BLACK);
-  cv.fillRectangle(0, 0, cv.getWidth() - 1, cv.getHeight() - 1);
-  cv.waitCompletion(false);
-}
 
 void Ui::loadImages(std::vector<Emulator> const & list) {
   if (!logo.data) {  // may be called first without emulators (video mode search)
@@ -109,65 +16,12 @@ void Ui::loadImages(std::vector<Emulator> const & list) {
   for (auto const & e : list) art.push_back(loadImage(e.key));
 }
 
-void Ui::text(int x, int y, std::string const & s, RGB888 color, bool small) {
-  fabgl::Canvas cv(&vga);
-  cv.selectFont(small ? &fabgl::FONT_6x10 : &fabgl::FONT_8x13);
-  cv.setGlyphOptions(GlyphOptions().FillBackground(false));
-  cv.setPenColor(color);
-  cv.drawText(ox + x, oy + y, latin1(s).c_str());
-  cv.waitCompletion(false);
-}
 
-void Ui::line(int x, int y, int chars, std::string const & s, RGB888 color, bool small) {
-  std::string t = latin1(s);
-  if ((int) t.size() > chars) t.resize(chars);
-  int left = (chars - (int) t.size()) / 2;
-  t = std::string(left, ' ') + t + std::string(chars - left - t.size(), ' ');
-  fabgl::Canvas cv(&vga);
-  cv.selectFont(small ? &fabgl::FONT_6x10 : &fabgl::FONT_8x13);
-  cv.setGlyphOptions(GlyphOptions().FillBackground(true));
-  cv.setBrushColor(BLACK);
-  cv.setPenColor(color);
-  cv.drawText(ox + x, oy + y, t.c_str());
-  cv.waitCompletion(false);
-}
 
-void Ui::centered(int cx, int y, std::string const & s, RGB888 color, bool small) {
-  text(cx - (int)latin1(s).size() * (small ? 6 : 8) / 2, y, s, color, small);
-}
 
-void Ui::box(int x, int y, int w, int h, RGB888 fill, RGB888 border, int thickness) {
-  x += ox; y += oy;
-  fabgl::Canvas cv(&vga);
-  cv.setBrushColor(border);
-  cv.fillRectangle(x, y, x + w - 1, y + h - 1);
-  cv.setBrushColor(fill);
-  cv.fillRectangle(x + thickness, y + thickness, x + w - 1 - thickness, y + h - 1 - thickness);
-  cv.waitCompletion(false);
-}
 
-void Ui::image(int x, int y, Image const & img) {
-  if (!img.data) return;
-  fabgl::Canvas cv(&vga);
-  fabgl::Bitmap bmp(img.w, img.h, img.data, fabgl::PixelFormat::RGBA2222);
-  cv.drawBitmap(ox + x, oy + y, &bmp);
-  cv.waitCompletion(false);
-}
 
-// dir: 0 left, 1 right, 2 up, 3 down
-void Ui::triangle(int cx, int cy, int dir, RGB888 color) {
-  for (int i = 0; i < 5; ++i) {
-    int o = (dir == 0 || dir == 2) ? i - 2 : 2 - i;
-    if (dir < 2) box(cx + o, cy - i, 1, 2 * i + 1, color, color, 0);
-    else         box(cx - i, cy + o, 2 * i + 1, 1, color, color, 0);
-  }
-}
 
-// loader version (version.txt), in the bottom right corner
-void Ui::version() {
-  std::string v = std::string("v") + esp_ota_get_app_description()->version;
-  text(318 - v.size() * 6, 229, v, GREY, true);
-}
 
 void Ui::message(Str s) {
   clear();
@@ -194,6 +48,7 @@ void Ui::menu(std::vector<Emulator> const & list, std::vector<int> const & ver, 
     triangle(hx + (gap + 1) * 6 + 2, 203, 2, WHITE); triangle(hx + (gap + 3) * 6 + 2, 203, 3, WHITE);
     centered(160, 209, format(tr(S_HELP2), VIDEO_INFO[mode].name), GREY, true);
     centered(160, 226, "www.retroespmachine.com", CYAN, true);
+    text(2, 229, board.empty() ? tr(S_BOARD_SHORT_UNKNOWN) : board, GREY, true);
     version();
     for (auto & k : cardKey) k = -1;
   }
@@ -206,14 +61,15 @@ void Ui::menu(std::vector<Emulator> const & list, std::vector<int> const & ver, 
   for (int i = 0; i < shown; ++i) {
     int n = first + i, x = x0 + i * 104;
     bool on = n == sel;
-    if (cardKey[i] == n * 2 + on) continue;
-    cardKey[i] = n * 2 + on;
     Emulator const & e = list[n];
+    int nv = visibleVersions(e, filter, loaded, pinned).size();  // what the filter lets through
+    int key = ((n * 2 + on) * FILTER_COUNT + filter) * 1000 + nv;
+    if (cardKey[i] == key) continue;
+    cardKey[i] = key;
     box(x, 66, 100, 80, on ? DARK : BLACK, on ? CYAN : RGB888(85, 85, 85), on ? 3 : 1);
     if (art[n].data) image(x + (100 - art[n].w) / 2, 72 + (32 - art[n].h) / 2, art[n]);
     else centered(x + 50, 82, e.title.substr(0, 11), WHITE);
     centered(x + 50, 112, e.system, on ? WHITE : GREY, true);
-    int nv = e.versions.size();
     centered(x + 50, 128, format(tr(nv == 1 ? S_VERSIONS_ONE : S_VERSIONS_MANY), nv), on ? CYAN : GREY, true);
   }
   triangle(1, 106, 0, first > 0 ? WHITE : BLACK);
@@ -225,6 +81,14 @@ void Ui::menu(std::vector<Emulator> const & list, std::vector<int> const & ver, 
   std::vector<int> visible = visibleVersions(e, filter, loaded, pinned);
   RGB888 arrows = visible.size() > 1 ? AMBER : BLACK;
   triangle(14, 162, 2, arrows); triangle(14, 174, 3, arrows);
+  const char * kindName = tr((Str)(S_STAGE_ALPHA + STAGE_STABLE + FILTER_STABLE - filter));
+  if (visible.empty()) {  // nothing of this kind for this emulator
+    line(24, 155, 34, format(tr(S_NO_VERSIONS), kindName), AMBER, false);
+    line(22, 171, 47, "", GREY, true);
+    if (seconds > 0) this->countdown(seconds);
+    else line(0, 188, 53, format(tr(S_FILTER_ON), kindName), AMBER, true);
+    return;
+  }
   line(24, 155, 34, std::string(tr(S_VERSION)) + ": " + v.shown().substr(0, 24), WHITE, false);
   char pos[40];
   int at = std::find(visible.begin(), visible.end(), ver[sel]) - visible.begin();
@@ -233,39 +97,55 @@ void Ui::menu(std::vector<Emulator> const & list, std::vector<int> const & ver, 
   else
     snprintf(pos, sizeof(pos), "%d/%d", at + 1, (int)visible.size());
   // second line in pieces of different colours: position, kind, loaded, fingerprint
-  struct Piece { std::string text; RGB888 color; };
+  // icon: 0 none, 1 tick, 2 cross, 3 dots (fingerprint: verified, known, unknown or wrong, pending)
+  struct Piece { std::string text; RGB888 color; int icon; };
   std::vector<Piece> pieces;
-  pieces.push_back({ pos, GREY });
-  bool ok = isCompatible(v);
-  pieces.push_back({ tr(!ok ? S_INCOMPATIBLE : (Str)(S_STAGE_ALPHA + v.stage)), ok ? GREY : RED });
-  if (v.id == loaded) pieces.push_back({ tr(S_LOADED), GREEN });
+  pieces.push_back({ pos, GREY, 0 });
+  Problem p = problem(v);
+  static const Str PROBLEM_TEXT[] = { S_COUNT, S_OLD_LAYOUT, S_NEEDS_PSRAM, S_NO_ZX_KEYBOARD };
+  if (p == PROBLEM_NONE) pieces.push_back({ tr((Str)(S_STAGE_ALPHA + v.stage)), GREY, 0 });
+  else pieces.push_back({ tr(PROBLEM_TEXT[p]), p == PROBLEM_KEYBOARD ? AMBER : RED, 0 });
+  if (v.id == loaded) pieces.push_back({ tr(S_LOADED), GREEN, 0 });
   if (verify) {
-    static const RGB888 CHECK_COLOR[] = { AMBER, GREY, WHITE, CYAN, RED };
-    pieces.push_back({ tr((Str)(S_FP_PENDING + v.check)), CHECK_COLOR[(int)v.check] });
+    static const int ICON[] = { 3, 2, 1, 1, 2 };  // by Check
+    static const RGB888 ICON_COLOR[] = { GREY, RED, AMBER, GREEN, RED };
+    pieces.push_back({ "  ", ICON_COLOR[(int)v.check], ICON[(int)v.check] });
   }
-  const int CHARS = 48;  // small font, inside the box
+  // small font, inside the box and right of the arrows (x 10-18), which it would cover
+  const int X0 = 22, CHARS = 47;
   int length = 0;
   for (size_t i = 0; i < pieces.size(); ++i) length += latin1(pieces[i].text).size() + (i ? 5 : 0);
   if (length > CHARS) length = CHARS;
-  int x = 16, left = (CHARS - length) / 2;
+  int x = X0, left = (CHARS - length) / 2;
   line(x, 171, left, "", GREY, true);
   x += left * 6;
   for (size_t i = 0; i < pieces.size(); ++i) {
     if (i) {
-      if (x + 30 > 16 + CHARS * 6) break;
+      if (x + 30 > X0 + CHARS * 6) break;
       line(x, 171, 5, "-", GREY, true);
       x += 30;
     }
-    int n = std::min<int>(latin1(pieces[i].text).size(), (16 + CHARS * 6 - x) / 6);
+    int n = std::min<int>(latin1(pieces[i].text).size(), (X0 + CHARS * 6 - x) / 6);
     if (n <= 0) break;
     line(x, 171, n, pieces[i].text, pieces[i].color, true);
+    if (pieces[i].icon) icon(x + 2, 172, pieces[i].icon, pieces[i].color);
     x += n * 6;
   }
-  if (x < 16 + CHARS * 6) line(x, 171, (16 + CHARS * 6 - x) / 6, "", GREY, true);
+  if (x < X0 + CHARS * 6) line(x, 171, (X0 + CHARS * 6 - x) / 6, "", GREY, true);
 
   if (seconds > 0) this->countdown(seconds);
   else line(0, 188, 53, filter == FILTER_ALL ? std::string() :
                        format(tr(S_FILTER_ON), tr((Str)(S_STAGE_ALPHA + STAGE_STABLE + FILTER_STABLE - filter))), AMBER, true);
+}
+
+// 8x8 marks for the fingerprint: 1 tick, 2 cross, 3 dots
+void Ui::icon(int x, int y, int kind, RGB888 color) {
+  if (kind == 1) {
+    static const int TICK[][2] = { {0,4},{1,5},{2,6},{3,5},{4,4},{5,3},{6,2},{7,1} };
+    for (auto const & p : TICK) box(x + p[0], y + p[1], 1, 2, color, color, 0);
+  } else if (kind == 2) {
+    for (int i = 0; i < 7; ++i) { box(x + i, y + i, 2, 1, color, color, 0); box(x + 6 - i, y + i, 2, 1, color, color, 0); }
+  } else for (int i = 0; i < 3; ++i) box(x + i * 3, y + 6, 1, 1, color, color, 0);
 }
 
 void Ui::scanScreen(int seconds) {
@@ -324,43 +204,40 @@ void Ui::credits() {
 void Ui::help() {
   clear();
   centered(160, 10, tr(S_KEYS), AMBER);
-  static const char * const KEY[] = { "", "", "PgUp PgDn", "Home End", "ENTER", "DEL", "F", "Ctrl+Alt+Del", "V", "O", "C" };
-  for (int i = 0; i < 11; ++i) {
-    int y = 30 + i * 16;
+  static const char * const KEY[] = { "", "", "PgUp PgDn", "Home End", "ENTER", membrane ? "DELETE" : "DEL", "F",
+                                      "Ctrl+Alt+Del", "V", "O", "C", "W" };
+  for (int i = 0; i < 12; ++i) {
+    int y = 30 + i * 15;
     if (i < 2) {
       triangle(20, y + 5, i == 0 ? 0 : 2, CYAN);
       triangle(32, y + 5, i == 0 ? 1 : 3, CYAN);
     } else text(16, y, KEY[i], CYAN, true);
     text(96, y, tr((Str)(S_H_EMULATOR + i)), WHITE, true);
   }
-  centered(160, 210, tr(S_H_CLOSE), GREY, true);
+  centered(160, 212, tr(S_H_CLOSE), GREY, true);
   version();
 }
 
-void Ui::panel() {
-  box(20, 70, 280, 110, BLACK, CYAN, 2);
-}
 
-void Ui::fitted(int y, std::string const & s, RGB888 color) {
-  centered(160, y, s, color, latin1(s).size() > 33);
-}
 
-void Ui::step(Str s) {
+void Ui::step(Str s, std::string const & detail) {
   panel();
-  fitted(92, tr(s), WHITE);
+  fitted(82, tr(s), WHITE);
+  if (!detail.empty()) wrapped(98, detail, CYAN);  // two lines, so file names do not leave the panel
 }
 
 void Ui::notice(Str s) {
   panel();
-  fitted(118, tr(s), AMBER);
+  if (latin1(tr(s)).size() <= 33) fitted(118, tr(s), AMBER);
+  else wrapped(114, tr(s), AMBER);
   vTaskDelay(pdMS_TO_TICKS(2500));
 }
 
 void Ui::progress(int percent) {
-  box(40, 122, 240, 18, BLACK, WHITE);
-  if (percent > 0) box(42, 124, 236 * percent / 100, 14, GREEN, GREEN, 0);
-  box(120, 148, 80, 14, BLACK, BLACK, 0);
-  centered(160, 148, format("%d%%", percent), WHITE);
+  box(40, 124, 240, 18, BLACK, WHITE);
+  if (percent > 0) box(42, 126, 236 * percent / 100, 14, GREEN, GREEN, 0);
+  box(120, 150, 80, 14, BLACK, BLACK, 0);
+  centered(160, 150, format("%d%%", percent), WHITE);
 }
 
 bool Ui::yesNo() {
@@ -381,13 +258,14 @@ bool Ui::yesNo() {
 bool Ui::confirmCopy(std::string const & fromId) {
   std::string from = fromId.substr(fromId.find('/') + 1);
   panel();
-  centered(160, 96, format(tr(S_COPY_Q), from.substr(0, 18).c_str()), WHITE, true);
+  wrapped(92, format(tr(S_COPY_Q), from.c_str()), WHITE);
   return yesNo();
 }
 
 bool Ui::confirm(Str question) {
   panel();
-  fitted(96, tr(question), WHITE);
+  if (latin1(tr(question)).size() <= 33) fitted(96, tr(question), WHITE);
+  else wrapped(92, tr(question), WHITE);
   return yesNo();
 }
 
@@ -415,31 +293,38 @@ bool Ui::confirmVideoMode() {
   }
 }
 
-void Ui::checkbox(int x, int y, bool on) {
-  box(x, y, 10, 10, BLACK, WHITE);
-  if (on) box(x + 2, y + 2, 6, 6, GREEN, GREEN, 0);
-}
 
-void Ui::options(Lang & language, bool & verifyOn, bool & syncOn, bool & logOn) {
+void Ui::options(Config & c) {
+  enum { LANGUAGE, VERIFY, SYNC, LOG_FILE, AUTOBOOT, SCAN, CENTER_X, CENTER_Y, ROWS };
+  static const int AUTOBOOT_STEPS[] = { 0, 1, 2, 3, 5, 10, 15, 30 };
+  const int STEPS = sizeof(AUTOBOOT_STEPS) / sizeof(AUTOBOOT_STEPS[0]);
+  bool crt = VIDEO_SIGNAL[mode].w > 320;  // the position only moves the picture in the CRT modes
   int sel = 0;
-  const int ROWS = 4;
   for (;;) {
-    lang = language;  // the screen itself follows the language being chosen
+    lang = c.lang;  // the screen itself follows the language being chosen
+    setOrigin(c.centerX, c.centerY);
     clear();
-    centered(160, 14, tr(S_OPTIONS), AMBER);
-    bool * value[ROWS] = { nullptr, &verifyOn, &syncOn, &logOn };
+    centered(160, 10, tr(S_OPTIONS), AMBER);
+    bool * value[ROWS] = { nullptr, &c.verify, &c.videoSync, &c.log };
     for (int i = 0; i < ROWS; ++i) {
-      int y = 52 + i * 26;
-      if (i == sel) box(12, y - 6, 296, 22, DARK, CYAN);
-      if (i == 0) {
-        image(24, y - 3, flags[language]);
+      int y = 36 + i * 20;
+      bool usable = crt || (i != CENTER_X && i != CENTER_Y);
+      if (i == sel) box(12, y - 4, 296, 18, DARK, CYAN);
+      if (i == LANGUAGE) {
+        image(24, y - 3, flags[c.lang]);
         text(56, y + 1, tr(S_OPT_LANGUAGE), WHITE, true);
-        std::string name = std::string("< ") + LANG_NAME[language] + " >";
-        text(300 - (int)latin1(name).size() * 6, y + 1, name, CYAN, true);
-      } else {
+      } else if (i <= LOG_FILE) {
         checkbox(26, y, *value[i]);
         text(44, y + 1, tr((Str)(S_OPT_VERIFY + i - 1)), *value[i] ? WHITE : GREY, true);
-      }
+        continue;
+      } else text(26, y + 1, tr((Str)(S_OPT_AUTOBOOT + i - AUTOBOOT)), usable ? WHITE : GREY, true);
+      std::string v;
+      if (i == LANGUAGE) v = LANG_NAME[c.lang];
+      else if (i == AUTOBOOT) v = c.autoboot ? format("%d s", c.autoboot) : tr(S_OFF);
+      else if (i == SCAN) v = format("%d s", c.scanSeconds);
+      else v = format("%+d", i == CENTER_X ? c.centerX : c.centerY);
+      v = "< " + v + " >";
+      text(300 - (int)latin1(v).size() * 6, y + 1, v, usable ? CYAN : GREY, true);
     }
     centered(160, 200, tr(S_OPT_HELP), GREY, true);
     version();
@@ -447,12 +332,23 @@ void Ui::options(Lang & language, bool & verifyOn, bool & syncOn, bool & logOn) 
     auto k = ps2->keyboard()->getNextVirtualKey(&down, -1);
     if (!down) continue;
     bool change = k == fabgl::VK_SPACE || k == fabgl::VK_RETURN || k == fabgl::VK_KP_ENTER;
+    int dir = k == fabgl::VK_LEFT ? -1 : (k == fabgl::VK_RIGHT || change) ? 1 : 0;
     if (k == fabgl::VK_UP) sel = (sel + ROWS - 1) % ROWS;
     else if (k == fabgl::VK_DOWN) sel = (sel + 1) % ROWS;
-    else if (sel == 0 && (change || k == fabgl::VK_RIGHT)) language = (Lang)((language + 1) % LANG_COUNT);
-    else if (sel == 0 && k == fabgl::VK_LEFT) language = (Lang)((language + LANG_COUNT - 1) % LANG_COUNT);
-    else if (sel > 0 && change) *value[sel] = !*value[sel];
     else if (k == fabgl::VK_ESCAPE || k == fabgl::VK_o || k == fabgl::VK_O) return;
+    else if (sel >= VERIFY && sel <= LOG_FILE) { if (change) *value[sel] = !*value[sel]; }
+    else if (!dir) continue;
+    else if (sel == LANGUAGE) c.lang = (Lang)((c.lang + LANG_COUNT + dir) % LANG_COUNT);
+    else if (sel == AUTOBOOT) {
+      // the next step up or down; a value from loader.ini between two steps goes to one of them
+      int at = 0;
+      while (at < STEPS - 1 && AUTOBOOT_STEPS[at] < c.autoboot) ++at;
+      if (AUTOBOOT_STEPS[at] == c.autoboot) at = (at + STEPS + dir) % STEPS;
+      else if (dir < 0) at = at > 0 ? at - 1 : 0;
+      c.autoboot = AUTOBOOT_STEPS[at];
+    } else if (sel == SCAN) c.scanSeconds = std::max(2, std::min(10, c.scanSeconds + dir));
+    else if (crt && sel == CENTER_X) c.centerX = std::max(-16, std::min(16, c.centerX + dir));
+    else if (crt && sel == CENTER_Y) c.centerY = std::max(-16, std::min(16, c.centerY + dir));
   }
 }
 
@@ -492,9 +388,8 @@ int Ui::chooseVideo() {
 
 void Ui::error(Failure const & f) {
   panel();
-  fitted(92, tr(f.message), RED);
-  // the end of long paths is the useful part
-  std::string d = f.detail.size() > 44 ? "..." + f.detail.substr(f.detail.size() - 41) : f.detail;
-  centered(160, 118, d, WHITE, true);
+  if (latin1(tr(f.message)).size() <= 33) fitted(88, tr(f.message), RED);
+  else wrapped(84, tr(f.message), RED);
+  wrapped(110, f.detail, WHITE);  // file names over two lines
   centered(160, 150, tr(S_PRESS_KEY), GREY);
 }

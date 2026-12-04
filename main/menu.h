@@ -6,7 +6,7 @@
 #include "config.h"
 
 // Indices of the versions shown with a filter, newest first. keep and pinned (version ids) are
-// always shown. If nothing passes the filter, every version is shown.
+// always shown. Empty if nothing else passes the filter.
 std::vector<int> visibleVersions(Emulator const & e, Filter filter, std::string const & keep,
                                  std::string const & pinned);
 

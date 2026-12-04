@@ -22,6 +22,10 @@ struct VideoInfo {
 
 extern const VideoInfo VIDEO_INFO[VIDEO_COUNT];
 
+// FabGL modeline of each mode and the size of the area the screens are drawn in
+struct VideoSignal { const char * modeline; int w, h; };
+extern const VideoSignal VIDEO_SIGNAL[VIDEO_COUNT];
+
 // mode for a digit (1-4) and a letter (Q, W, E) held at power on, -1 if not valid
 int videoFromKeys(int digit, char letter);
 

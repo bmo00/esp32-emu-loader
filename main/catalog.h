@@ -21,6 +21,12 @@
 #define FIRMWARES_DIR LOADER_DIR "/firmwares"
 #define SETTINGS_DIR  LOADER_DIR "/settings"
 #define CACHE_DIR     LOADER_DIR "/cache"
+// network app and the loader itself, received over WiFi or copied from sd.zip
+#define NETWORK_BIN   LOADER_DIR "/network.bin"
+#define LOADER_BIN    LOADER_DIR "/loader.bin"
+#define NETWORK_START LOADER_DIR "/network.start"  // the loader starts the network app at once
+#define NETWORK_PROJECT "loader-network"           // project names in the app descriptions
+#define LOADER_PROJECT  "esp32-loader"
 
 // kind of release, from the version text: "alpha", "beta", "pr"/"pre" (prerelease), "rc"
 // (release candidate); nothing of that is a stable release. The order is the sort order.
@@ -38,6 +44,7 @@ struct Version {
   mutable signed char check;   // Check
   mutable const char * dbVersion;  // version name from the fingerprint database, or nullptr
   std::string entry;    // name of the .bin inside the zip; empty for a plain .bin
+  mutable signed char features;  // FEATURE_* found in the image; -1 not read yet (fingerprint.h)
   // identifies the image in the caches: the path, plus the entry for zips
   std::string key() const { return entry.empty() ? path : path + "#" + entry; }
   // what the menu shows and what decides emulator-specific behaviour
@@ -54,14 +61,33 @@ struct Emulator {
 std::vector<Emulator> scanCatalog();
 // false for old images that need SPIFFS; reads the file the first time (see saveCompatCache)
 bool isCompatible(Version const & v);
+
+// What an image needs, found in its text while its fingerprint is computed (fingerprint.h)
+enum { FEATURE_NEEDS_PSRAM = 1,   // stops at start-up without PSRAM ("Failed to init external RAM!")
+       FEATURE_MCP_KEYBOARD = 2 };  // reads the membrane keyboard of the ESPectrum+ ("MCP23017")
+
+// the board the loader runs on, as far as images care (set at start-up)
+struct HostBoard { int psramKB = -1; bool espectrumPlus = false; };  // psramKB -1: not known
+extern HostBoard hostBoard;
+
+// Why a version cannot run on this board, or only partly
+enum Problem { PROBLEM_NONE,
+               PROBLEM_LAYOUT,     // old partition layout with SPIFFS: not flashed
+               PROBLEM_PSRAM,      // needs PSRAM and the board has none: not flashed
+               PROBLEM_KEYBOARD }; // ESPectrum+ and the image does not read its keyboard: PS/2 only
+Problem problem(Version const & v);
+inline bool bootable(Version const & v) { Problem p = problem(v); return p == PROBLEM_NONE || p == PROBLEM_KEYBOARD; }
 // stores the answers on the card, if any file had to be read
 void saveCompatCache(std::vector<Emulator> const & list);
 std::string emulatorKey(std::string const & id);
-// creates /emu and one folder per known emulator, if missing
+// creates /.loader/firmwares and one folder per known emulator, if missing
 void createFolders();
 // true if the release numbers of version are lower than those of ref ("0.84" < "0.84.1");
 // false if version has no numbers
 bool releaseBefore(std::string const & version, const char * ref);
+// true if version goes before ref in the order of the menu ("0.90.pr4" < "0.90.pr5" < "0.90");
+// false if version has no numbers
+bool versionBefore(std::string const & version, const char * ref);
 // true if both versions have the same first two release numbers ("1.5.rc5" and "1.5.rc6"):
 // settings are only offered between those, as a new line may need clean ones (ESPectrum 1.5)
 bool sameReleaseLine(std::string const & a, std::string const & b);

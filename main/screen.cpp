@@ -1,0 +1,204 @@
+#include "screen.h"
+#include <stdio.h>
+#include <string.h>
+#include <ctype.h>
+#include <algorithm>
+#include "esp_ota_ops.h"
+
+// UTF-8 to Latin-1 (the fonts used are codepage 1252)
+std::string latin1(std::string const & s) {
+  std::string out;
+  for (size_t i = 0; i < s.size(); ++i) {
+    uint8_t c = s[i];
+    if (c < 0x80) out += (char)c;
+    else if ((c == 0xC2 || c == 0xC3) && i + 1 < s.size()) out += (char)(((c & 3) << 6) | (s[++i] & 0x3F));
+    else { out += '?'; while (i + 1 < s.size() && (s[i + 1] & 0xC0) == 0x80) ++i; }
+  }
+  return out;
+}
+
+std::string format(const char * fmt, const char * a) { char t[128]; snprintf(t, sizeof(t), fmt, a); return t; }
+std::string format(const char * fmt, int a)          { char t[128]; snprintf(t, sizeof(t), fmt, a); return t; }
+
+// Artwork built into the firmware by tools/make_assets.js (main/generated/assets.inc).
+// Format of each image: "IMG2", uint16 width, uint16 height, then (count, value) byte pairs that
+// expand to width*height RGBA2222 pixels.
+struct Asset { const char * name; const uint8_t * data; unsigned size; };
+#if __has_include("generated/assets.inc")
+#include "generated/assets.inc"
+#else
+static const Asset ASSETS[] = { { "", nullptr, 0 } };  // built without artwork: text only
+#endif
+
+Image loadImage(std::string const & name) {
+  Image img;
+  for (auto const & a : ASSETS) {
+    if (!a.data || name != a.name || a.size < 8 || memcmp(a.data, "IMG2", 4) != 0) continue;
+    uint16_t dim[2];
+    memcpy(dim, a.data + 4, 4);
+    size_t n = dim[0] * dim[1];
+    if (!n || dim[0] > 320 || dim[1] > 100) break;
+    // expanded in RAM: drawing may run while the flash cache is off
+    uint8_t * p = (uint8_t *) malloc(n);
+    if (!p) break;
+    size_t o = 0;
+    for (unsigned i = 8; i + 1 < a.size && o < n; i += 2)
+      for (int k = 0; k < a.data[i] && o < n; ++k) p[o++] = a.data[i + 1];
+    if (o != n) { free(p); break; }
+    img.w = dim[0]; img.h = dim[1]; img.data = p;
+    break;
+  }
+  return img;
+}
+
+void Screen::begin(fabgl::PS2Controller * p, VideoMode m, int centerX, int centerY) {
+  ps2 = p;
+  vga.begin();
+  setMode(m, centerX, centerY);
+}
+
+void Screen::setMode(VideoMode m, int centerX, int centerY) {
+  mode = m;
+  // in the CRT modes the 320x240 layout moves inside a bigger area with center_x / center_y
+  vga.setResolution(VIDEO_SIGNAL[m].modeline, VIDEO_SIGNAL[m].w, VIDEO_SIGNAL[m].h);
+  setOrigin(centerX, centerY);
+  clear();
+}
+
+void Screen::setOrigin(int centerX, int centerY) {
+  ox = (VIDEO_SIGNAL[mode].w - 320) / 2 + centerX * (VIDEO_SIGNAL[mode].w > 320);
+  oy = (VIDEO_SIGNAL[mode].h - 240) / 2 + centerY * (VIDEO_SIGNAL[mode].h > 240);
+}
+
+void Screen::clear() {
+  fabgl::Canvas cv(&vga);
+  cv.setBrushColor(BLACK);
+  cv.fillRectangle(0, 0, cv.getWidth() - 1, cv.getHeight() - 1);
+  cv.waitCompletion(false);
+}
+
+void Screen::text(int x, int y, std::string const & s, RGB888 color, bool small) {
+  fabgl::Canvas cv(&vga);
+  cv.selectFont(small ? &fabgl::FONT_6x10 : &fabgl::FONT_8x13);
+  cv.setGlyphOptions(GlyphOptions().FillBackground(false));
+  cv.setPenColor(color);
+  cv.drawText(ox + x, oy + y, latin1(s).c_str());
+  cv.waitCompletion(false);
+}
+
+void Screen::line(int x, int y, int chars, std::string const & s, RGB888 color, bool small) {
+  std::string t = latin1(s);
+  if ((int) t.size() > chars) t.resize(chars);
+  int left = (chars - (int) t.size()) / 2;
+  t = std::string(left, ' ') + t + std::string(chars - left - t.size(), ' ');
+  fabgl::Canvas cv(&vga);
+  cv.selectFont(small ? &fabgl::FONT_6x10 : &fabgl::FONT_8x13);
+  cv.setGlyphOptions(GlyphOptions().FillBackground(true));
+  cv.setBrushColor(BLACK);
+  cv.setPenColor(color);
+  cv.drawText(ox + x, oy + y, t.c_str());
+  cv.waitCompletion(false);
+}
+
+void Screen::centered(int cx, int y, std::string const & s, RGB888 color, bool small) {
+  text(cx - (int)latin1(s).size() * (small ? 6 : 8) / 2, y, s, color, small);
+}
+
+void Screen::box(int x, int y, int w, int h, RGB888 fill, RGB888 border, int thickness) {
+  x += ox; y += oy;
+  fabgl::Canvas cv(&vga);
+  cv.setBrushColor(border);
+  cv.fillRectangle(x, y, x + w - 1, y + h - 1);
+  cv.setBrushColor(fill);
+  cv.fillRectangle(x + thickness, y + thickness, x + w - 1 - thickness, y + h - 1 - thickness);
+  cv.waitCompletion(false);
+}
+
+void Screen::image(int x, int y, Image const & img) {
+  if (!img.data) return;
+  fabgl::Canvas cv(&vga);
+  fabgl::Bitmap bmp(img.w, img.h, img.data, fabgl::PixelFormat::RGBA2222);
+  cv.drawBitmap(ox + x, oy + y, &bmp);
+  cv.waitCompletion(false);
+}
+
+// dir: 0 left, 1 right, 2 up, 3 down
+void Screen::triangle(int cx, int cy, int dir, RGB888 color) {
+  for (int i = 0; i < 5; ++i) {
+    int o = (dir == 0 || dir == 2) ? i - 2 : 2 - i;
+    if (dir < 2) box(cx + o, cy - i, 1, 2 * i + 1, color, color, 0);
+    else         box(cx - i, cy + o, 2 * i + 1, 1, color, color, 0);
+  }
+}
+
+// loader version (version.txt), in the bottom right corner
+void Screen::version() {
+  std::string v = std::string("v") + esp_ota_get_app_description()->version;
+  text(318 - v.size() * 6, 229, v, GREY, true);
+}
+
+void Screen::panel() {
+  box(20, 70, 280, 110, BLACK, CYAN, 2);
+}
+
+void Screen::fitted(int y, std::string const & s, RGB888 color) {
+  centered(160, y, s, color, latin1(s).size() > 33);
+}
+
+void Screen::checkbox(int x, int y, bool on) {
+  box(x, y, 10, 10, BLACK, WHITE);
+  if (on) box(x + 2, y + 2, 6, 6, GREEN, GREEN, 0);
+}
+
+std::string Screen::keys(const char * text) {
+  std::string s = text;
+  if (!membrane) return s;
+  static const char * const NAMES[][2] = { { "ESC", "BREAK" }, { "F1", "EDIT" }, { "TAB", "EXT" } };
+  for (auto const & n : NAMES)
+    for (size_t at = 0; (at = s.find(n[0], at)) != std::string::npos; at += strlen(n[1])) {
+      // whole words only
+      size_t end = at + strlen(n[0]);
+      bool word = (at == 0 || !isalnum((unsigned char) s[at - 1])) && (end >= s.size() || !isalnum((unsigned char) s[end]));
+      if (word) s.replace(at, strlen(n[0]), n[1]);
+    }
+  return s;
+}
+
+const char * Screen::tr(Str s) {
+  if (!membrane) return STRINGS[s][lang];
+  // with the membrane: built once per string and language
+  static std::string cache[S_COUNT];
+  static Lang cached[S_COUNT];
+  static bool filled[S_COUNT];
+  if (!filled[s] || cached[s] != lang) { cache[s] = keys(STRINGS[s][lang]); cached[s] = lang; filled[s] = true; }
+  return cache[s].c_str();
+}
+
+int Screen::wrapped(int y, std::string const & s, RGB888 color, int lines, int chars) {
+  // pieces end after a space, '/', '.', '_' or '-'; a line takes whole pieces while they fit
+  std::string rest = s;
+  int used = 0;
+  while (!rest.empty() && used < lines) {
+    std::string l = latin1(rest);
+    size_t take = l.size();
+    if (take > (size_t) chars) {
+      take = 0;
+      for (size_t i = 0; i < (size_t) chars; ++i)
+        if (strchr(" /._-", l[i])) take = i + 1;
+      if (!take) take = chars;
+      if (used == lines - 1) take = chars;  // the last line: as much as fits
+    }
+    // back from Latin-1 positions to UTF-8 ones
+    size_t at = 0;
+    for (size_t k = 0; k < take && at < rest.size(); ++k)
+      do ++at; while (at < rest.size() && (rest[at] & 0xC0) == 0x80);
+    std::string piece = rest.substr(0, at);
+    rest = rest.substr(at);
+    if (used == lines - 1 && !rest.empty())  // does not fit: the end is cut
+      piece = piece.substr(0, piece.size() - std::min<size_t>(piece.size(), 3)) + "...";
+    while (!piece.empty() && piece.back() == ' ') piece.pop_back();
+    centered(160, y + used * 10, piece, color, true);
+    ++used;
+  }
+  return used;
+}

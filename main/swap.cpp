@@ -13,6 +13,7 @@
 #include "video.h"
 #include "restart.h"
 #include "fabgl.h"
+#include "zxkeyboard.h"
 #include "esp_ota_ops.h"
 #include "esp_image_format.h"
 #include "esp_system.h"
@@ -47,6 +48,7 @@ static const esp_partition_t * part(esp_partition_type_t t, esp_partition_subtyp
 static const esp_partition_t * nvsPart()   { return part(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_NVS, "nvs"); }
 static const esp_partition_t * statePart() { return part(ESP_PARTITION_TYPE_DATA, (esp_partition_subtype_t)0x40, "ldrstate"); }
 static const esp_partition_t * slot0()     { return part(ESP_PARTITION_TYPE_APP, ESP_PARTITION_SUBTYPE_APP_OTA_0, nullptr); }
+static const esp_partition_t * slot1()     { return part(ESP_PARTITION_TYPE_APP, ESP_PARTITION_SUBTYPE_APP_OTA_1, nullptr); }
 
 static bool readState(State & s) {
   if (esp_partition_read(statePart(), 0, &s, sizeof(s)) != ESP_OK || s.magic != MAGIC) return false;
@@ -57,6 +59,9 @@ static esp_err_t writeState(State const & s) {
   esp_err_t e = esp_partition_erase_range(statePart(), 0, BLK);
   return e != ESP_OK ? e : esp_partition_write(statePart(), 0, &s, sizeof(s));
 }
+
+// what the screen shows of a version id: "espectrum/ESPectrum.1.5.rc6" -> "ESPectrum.1.5.rc6"
+static std::string shortName(std::string const & id) { return id.substr(id.find('/') + 1); }
 
 static std::string dataDir(std::string const & id) { return SETTINGS_DIR "/" + id; }
 // remembers the last saved version of each emulator
@@ -95,6 +100,7 @@ static std::string readText(std::string const & path) {
 
 // releases the keyboard and starts the firmware in the emulator slot
 [[noreturn]] static void startFirmware() {
+  zxStop();
   fabgl::PS2Controller::end();
   vTaskDelay(pdMS_TO_TICKS(20));
   restartIntoFirmware();
@@ -214,7 +220,7 @@ static Failure saveCurrent(State const & s, SwapUi & ui) {
   std::string d = dataDir(s.name);
   makeDataDir(s.name);
   LOG("saving settings of %s", s.name);
-  ui.step(S_SAVING);
+  ui.step(S_SAVING, shortName(s.name));
   Failure f = partToStore(nvsPart(), nvsPart()->size, d + "/nvs.bin", true, ui);
   if (failed(f)) return f;
   if (!writeText(lastPath(s.name), s.name)) return fail(S_ERR_SAVE, lastPath(s.name));
@@ -239,7 +245,7 @@ static Failure saveCurrent(State const & s, SwapUi & ui) {
   if (e != ESP_OK) return fail(S_ERR_VERIFY, e);
   if (memcmp(sha, s.sha, 32) == 0) return NO_FAILURE;
   LOG("the firmware modified itself, saving %u bytes", (unsigned)meta.image_len);
-  ui.step(S_SAVING_FW);
+  ui.step(S_SAVING_FW, shortName(s.name));
   f = partToStore(run, meta.image_len, d + "/app.bin", false, ui);
   if (failed(f)) return f;
   Info i = { s.srcSize, s.srcMtime };
@@ -274,23 +280,23 @@ static std::string fileName(std::string const & path, std::string const & entry)
   return s.substr(s.rfind('/') + 1);
 }
 
-// Checks that the file holds an app that fits, before anything is touched
-static Failure inspect(std::string const & path, std::string const & entry, uint32_t & start, uint32_t & len) {
+// Checks that the file holds an app that fits in the partition, before anything is touched
+static Failure inspect(std::string const & path, std::string const & entry, uint32_t & start, uint32_t & len,
+                       const esp_partition_t * p = slot0()) {
   BinFile f;
   if (!f.open(path, entry)) return fail(S_ERR_MISSING, fileName(path, entry));
   start = appOffset(f);
   len = imageLength(f, start);
   if (!len) return fail(S_ERR_IMAGE, fileName(path, entry));
-  if (len > slot0()->size)
-    return fail(S_ERR_TOO_BIG, std::to_string(len / 1024) + " KB > " + std::to_string(slot0()->size / 1024) + " KB");
+  if (len > p->size)
+    return fail(S_ERR_TOO_BIG, std::to_string(len / 1024) + " KB > " + std::to_string(p->size / 1024) + " KB");
   return NO_FAILURE;
 }
 
 static Failure flashApp(std::string const & path, std::string const & entry, uint32_t start, uint32_t len,
-                        SwapUi & ui) {
+                        SwapUi & ui, const esp_partition_t * p = slot0()) {
   BinFile f;
   if (!f.open(path, entry)) return fail(S_ERR_READ, fileName(path, entry));
-  const esp_partition_t * p = slot0();
   int64_t t = nowMs();
   // read forwards only: a zip entry is decompressed once
   Reader source = [&f, start](uint32_t o, uint8_t * d, uint32_t n) { return f.read(start + o, d, n); };
@@ -403,17 +409,19 @@ Failure launch(Version const & version, SwapUi & ui, int videoMode) {
   std::string const & name = version.id;
   int64_t started = nowMs();
   LOG("boot %s", name.c_str());
-  ui.step(S_WAIT);  // checks and card access below take a moment
+  ui.step(S_WAIT, shortName(name));  // checks and card access below take a moment
   Info src;
   if (!srcInfo(version.path, src)) return fail(S_ERR_MISSING, name);
   version.compat = -1;  // read again: the file may have been replaced
   if (!isCompatible(version)) return fail(S_ERR_COMPAT, std::string("SPIFFS"));
+  if (problem(version) == PROBLEM_PSRAM) return fail(S_ERR_PSRAM, shortName(name));
   uint32_t start, len;
   Failure f = inspect(version.path, version.entry, start, len);
   if (failed(f)) return f;
 
   State s; bool have = readLoaded(s);
   if (have && name == s.name && src.srcSize == s.srcSize && src.srcMtime == s.srcMtime) {
+    ui.step(S_STARTING, shortName(name));  // already in the emulator slot
     if (videoMode >= 0 && !syncVideo(version, videoMode)) ui.notice(S_VIDEO_SYNC_FAIL);
     startFirmware();
   }
@@ -436,7 +444,7 @@ Failure launch(Version const & version, SwapUi & ui, int videoMode) {
     Found other = storeFind(dataDir(last) + "/nvs.bin", nvsSize, from, fromSum);
     if ((other == FOUND_CURRENT || other == FOUND_PREVIOUS) && ui.confirmCopy(last)) {
       makeDataDir(name);
-      ui.step(S_COPYING);
+      ui.step(S_COPYING, std::string(ui.translate(S_FROM)) + " " + shortName(last));
       f = fileToStore(from, fromSum.size, nvs, ui);
       if (failed(f)) return f;
       found = storeFind(nvs, nvsSize, chosen, sum);
@@ -483,10 +491,14 @@ Failure launch(Version const & version, SwapUi & ui, int videoMode) {
   esp_err_t e = writeState(n);
   if (e != ESP_OK) return fail(S_ERR_FLASH, e);
   LOG("flashing %u KB from %s%s%s", (unsigned)(len / 1024), path.c_str(), entry.empty() ? "" : " : ", entry.c_str());
-  ui.step(S_FLASHING);
+  // what is flashed, and from where: a zip, or the copy saved after the emulator updated itself
+  std::string source = shortName(name);
+  if (path != version.path) source += std::string(" (") + ui.translate(S_SAVED_COPY) + ")";
+  else if (!entry.empty()) source += std::string(", ") + ui.translate(S_FROM) + " " + fileName(path, "");
+  ui.step(S_FLASHING, source);
   f = flashApp(path, entry, start, len, ui);
   if (failed(f)) return f;
-  ui.step(S_RESTORING);
+  ui.step(chosen.empty() ? S_SETTINGS_EMPTY : S_RESTORING, shortName(name));
   f = restoreNvs(chosen, sum, ui);
   if (failed(f)) return f;
   if (videoMode >= 0 && !syncVideo(version, videoMode)) ui.notice(S_VIDEO_SYNC_FAIL);
@@ -497,6 +509,76 @@ Failure launch(Version const & version, SwapUi & ui, int videoMode) {
   if (e == ESP_OK) e = esp_ota_set_boot_partition(slot0());
   if (e != ESP_OK) return fail(S_ERR_FLASH, e);
   LOG("starting %s, swap took %d ms", name.c_str(), (int)(nowMs() - started));
+  ui.step(S_STARTING, shortName(name));
   startFirmware();
   return NO_FAILURE;
+}
+
+// The network app (network/) lives in esp1, which is also where an emulator writes its own updates.
+// While the network app runs, otadata points to it.
+
+static bool isNetworkApp(const esp_partition_t * p, esp_app_desc_t & d) {
+  return esp_ota_get_partition_description(p, &d) == ESP_OK && strcmp(d.project_name, NETWORK_PROJECT) == 0;
+}
+
+void repairBoot() {
+  const esp_partition_t * boot = esp_ota_get_boot_partition();
+  esp_app_desc_t d;
+  if (!boot || boot->subtype != ESP_PARTITION_SUBTYPE_APP_OTA_1 || !isNetworkApp(boot, d)) return;
+  esp_err_t e = esp_ota_set_boot_partition(slot0());
+  // no valid emulator: the loader is the boot partition, as after flashing it from USB
+  if (e != ESP_OK) e = esp_ota_set_boot_partition(part(ESP_PARTITION_TYPE_APP, ESP_PARTITION_SUBTYPE_APP_FACTORY, nullptr));
+  LOG("boot partition back from the network app: %s", errName(e).c_str());
+}
+
+static bool sameBuild(esp_app_desc_t const & a, esp_app_desc_t const & b) {
+  return strcmp(a.version, b.version) == 0 && memcmp(a.app_elf_sha256, b.app_elf_sha256, 32) == 0;
+}
+
+Failure startNetwork(SwapUi & ui) {
+  ui.step(S_NET_START);
+  const esp_partition_t * p = slot1();
+  esp_app_desc_t installed, file;
+  bool have = isNetworkApp(p, installed);
+  // the description of an app follows its image header and first segment header
+  uint32_t start = 0, len = 0;
+  bool onCard = false;
+  {
+    BinFile f;
+    onCard = f.open(NETWORK_BIN) && f.read(32, &file, sizeof(file)) && file.magic_word == ESP_APP_DESC_MAGIC_WORD &&
+             strcmp(file.project_name, NETWORK_PROJECT) == 0;
+  }
+  if (onCard) {
+    Failure f = inspect(NETWORK_BIN, "", start, len, p);
+    if (failed(f)) return f;
+  }
+  LOG("network app: installed %s, on the card %s", have ? installed.version : "none", onCard ? file.version : "none");
+  if (!have && !onCard) return fail(S_ERR_NETWORK, std::string(NETWORK_BIN).substr(sizeof(SD_ROOT) - 1));
+  bool install = !have || (onCard && !sameBuild(installed, file));
+
+  // an emulator that updated itself runs from esp1: its settings and image are saved first, and it
+  // is no longer the loaded one, so booting it again flashes the saved image into esp0
+  State s;
+  const esp_partition_t * boot = esp_ota_get_boot_partition();
+  if (install && boot && boot->subtype == ESP_PARTITION_SUBTYPE_APP_OTA_1 && readLoaded(s)) {
+    Failure f = saveCurrent(s, ui);
+    if (failed(f)) return f;
+    esp_err_t e = esp_partition_erase_range(statePart(), 0, BLK);
+    if (e != ESP_OK) return fail(S_ERR_FLASH, e);
+    LOG("%s ran from esp1: saved, no longer loaded", s.name);
+  }
+
+  esp_err_t e = ESP_FAIL;
+  if (!install) e = esp_ota_set_boot_partition(p);  // checks the image
+  if (e != ESP_OK && onCard) {
+    LOG("installing the network app %s, %u KB", file.version, (unsigned)(len / 1024));
+    ui.step(S_NET_INSTALL, have ? std::string(installed.version) + " > " + file.version : std::string(file.version));
+    Failure f = flashApp(NETWORK_BIN, "", start, len, ui, p);
+    if (failed(f)) return f;
+    e = esp_ota_set_boot_partition(p);
+  }
+  if (e != ESP_OK) return fail(S_ERR_VERIFY, e);
+  LOG("starting the network app");
+  ui.step(S_NET_START, std::string("v") + (install ? file.version : installed.version));
+  startFirmware();
 }

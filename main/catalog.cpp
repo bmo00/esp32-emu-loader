@@ -78,6 +78,15 @@ bool releaseBefore(std::string const & version, const char * ref) {
   return !v.release.empty() && v.release < parseVersion(ref).release;
 }
 
+bool versionBefore(std::string const & version, const char * ref) {
+  Key v = parseVersion(version), r = parseVersion(ref);
+  if (v.release.empty()) return false;
+  if (v.release != r.release) return v.release < r.release;
+  if (v.stage != r.stage) return v.stage < r.stage;
+  if (v.pre != r.pre) return v.pre < r.pre;
+  return v.hotfix < r.hotfix;
+}
+
 bool sameReleaseLine(std::string const & a, std::string const & b) {
   std::vector<unsigned long> x = parseVersion(a).release, y = parseVersion(b).release;
   if (x.size() < 2 || y.size() < 2) return false;
@@ -133,6 +142,16 @@ bool isCompatible(Version const & v) {
   return v.compat;
 }
 
+HostBoard hostBoard;
+
+Problem problem(Version const & v) {
+  if (!isCompatible(v)) return PROBLEM_LAYOUT;
+  if (v.features < 0) return PROBLEM_NONE;  // not read yet
+  if ((v.features & FEATURE_NEEDS_PSRAM) && hostBoard.psramKB == 0) return PROBLEM_PSRAM;
+  if (hostBoard.espectrumPlus && !(v.features & FEATURE_MCP_KEYBOARD)) return PROBLEM_KEYBOARD;
+  return PROBLEM_NONE;
+}
+
 // one line per file: "0 <path>" or "1 <path>"
 static void loadCompatCache(std::vector<Emulator> & list) {
   FILE * f = fopen(CACHE, "rb");
@@ -178,7 +197,7 @@ static void addVersion(Emulator & m, std::string const & path, std::string const
   for (auto const & v : m.versions)
     if (strcasecmp(v.id.c_str(), id.c_str()) == 0) return;
   m.versions.push_back({ id, version, path, (signed char) parseVersion(version).stage,
-                         (signed char) (readable ? -1 : 0), CHECK_PENDING, nullptr, entry });
+                         (signed char) (readable ? -1 : 0), CHECK_PENDING, nullptr, entry, -1 });
 }
 
 static void addFile(Emulator & m, std::string const & path, std::string const & name) {
@@ -209,7 +228,7 @@ static void scanDir(Emulator & m, std::string const & dir, int depth) {
 
 int defaultVersion(Emulator const & e) {
   for (int i = 0; i < (int)e.versions.size(); ++i)
-    if (e.versions[i].stage == STAGE_STABLE && isCompatible(e.versions[i])) return i;
+    if (e.versions[i].stage == STAGE_STABLE && bootable(e.versions[i])) return i;
   return 0;
 }
 

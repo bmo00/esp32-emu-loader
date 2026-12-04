@@ -11,11 +11,14 @@ struct ZipEntry {
   std::string name;    // full name inside the zip
   uint16_t method;     // 0 stored, 8 deflate
   uint16_t flags;
-  uint32_t compressed, size, localHeader;
+  uint32_t compressed, size, localHeader, crc;
 };
 
 // Entries of a zip, from its central directory. False if it is not a zip that can be read.
 bool zipEntries(std::string const & path, std::vector<ZipEntry> & entries);
+// Offset of the end of central directory record (searched backwards in small pieces, so it needs
+// little memory), -1 if there is none. The record is copied to eocd.
+long zipEnd(FILE * f, long size, uint8_t eocd[22]);
 // True for the entries the loader can read: stored or deflate, not encrypted
 bool zipSupported(ZipEntry const & e);
 
