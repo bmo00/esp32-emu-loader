@@ -1,0 +1,10 @@
+key,type,encoding,value
+espectrum,namespace,,
+videomode,data,u8,2
+CenterH,data,i8,-3
+arch,data,string,128K
+big,data,u32,4000000000
+neg,data,i64,-5
+cpcesp,namespace,,
+PS2Dev2,data,u8,1
+pairs,data,hex2bin,<3000 bytes of 0xab, hex2bin>

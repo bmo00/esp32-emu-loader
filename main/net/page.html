@@ -1,0 +1,3724 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ESP32 Emu Loader</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font:
+          15px system-ui,
+          sans-serif;
+        background: #111;
+        color: #ddd;
+      }
+      a {
+        color: #0ff;
+      }
+      button,
+      select,
+      input {
+        font: inherit;
+      }
+      :focus-visible {
+        outline: 2px solid #ff0;
+        outline-offset: 2px;
+      }
+      header {
+        background: #000;
+        padding: 8px 14px 6px;
+        border-bottom: 4px solid;
+        border-image: linear-gradient(90deg, #f00 25%, #ff0 25% 50%, #0f0 50% 75%, #0ff 75%) 1;
+      }
+      header .top {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+      }
+      header b {
+        color: #fa0;
+        font-size: 18px;
+        flex: 1;
+      }
+      #ver {
+        color: #9a9a9a;
+        font-size: 13px;
+      }
+      #status {
+        color: #9a9a9a;
+        font-size: 13px;
+        margin-top: 4px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 14px;
+      }
+      #status .dot {
+        color: #0f0;
+      }
+      #status .ap {
+        color: #fa0;
+      }
+      #banner {
+        background: #520;
+        color: #fc8;
+        padding: 8px 14px;
+        display: none;
+      }
+      #banner.on {
+        display: block;
+      }
+      nav.tabs {
+        display: flex;
+        max-width: 900px;
+        margin: 10px auto 0;
+        padding: 0 12px;
+        gap: 4px;
+      }
+      nav.tabs button {
+        flex: 1;
+        max-width: 200px;
+        background: #1b1b1b;
+        color: #aaa;
+        border: 1px solid #333;
+        border-bottom: 0;
+        padding: 10px;
+        cursor: pointer;
+        min-height: 44px;
+      }
+      nav.tabs button.on {
+        background: #002;
+        color: #0ff;
+        border-color: #0ff;
+      }
+      .badge {
+        display: inline-block;
+        background: #0a0;
+        color: #000;
+        border-radius: 9px;
+        padding: 0 6px;
+        font-size: 12px;
+        margin-left: 4px;
+      }
+      main {
+        max-width: 900px;
+        margin: auto;
+        padding: 12px;
+        border-top: 1px solid #0ff;
+      }
+      section[hidden] {
+        display: none;
+      }
+      h3 {
+        color: #fa0;
+        font-weight: normal;
+        margin: 18px 0 8px;
+      }
+      h4 {
+        color: #0ff;
+        font-weight: normal;
+        margin: 14px 0 4px;
+      }
+      .hint {
+        color: #9a9a9a;
+        font-size: 13px;
+        margin: 4px 0;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+      }
+      .btn {
+        background: #222;
+        color: #0ff;
+        border: 1px solid #0ff;
+        padding: 8px 14px;
+        cursor: pointer;
+        min-height: 40px;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+      }
+      .btn.main {
+        background: #033;
+      }
+      .btn.danger {
+        color: #f66;
+        border-color: #f66;
+      }
+      .btn:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      .link {
+        background: none;
+        border: 0;
+        color: #0ff;
+        cursor: pointer;
+        padding: 6px 8px;
+        min-height: 36px;
+        text-decoration: none;
+      }
+      .link.danger {
+        color: #f66;
+      }
+      /* every text box and list of the page alike (as in the NVS editor) */
+      select,
+      input[type='text'],
+      input[type='password'],
+      input[type='search'] {
+        box-sizing: border-box;
+        height: 26px;
+        padding: 1px 6px;
+        font: 14px monospace;
+        background: #111;
+        color: #eee;
+        border: 1px solid #333;
+      }
+      select:focus,
+      input[type='text']:focus,
+      input[type='password']:focus,
+      input[type='search']:focus {
+        border-color: #0cc;
+        outline: none;
+      }
+      #emus {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-bottom: 10px;
+      }
+      #emus button {
+        background: #1b1b1b;
+        color: #aaa;
+        border: 1px solid #444;
+        padding: 8px 12px;
+        cursor: pointer;
+        min-height: 40px;
+      }
+      #emus button.on {
+        background: #002;
+        color: #0ff;
+        border-color: #0ff;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      #logobox {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 10px;
+      }
+      #logobox canvas {
+        background: #000;
+        border: 1px solid #444;
+        image-rendering: pixelated;
+        width: 192px;
+        height: 64px;
+      }
+      #logobox .hint {
+        flex-basis: 100%;
+        margin: 0;
+      }
+      .count {
+        color: #9a9a9a;
+        font-size: 13px;
+      }
+      #drop {
+        border: 2px dashed #555;
+        padding: 14px;
+        margin: 8px 0 12px;
+        text-align: center;
+      }
+      #drop.over,
+      body.over #drop {
+        border-color: #0ff;
+        background: #012;
+      }
+      #drop .row {
+        justify-content: center;
+        margin-top: 8px;
+      }
+      .item {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        padding: 8px 4px;
+        border-bottom: 1px solid #2a2a2a;
+      }
+      .item .what {
+        flex: 1;
+        min-width: 0;
+      }
+      .item .v {
+        font-size: 16px;
+        color: #fff;
+        margin-right: 6px;
+      }
+      .item .tags {
+        display: inline-flex;
+        flex-wrap: wrap;
+        gap: 4px 10px;
+        align-items: center;
+        font-size: 13px;
+      }
+      .item .path {
+        color: #9a9a9a;
+        font-size: 12px;
+        overflow-wrap: anywhere;
+      }
+      .item .meta {
+        color: #9a9a9a;
+        font-size: 13px;
+        white-space: nowrap;
+        text-align: right;
+      }
+      .item.entry {
+        padding-left: 22px;
+      }
+      .item.zip .v {
+        color: #ddd;
+      }
+      .ok {
+        color: #5d5;
+      }
+      .known {
+        color: #fa0;
+      }
+      .bad {
+        color: #f66;
+      }
+      .dim {
+        color: #9a9a9a;
+      }
+      .cyan {
+        color: #0ff;
+      }
+      .loaded {
+        color: #5d5;
+      }
+      svg.px {
+        width: 16px;
+        height: 16px;
+        vertical-align: -3px;
+        image-rendering: pixelated;
+      }
+      .menu {
+        position: relative;
+      }
+      .menu .pop {
+        position: absolute;
+        right: 0;
+        top: 100%;
+        background: #1b1b1b;
+        border: 1px solid #444;
+        z-index: 5;
+        min-width: 150px;
+        display: none;
+      }
+      .menu.open .pop {
+        display: block;
+      }
+      .menu .pop button {
+        display: block;
+        width: 100%;
+        text-align: left;
+      }
+      .queue .q {
+        border: 1px solid #333;
+        padding: 8px;
+        margin: 6px 0;
+      }
+      .queue .q .row {
+        margin-top: 6px;
+      }
+      progress {
+        width: 100%;
+        height: 10px;
+      }
+      table.steps td {
+        padding: 2px 12px 2px 0;
+      }
+      .offer {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 12px;
+        align-items: center;
+        padding: 8px 4px;
+        border-bottom: 1px solid #2a2a2a;
+      }
+      .offer .v {
+        min-width: 70px;
+        color: #fff;
+      }
+      .offer .st {
+        min-width: 90px;
+      }
+      .offer .sp {
+        flex: 1;
+      }
+      .pre {
+        color: #fa0;
+        font-size: 12px;
+      }
+      .st-new {
+        color: #0f0;
+      }
+      .st-on_card,
+      .st-older {
+        color: #9a9a9a;
+      }
+      .st-installed {
+        color: #0ff;
+      }
+      .steps3 div {
+        margin: 3px 0;
+      }
+      .box {
+        border: 1px solid #333;
+        padding: 10px;
+        margin: 8px 0;
+      }
+      .set {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 12px;
+        align-items: center;
+        padding: 6px 0;
+        border-bottom: 1px solid #222;
+      }
+      .set label {
+        flex: 1;
+        min-width: 200px;
+      }
+      .shots {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+      .shots figure {
+        margin: 0;
+        border: 1px solid #333;
+        padding: 4px;
+        width: 170px;
+      }
+      .shots img {
+        width: 160px;
+        height: 120px;
+        image-rendering: pixelated;
+        background: #000;
+        display: block;
+      }
+      .shots figcaption {
+        font-size: 12px;
+        color: #9a9a9a;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .shots img {
+        cursor: zoom-in;
+      }
+      .shots figcaption .link {
+        margin-left: 6px;
+        text-decoration: none;
+      }
+      #shotview {
+        max-width: none;
+        width: fit-content;
+        padding: 8px;
+      }
+      #shotview img {
+        display: block;
+        width: min(960px, 90vw, 80vh * 4 / 3);
+        aspect-ratio: 4 / 3;
+        image-rendering: pixelated;
+        background: #000;
+        cursor: zoom-out;
+      }
+      #shotview .row {
+        justify-content: space-between;
+        align-items: center;
+        margin-top: 6px;
+      }
+      #shotname {
+        flex: 1;
+        color: #9a9a9a;
+      }
+      dialog {
+        background: #1b1b1b;
+        color: #ddd;
+        border: 1px solid #0ff;
+        max-width: 440px;
+        width: 92%;
+      }
+      dialog::backdrop {
+        background: #000a;
+      }
+      dialog .sub {
+        color: #9a9a9a;
+        font-size: 13px;
+        margin: 6px 0 10px;
+        overflow-wrap: anywhere;
+      }
+      dialog input,
+      dialog select {
+        width: 100%;
+        margin: 4px 0;
+      }
+      dialog .row {
+        justify-content: flex-end;
+        margin-top: 12px;
+      }
+      #toasts {
+        position: fixed;
+        bottom: 12px;
+        left: 50%;
+        transform: translateX(-50%);
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        z-index: 9;
+        width: min(92%, 480px);
+      }
+      .toast {
+        background: #033;
+        border: 1px solid #0ff;
+        padding: 8px 12px;
+      }
+      .toast.bad {
+        background: #300;
+        border-color: #f66;
+        color: #fbb;
+      }
+      footer {
+        text-align: center;
+        font-size: 13px;
+        padding: 20px;
+      }
+      .crumbs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 2px;
+        align-items: center;
+        margin: 4px 0 10px;
+        font-size: 16px;
+      }
+      .crumbs button {
+        background: none;
+        border: 0;
+        color: #0ff;
+        cursor: pointer;
+        padding: 6px 4px;
+        min-height: 36px;
+      }
+      .crumbs span {
+        color: #666;
+      }
+      .item .icon {
+        width: 22px;
+        text-align: center;
+        flex: none;
+      }
+      .fmt {
+        font-size: 12px;
+        color: #9a9a9a;
+        margin-left: 8px;
+      }
+      .fmt b {
+        font-weight: normal;
+        color: #fa0;
+      }
+      nav.subtabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-bottom: 12px;
+      }
+      nav.subtabs button {
+        background: #1b1b1b;
+        color: #aaa;
+        border: 1px solid #444;
+        padding: 8px 12px;
+        cursor: pointer;
+        min-height: 40px;
+      }
+      nav.subtabs button.on {
+        background: #002;
+        color: #0ff;
+        border-color: #0ff;
+      }
+      #logbox {
+        width: 100%;
+        height: 360px;
+        box-sizing: border-box;
+        margin-top: 8px;
+        background: #000;
+        color: #ccc;
+        border: 1px solid #444;
+        font: 12px/1.35 monospace;
+        white-space: pre;
+        overflow: auto;
+      }
+      #nvsout table {
+        border-collapse: collapse;
+        font-size: 14px;
+        margin-top: 6px;
+        width: 100%;
+      }
+      #nvsout td,
+      #nvsout th {
+        padding: 3px 8px 3px 0;
+        text-align: left;
+        vertical-align: top;
+        border-bottom: 1px solid #2a2a2a;
+        word-break: break-all;
+      }
+      #nvsout th {
+        color: #9a9a9a;
+        font-weight: normal;
+      }
+      #nvsout .added {
+        color: #0f0;
+      }
+      #nvsout .removed {
+        color: #f55;
+      }
+      .setsec {
+        color: #fa0;
+        margin: 18px 0 4px;
+        border-bottom: 1px solid #333;
+        padding-bottom: 2px;
+      }
+      #loadernotice {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        justify-content: space-between;
+        border: 1px solid #0f0;
+        background: #031;
+        color: #0f0;
+        padding: 6px 10px;
+        max-width: 876px;
+        margin: 8px auto;
+      }
+      #loadernotice[hidden] {
+        display: none;
+      }
+      #stats {
+        font: 13px/1.4 monospace;
+        background: #000;
+        border: 1px solid #fa0;
+        padding: 4px 8px;
+        margin: 0 0 10px;
+        display: inline-block;
+        min-width: 22em;
+      }
+      #stats .k {
+        color: #9a9a9a;
+      }
+      #stats .warn {
+        color: #fa0;
+      }
+      #stats .bad {
+        color: #f55;
+      }
+      #nvsout .pending {
+        color: #fa0;
+      }
+      #nvsout .pending.gone {
+        text-decoration: line-through;
+      }
+      #nvsout table.nvsedit td {
+        padding: 1px 6px 1px 0;
+        vertical-align: middle;
+      }
+      #nvsout .nvsedit input[type='text'],
+      #nvsout .nvsedit select {
+        width: 100%;
+        margin: 0;
+      }
+      #nvsout .nvsedit .bad {
+        border-color: #f55;
+        color: #f55;
+      }
+      #nvsout .nvsedit tr.edited td {
+        background: #2a2200;
+      }
+      #nvsout .nvsedit tr.gone td {
+        text-decoration: line-through;
+        color: #888;
+      }
+      #nvsout .nvsedit td.tools {
+        width: 48px;
+        white-space: nowrap;
+      }
+      #nvsout .nvsedit .icon {
+        min-height: 0;
+        margin: 0 2px 0 0;
+        padding: 0 5px;
+        font-size: 13px;
+        line-height: 18px;
+        background: none;
+        color: #999;
+        border: 1px solid #444;
+        border-radius: 3px;
+        cursor: pointer;
+      }
+      #nvsout .nvsedit .icon:hover {
+        color: #f55;
+        border-color: #f55;
+      }
+      #nvsout .nvsedit tr.new td {
+        padding-top: 6px;
+      }
+      #nvsout .nvsbar {
+        position: sticky;
+        top: 0;
+        background: #111;
+        padding: 4px 0;
+        z-index: 1;
+      }
+      #nvsout .changed {
+        color: #fa0;
+      }
+      #fmtable table {
+        border-collapse: collapse;
+        font-size: 14px;
+        margin-top: 6px;
+      }
+      #fmtable td,
+      #fmtable th {
+        padding: 4px 10px 4px 0;
+        text-align: left;
+        vertical-align: top;
+        border-bottom: 1px solid #2a2a2a;
+      }
+      #fmtable th {
+        color: #9a9a9a;
+        font-weight: normal;
+      }
+      summary {
+        cursor: pointer;
+        color: #0ff;
+        min-height: 32px;
+      }
+      .item button.name {
+        background: none;
+        border: 0;
+        color: #fff;
+        font-size: 16px;
+        cursor: pointer;
+        padding: 0;
+        text-align: left;
+        overflow-wrap: anywhere;
+      }
+      @media (max-width: 640px) {
+        .item {
+          flex-wrap: wrap;
+        }
+        .item .meta {
+          order: 3;
+          text-align: left;
+          width: 100%;
+          padding-left: 0;
+        }
+        .item .acts {
+          order: 2;
+        }
+        nav.tabs {
+          padding: 0 6px;
+        }
+        main {
+          padding: 10px 8px;
+        }
+        #search {
+          width: 100%;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="top"><b>ESP32 Emu Loader</b><span id="ver"></span></div>
+      <div id="status"></div>
+    </header>
+    <div id="banner"></div>
+    <nav class="tabs" id="tabs"></nav>
+    <div id="loadernotice" hidden></div>
+    <main>
+      <section id="p_emus">
+        <div id="emus"></div>
+        <div id="logobox">
+          <canvas id="logocv" width="96" height="32"></canvas>
+          <button class="btn" id="logoset"></button><button class="btn" id="logodel" hidden></button>
+          <input type="file" id="logopick" accept="image/*" hidden />
+          <p class="hint" id="logohint"></p>
+        </div>
+        <div id="drop">
+          <div id="t_drop"></div>
+          <div class="row">
+            <button class="btn main" id="choose"></button><label id="t_savein" for="folder"></label
+            ><select id="folder"></select>
+          </div>
+          <input type="file" id="pick" multiple accept=".bin,.upg,.zip" hidden />
+        </div>
+        <div class="queue" id="queue"></div>
+        <div class="row"><input type="search" id="search" /><span class="bad" id="space"></span></div>
+        <div id="files"></div>
+        <p class="hint" id="legend"></p>
+      </section>
+      <section id="p_sd" hidden>
+        <nav class="crumbs" id="crumbs"></nav>
+        <div class="row">
+          <button class="btn main" id="sdup"></button><button class="btn" id="sdnew"></button
+          ><input type="search" id="sdsearch" />
+        </div>
+        <input type="file" id="sdpick" multiple hidden />
+        <p class="hint" id="sdnote"></p>
+        <details class="box" id="formats">
+          <summary id="t_formats"></summary>
+          <div id="fmtable"></div>
+        </details>
+        <div class="queue" id="sdqueue"></div>
+        <div id="sdlist"></div>
+      </section>
+      <section id="p_news" hidden>
+        <h3 id="t_vtitle"></h3>
+        <p class="hint" id="t_vhint"></p>
+        <div class="row"><button class="btn main" id="vscan"></button><span class="count" id="vlast"></span></div>
+        <div id="vstate"></div>
+        <div id="vlist"></div>
+      </section>
+      <section id="p_loader" hidden>
+        <nav class="subtabs" id="subtabs"></nav>
+        <div id="l_settings">
+          <p class="hint" id="t_setnote"></p>
+          <div id="settings"></div>
+        </div>
+        <div id="l_diag" hidden>
+          <pre id="stats"></pre>
+          <div class="row">
+            <button class="btn" id="logload"></button
+            ><a class="btn" id="logdown" href="/api/log" download="loader.log"></a
+            ><button class="btn danger" id="logclear"></button>
+          </div>
+          <textarea id="logbox" readonly spellcheck="false"></textarea>
+          <h4 id="t_shots"></h4>
+          <div class="shots" id="shots"></div>
+        </div>
+        <div id="l_nvs" hidden>
+          <p class="hint" id="t_nvshint"></p>
+          <div class="row">
+            <select id="nvsa"></select
+            ><select id="nvsb"></select
+            ><button class="btn" id="nvsshow"></button><button class="btn" id="nvscmp"></button>
+          </div>
+          <div id="nvsout"></div>
+        </div>
+        <div id="l_update" hidden>
+          <div id="sysinfo"></div>
+          <div id="sysnew"></div>
+          <div class="box">
+            <div id="t_fromfile"></div>
+            <p class="hint" id="t_syshint"></p>
+            <button class="btn" id="sysbtn"></button><input type="file" id="syspick" accept=".bin" hidden />
+          </div>
+          <div id="sysstate" class="steps3"></div>
+        </div>
+      </section>
+    </main>
+    <footer><a href="https://github.com/bmo00/esp32-emu-loader">github.com/bmo00/esp32-emu-loader</a></footer>
+    <dialog id="shotview">
+      <img id="shotimg" alt="" />
+      <div class="row">
+        <span id="shotname"></span><a class="btn" id="shotdown">↓</a
+        ><button class="btn" id="shotclose" type="button">✕</button>
+      </div>
+    </dialog>
+    <dialog id="dlg">
+      <form method="dialog">
+        <div id="dq"></div>
+        <div class="sub" id="dsub"></div>
+        <div id="dfields"></div>
+        <div class="row">
+          <button class="btn" value="no" id="dno"></button><button class="btn main" value="yes" id="dyes"></button>
+        </div>
+      </form>
+    </dialog>
+    <div id="toasts" aria-live="polite"></div>
+    <script>
+      // texts: [en, es, pt, it, fr]
+      const T = {
+        emus: ['Emulators', 'Emuladores', 'Emuladores', 'Emulatori', 'Émulateurs'],
+        logoset: ['Change logo', 'Cambiar logo', 'Mudar logótipo', 'Cambia logo', 'Changer le logo'],
+        logodel: ['Remove logo', 'Quitar logo', 'Remover logótipo', 'Rimuovi logo', 'Retirer le logo'],
+        logohint: [
+          'Logo on the card of the menu: any image, fitted to 92x28 points of 64 colours. The menu shows it the next time it starts.',
+          'Logo en la tarjeta del menú: cualquier imagen, ajustada a 92x28 puntos de 64 colores. El menú lo muestra la próxima vez que arranca.',
+          'Logótipo no cartão do menu: qualquer imagem, ajustada a 92x28 pontos de 64 cores. O menu mostra-o da próxima vez que arrancar.',
+          'Logo sulla scheda del menu: qualsiasi immagine, adattata a 92x28 punti a 64 colori. Il menu lo mostra al prossimo avvio.',
+          'Logo sur la carte du menu : n\u2019importe quelle image, ajustée à 92x28 points de 64 couleurs. Le menu l\u2019affiche au prochain démarrage.',
+        ],
+        logonone: [
+          'no logo: the menu shows the name',
+          'sin logo: el menú muestra el nombre',
+          'sem logótipo: o menu mostra o nome',
+          'nessun logo: il menu mostra il nome',
+          'pas de logo : le menu affiche le nom',
+        ],
+        logosaved: ['Logo saved', 'Logo guardado', 'Logótipo guardado', 'Logo salvato', 'Logo enregistré'],
+        logoremoved: ['Logo removed', 'Logo quitado', 'Logótipo removido', 'Logo rimosso', 'Logo retiré'],
+        logobad: [
+          'That image could not be read',
+          'No se pudo leer esa imagen',
+          'Não foi possível ler essa imagem',
+          'Impossibile leggere l\u2019immagine',
+          'Impossible de lire cette image',
+        ],
+        news: ['News', 'Novedades', 'Novidades', 'Novità', 'Nouveautés'],
+        loader: ['Loader', 'Loader', 'Loader', 'Loader', 'Loader'],
+        drop: [
+          'Drop .bin, .upg or .zip files on the page',
+          'Suelta ficheros .bin, .upg o .zip en la página',
+          'Largue ficheiros .bin, .upg ou .zip na página',
+          'Trascina file .bin, .upg o .zip nella pagina',
+          'Déposez des fichiers .bin, .upg ou .zip sur la page',
+        ],
+        choose: ['Upload files', 'Subir ficheros', 'Enviar ficheiros', 'Carica file', 'Envoyer des fichiers'],
+        savein: ['into', 'en', 'em', 'in', 'dans'],
+        root: ['(no folder)', '(sin carpeta)', '(sem pasta)', '(nessuna cartella)', '(aucun dossier)'],
+        newfolder: ['New folder...', 'Carpeta nueva...', 'Pasta nova...', 'Nuova cartella...', 'Nouveau dossier...'],
+        foldername: [
+          'Name of the new folder',
+          'Nombre de la carpeta nueva',
+          'Nome da pasta nova',
+          'Nome della nuova cartella',
+          'Nom du nouveau dossier',
+        ],
+        search: ['Search', 'Buscar', 'Procurar', 'Cerca', 'Chercher'],
+        free: ['%1 free of %2', '%1 libres de %2', '%1 livres de %2', '%1 liberi su %2', '%1 libres sur %2'],
+        firstget: [
+          'Install the latest version',
+          'Instalar la última versión',
+          'Instalar a última versão',
+          'Installa l\u2019ultima versione',
+          'Installer la dernière version',
+        ],
+        empty: [
+          'No files yet: upload some, or get them in News',
+          'Aún no hay ficheros: sube alguno o descárgalos en Novedades',
+          'Ainda não há ficheiros: envie alguns ou descarregue-os em Novidades',
+          'Ancora nessun file: caricane o scaricali in Novità',
+          'Aucun fichier : envoyez-en ou récupérez-les dans Nouveautés',
+        ],
+        nomatch: ['Nothing matches', 'Nada coincide', 'Nada coincide', 'Nessun risultato', 'Aucun résultat'],
+        inzip: [
+          '%1 versions inside',
+          '%1 versiones dentro',
+          '%1 versões dentro',
+          '%1 versioni dentro',
+          '%1 versions dedans',
+        ],
+        st0: ['alpha', 'alpha', 'alpha', 'alpha', 'alpha'],
+        st1: ['beta', 'beta', 'beta', 'beta', 'bêta'],
+        st2: ['prerelease', 'prerelease', 'prerelease', 'prerelease', 'prerelease'],
+        st3: ['release candidate', 'release candidate', 'release candidate', 'release candidate', 'release candidate'],
+        st4: ['release', 'release', 'release', 'release', 'release'],
+        loaded: ['loaded', 'cargada', 'carregada', 'caricata', 'chargée'],
+        psram: ['needs PSRAM', 'necesita PSRAM', 'precisa de PSRAM', 'richiede PSRAM', 'requiert la PSRAM'],
+        fp1: [
+          'not in the database',
+          'no está en la base de datos',
+          'não está na base de dados',
+          'non è nel database',
+          'absent de la base',
+        ],
+        fp2: ['known', 'conocida', 'conhecida', 'nota', 'connue'],
+        fp3: ['verified', 'verificada', 'verificada', 'verificata', 'vérifiée'],
+        fp4: [
+          'does not match its name',
+          'no coincide con su nombre',
+          'não confere com o nome',
+          'non coincide con il nome',
+          'ne correspond pas au nom',
+        ],
+        fp0: ['not checked yet', 'sin comprobar aún', 'por verificar', 'non ancora verificata', 'pas encore vérifiée'],
+        lmarks: ['Marks:', 'Marcas:', 'Marcas:', 'Segni:', 'Marques :'],
+        lok: [
+          'official image (its fingerprint verified)',
+          'imagen oficial (huella verificada)',
+          'imagem oficial (impressão verificada)',
+          'immagine ufficiale (impronta verificata)',
+          'image officielle (empreinte vérifiée)',
+        ],
+        lknown: [
+          'known image, not confirmed as official',
+          'imagen conocida, sin confirmar que sea oficial',
+          'imagem conhecida, sem confirmar que seja oficial',
+          'immagine nota, non confermata come ufficiale',
+          'image connue, non confirmée comme officielle',
+        ],
+        lbad: [
+          'unknown, or does not match its name',
+          'desconocida, o no coincide con su nombre',
+          'desconhecida, ou não confere com o nome',
+          'sconosciuta, o non coincide con il nome',
+          'inconnue, ou ne correspond pas au nom',
+        ],
+        lwhere: [
+          'Published on:',
+          'Dónde se publica:',
+          'Onde é publicada:',
+          'Dove è pubblicata:',
+          'Où elle est publiée :',
+        ],
+        down: ['Download', 'Descargar', 'Descarregar', 'Scarica', 'Télécharger'],
+        more: ['More actions', 'Más acciones', 'Mais ações', 'Altre azioni', "Plus d'actions"],
+        ren: ['Rename or move', 'Renombrar o mover', 'Renomear ou mover', 'Rinomina o sposta', 'Renommer ou déplacer'],
+        del: ['Delete', 'Borrar', 'Apagar', 'Elimina', 'Supprimer'],
+        cancel: ['Cancel', 'Cancelar', 'Cancelar', 'Annulla', 'Annuler'],
+        close: ['Close', 'Cerrar', 'Fechar', 'Chiudi', 'Fermer'],
+        ok: ['OK', 'Aceptar', 'OK', 'OK', 'OK'],
+        newname: ['Name', 'Nombre', 'Nome', 'Nome', 'Nom'],
+        folder: ['Folder', 'Carpeta', 'Pasta', 'Cartella', 'Dossier'],
+        sure: ['Delete %1?', '¿Borrar %1?', 'Apagar %1?', 'Eliminare %1?', 'Supprimer %1 ?'],
+        sure2: [
+          'Its saved settings stay on the card.',
+          'Sus ajustes guardados se quedan en la tarjeta.',
+          'As configurações guardadas ficam no cartão.',
+          'Le impostazioni salvate restano sulla scheda.',
+          'Ses réglages sauvegardés restent sur la carte.',
+        ],
+        surezip: [
+          'Delete %1 from the zip?',
+          '¿Borrar %1 del zip?',
+          'Apagar %1 do zip?',
+          'Eliminare %1 dallo zip?',
+          'Supprimer %1 du zip ?',
+        ],
+        replace: [
+          '%1 is already there. Replace it?',
+          '%1 ya está. ¿Reemplazarlo?',
+          '%1 já existe. Substituir?',
+          '%1 esiste già. Sostituirlo?',
+          '%1 existe déjà. Le remplacer ?',
+        ],
+        replacebtn: ['Replace', 'Reemplazar', 'Substituir', 'Sostituisci', 'Remplacer'],
+        saved: ['%1 saved', '%1 guardado', '%1 guardado', '%1 salvato', '%1 enregistré'],
+        deleted: ['%1 deleted', '%1 borrado', '%1 apagado', '%1 eliminato', '%1 supprimé'],
+        renamed: ['Renamed', 'Renombrado', 'Renomeado', 'Rinominato', 'Renommé'],
+        error: ['Error', 'Error', 'Erro', 'Errore', 'Erreur'],
+        checking: ['recognising...', 'reconociendo...', 'a reconhecer...', 'riconoscimento...', 'identification...'],
+        waiting: ['waiting', 'en espera', 'em espera', 'in attesa', 'en attente'],
+        unknownimg: [
+          'not in the database: a version nobody checked',
+          'no está en la base de datos: una versión que nadie ha comprobado',
+          'não está na base de dados: uma versão que ninguém verificou',
+          'non è nel database: una versione che nessuno ha verificato',
+          "absent de la base : une version que personne n'a vérifiée",
+        ],
+        otheremu: [
+          'this is %1, not %2',
+          'esto es %1, no %2',
+          'isto é %1, não %2',
+          'questo è %1, non %2',
+          "c'est %1, pas %2",
+        ],
+        sendto: ['Upload to %1', 'Subir a %1', 'Enviar para %1', 'Carica in %1', 'Envoyer dans %1'],
+        anyway: ['Upload anyway', 'Subir igualmente', 'Enviar assim', 'Carica comunque', 'Envoyer quand même'],
+        skip: ['Skip', 'Saltar', 'Saltar', 'Salta', 'Ignorer'],
+        speed: ['%1 of %2 · %3/s', '%1 de %2 · %3/s', '%1 de %2 · %3/s', '%1 di %2 · %3/s', '%1 sur %2 · %3/s'],
+        verified: [
+          'saved and checked (CRC32)',
+          'guardado y comprobado (CRC32)',
+          'guardado e verificado (CRC32)',
+          'salvato e verificato (CRC32)',
+          'enregistré et vérifié (CRC32)',
+        ],
+        net_ap: ['own network %1', 'red propia %1', 'rede própria %1', 'rete propria %1', 'réseau propre %1'],
+        loadedst: ['loaded: %1', 'cargado: %1', 'carregado: %1', 'caricato: %1', 'chargé : %1'],
+        nothingloaded: ['nothing loaded', 'nada cargado', 'nada carregado', 'niente caricato', 'rien de chargé'],
+        lost: [
+          'The board does not answer (restarting, or out of range). Trying again...',
+          'La placa no responde (se está reiniciando o está fuera de alcance). Reintentando...',
+          'A placa não responde (a reiniciar ou fora de alcance). A tentar de novo...',
+          'La scheda non risponde (si sta riavviando o è fuori portata). Nuovo tentativo...',
+          'La carte ne répond pas (redémarrage ou hors de portée). Nouvel essai...',
+        ],
+        vtitle: ['New versions', 'Versiones nuevas', 'Versões novas', 'Nuove versioni', 'Nouvelles versions'],
+        vhint: [
+          'Releases of the loader and the emulators on GitHub, and the versions of the web installers of the emulators (both set in loader.ini), downloaded and checked by the board.',
+          'Releases del loader y de los emuladores en GitHub, y las versiones de los instaladores web de los emuladores (todo se fija en loader.ini), descargadas y comprobadas por la placa.',
+          'Releases do loader e dos emuladores no GitHub, e as versões dos instaladores web dos emuladores (tudo se define no loader.ini), descarregadas e verificadas pela placa.',
+          'Release del loader e degli emulatori su GitHub, e le versioni degli installer web degli emulatori (tutto si imposta in loader.ini), scaricate e verificate dalla scheda.',
+          'Releases du loader et des émulateurs sur GitHub, et les versions des installateurs web des émulateurs (le tout défini dans loader.ini), téléchargées et vérifiées par la carte.',
+        ],
+        vscan: ['Look for versions', 'Buscar versiones', 'Procurar versões', 'Cerca versioni', 'Chercher des versions'],
+        vall: [
+          'Get the %1 new ones',
+          'Descargar las %1 nuevas',
+          'Descarregar as %1 novas',
+          'Scarica le %1 nuove',
+          'Récupérer les %1 nouvelles',
+        ],
+        vnever: [
+          'Not searched yet',
+          'Aún no se ha buscado',
+          'Ainda não procurado',
+          'Non ancora cercato',
+          'Pas encore cherché',
+        ],
+        vlast: ['%1 new of %2', '%1 nuevas de %2', '%1 novas de %2', '%1 nuove su %2', '%1 nouvelles sur %2'],
+        vsearching: ['Looking...', 'Buscando...', 'A procurar...', 'Ricerca...', 'Recherche...'],
+        vclock: [
+          'Syncing the clock (HTTPS)',
+          'Sincronizando el reloj (HTTPS)',
+          'A sincronizar o relógio (HTTPS)',
+          'Sincronizzazione orologio (HTTPS)',
+          'Synchro de l\u2019horloge (HTTPS)',
+        ],
+        vwaiting: ['waiting', 'en espera', 'em espera', 'in attesa', 'en attente'],
+        vconnecting: ['connecting...', 'conectando...', 'a ligar...', 'connessione...', 'connexion...'],
+        vreceiving: ['receiving %1', 'recibiendo %1', 'a receber %1', 'ricezione %1', 'réception %1'],
+        vfound: [
+          '%1 versions, %2 new',
+          '%1 versiones, %2 nuevas',
+          '%1 versões, %2 novas',
+          '%1 versioni, %2 nuove',
+          '%1 versions, %2 nouvelles',
+        ],
+        vnothing: [
+          '%1 versions, none new',
+          '%1 versiones, ninguna nueva',
+          '%1 versões, nenhuma nova',
+          '%1 versioni, nessuna nuova',
+          '%1 versions, aucune nouvelle',
+        ],
+        verr: ['error', 'error', 'erro', 'errore', 'erreur'],
+        vnone: [
+          'No versions found',
+          'No se encontraron versiones',
+          'Nenhuma versão encontrada',
+          'Nessuna versione trovata',
+          'Aucune version trouvée',
+        ],
+        vget: ['Download', 'Descargar', 'Descarregar', 'Scarica', 'Télécharger'],
+        vagain: ['Download again', 'Descargar de nuevo', 'Descarregar de novo', 'Scarica di nuovo', 'Retélécharger'],
+        vinstall: ['Install', 'Instalar', 'Instalar', 'Installa', 'Installer'],
+        notes: ['notes', 'notas', 'notas', 'note', 'notes'],
+        v_new: ['new', 'nueva', 'nova', 'nuova', 'nouvelle'],
+        v_on_card: ['on the card', 'en la tarjeta', 'no cartão', 'sulla scheda', 'sur la carte'],
+        v_installed: ['installed', 'instalada', 'instalada', 'installata', 'installée'],
+        v_older: ['older', 'anterior', 'anterior', 'precedente', 'plus ancienne'],
+        getting: [
+          'Downloading %1...',
+          'Descargando %1...',
+          'A descarregar %1...',
+          'Download di %1...',
+          'Téléchargement de %1...',
+        ],
+        e_sha256: [
+          'the file does not match its SHA-256 on GitHub',
+          'el fichero no coincide con su SHA-256 de GitHub',
+          'o ficheiro não confere com o SHA-256 do GitHub',
+          'il file non coincide con lo SHA-256 di GitHub',
+          'le fichier ne correspond pas à son SHA-256 sur GitHub',
+        ],
+        e_download: [
+          'download failed',
+          'la descarga falló',
+          'a descarga falhou',
+          'download non riuscito',
+          'échec du téléchargement',
+        ],
+        sys: ['Loader', 'Loader', 'Loader', 'Loader', 'Loader'],
+        sysinfo: ['Loader %1 on %2', 'Loader %1 en %2', 'Loader %1 em %2', 'Loader %1 su %2', 'Loader %1 sur %2'],
+        unknownboard: [
+          'an unknown board',
+          'una placa desconocida',
+          'uma placa desconhecida',
+          'una scheda sconosciuta',
+          'une carte inconnue',
+        ],
+        sysnew: [
+          'A new version of the loader was found: %1',
+          'Se ha encontrado una nueva versión del loader: %1',
+          'Foi encontrada uma nova versão do loader: %1',
+          'È stata trovata una nuova versione del loader: %1',
+          'Une nouvelle version du loader a été trouvée : %1',
+        ],
+        fromfile: [
+          'Update from a file',
+          'Actualizar desde un fichero',
+          'Atualizar a partir de um ficheiro',
+          'Aggiorna da un file',
+          'Mettre à jour depuis un fichier',
+        ],
+        syshint: [
+          'loader-<version>.bin, from the releases',
+          'loader-<versión>.bin, de las releases',
+          'loader-<versão>.bin, das releases',
+          'loader-<versione>.bin, dalle release',
+          'loader-<version>.bin, des releases',
+        ],
+        sysbtn: [
+          'Choose file...',
+          'Elegir fichero...',
+          'Escolher ficheiro...',
+          'Scegli file...',
+          'Choisir un fichier...',
+        ],
+        notapp: [
+          'not an image of the loader',
+          'no es una imagen del loader',
+          'não é uma imagem do loader',
+          "non è un'immagine del loader",
+          "ce n'est pas une image du loader",
+        ],
+        q_loader: [
+          'Update the loader from %1 to %2?',
+          '¿Actualizar el loader de %1 a %2?',
+          'Atualizar o loader de %1 para %2?',
+          'Aggiornare il loader da %1 a %2?',
+          'Mettre à jour le loader de %1 à %2 ?',
+        ],
+        q_loader2: [
+          'The board restarts twice and comes back in about a minute. Do not switch it off.',
+          'La placa se reinicia dos veces y vuelve en un minuto más o menos. No la apagues.',
+          'A placa reinicia duas vezes e volta em cerca de um minuto. Não a desligue.',
+          'La scheda si riavvia due volte e torna in circa un minuto. Non spegnerla.',
+          "La carte redémarre deux fois et revient en une minute environ. Ne l'éteignez pas.",
+        ],
+        s1: [
+          'Sent and checked',
+          'Enviado y comprobado',
+          'Enviado e verificado',
+          'Inviato e verificato',
+          'Envoyé et vérifié',
+        ],
+        s2: [
+          'Installing: the board restarts (about a minute, do not switch it off)',
+          'Instalando: la placa se reinicia (un minuto más o menos, no la apagues)',
+          'A instalar: a placa reinicia (cerca de um minuto, não a desligue)',
+          'Installazione: la scheda si riavvia (circa un minuto, non spegnerla)',
+          "Installation : la carte redémarre (une minute environ, ne l'éteignez pas)",
+        ],
+        s3: [
+          'Loader %1 installed',
+          'Loader %1 instalado',
+          'Loader %1 instalado',
+          'Loader %1 installato',
+          'Loader %1 installé',
+        ],
+        s4: [
+          'The board did not come back: look at its screen',
+          'La placa no ha vuelto: mira su pantalla',
+          'A placa não voltou: veja o ecrã dela',
+          'La scheda non è tornata: guarda il suo schermo',
+          "La carte n'est pas revenue : regardez son écran",
+        ],
+        e_project: [
+          'not a loader of this project',
+          'no es un loader de este proyecto',
+          'não é um loader deste projeto',
+          'non è un loader di questo progetto',
+          'pas un loader de ce projet',
+        ],
+        settings: ['Settings', 'Ajustes', 'Definições', 'Impostazioni', 'Réglages'],
+        setnote: [
+          'Saved in loader.ini; the menu uses them at its next start. The network is changed on the board (N).',
+          'Se guardan en loader.ini; el menú los usa en su próximo arranque. La red se cambia en la placa (N).',
+          'Guardadas no loader.ini; o menu usa-as no próximo arranque. A rede muda-se na placa (N).',
+          'Salvate in loader.ini; il menu le usa al prossimo avvio. La rete si cambia sulla scheda (N).',
+          'Enregistrés dans loader.ini ; le menu les utilise au prochain démarrage. Le réseau se change sur la carte (N).',
+        ],
+        s_language: ['Language', 'Idioma', 'Idioma', 'Lingua', 'Langue'],
+        s_autoboot: [
+          'Auto boot',
+          'Arranque automático',
+          'Arranque automático',
+          'Avvio automatico',
+          'Démarrage automatique',
+        ],
+        s_screensaver: ['Screen saver', 'Salvapantallas', 'Proteção de ecrã', 'Salvaschermo', 'Économiseur d’écran'],
+        s_scan_seconds: [
+          'Seconds on each mode (video search)',
+          'Segundos por modo (búsqueda de vídeo)',
+          'Segundos por modo (procura de vídeo)',
+          'Secondi per modalità (ricerca video)',
+          'Secondes par mode (recherche vidéo)',
+        ],
+        s_verify: [
+          'Verify firmwares (SHA-256 fingerprint)',
+          'Verificar firmwares (huella SHA-256)',
+          'Verificar firmwares (impressão SHA-256)',
+          'Verifica firmware (impronta SHA-256)',
+          'Vérifier les firmwares (empreinte SHA-256)',
+        ],
+        s_video_sync: [
+          'Apply the video mode to the emulators',
+          'Aplicar el modo de vídeo a los emuladores',
+          'Aplicar o modo de vídeo aos emuladores',
+          'Applica la modalità video agli emulatori',
+          'Appliquer le mode vidéo aux émulateurs',
+        ],
+        s_joystick_sync: [
+          'Turn on the DB9 adapter in the emulators',
+          'Activar el adaptador DB9 en emuladores',
+          'Ativar o adaptador DB9 nos emuladores',
+          'Attiva l\u2019adattatore DB9 negli emulatori',
+          'Activer l\u2019adaptateur DB9 des émulateurs',
+        ],
+        s_reset_button_off: [
+          'Turn off the hardware reset button of the next emulator booted that has it (once)',
+          'Desactivar el botón de reset por hardware del próximo emulador que lo tenga (una vez)',
+          'Desativar o botão de reset por hardware do próximo emulador que o tenha (uma vez)',
+          'Disattiva il pulsante di reset hardware del prossimo emulatore che lo ha (una volta)',
+          'Désactiver le bouton reset matériel du prochain émulateur qui l\u2019a (une fois)',
+        ],
+        s_csync: [
+          'Composite sync in the CRT modes (SCART cables that need it), also in the emulators',
+          'Sincronismo compuesto en los modos CRT (cables de euroconector que lo necesitan), también en los emuladores',
+          'Sincronismo composto nos modos CRT (cabos SCART que o precisam), também nos emuladores',
+          'Sincronismo composito nelle modalità CRT (cavi SCART che lo richiedono), anche negli emulatori',
+          'Synchro composite dans les modes CRT (câbles péritel qui en ont besoin), aussi dans les émulateurs',
+        ],
+        s_easter_eggs: [
+          'Unlock the easter eggs of the emulators (ESPectrum 1.5 on, CPCESP 1.0 on)',
+          'Desbloquear los easter eggs de los emuladores (ESPectrum 1.5 y CPCESP 1.0 en adelante)',
+          'Desbloquear os easter eggs dos emuladores (ESPectrum 1.5 e CPCESP 1.0 em diante)',
+          'Sblocca gli easter egg degli emulatori (ESPectrum 1.5 e CPCESP 1.0 in poi)',
+          'Débloquer les easter eggs des émulateurs (ESPectrum 1.5 et CPCESP 1.0 et suivants)',
+        ],
+        s_loader_offer: [
+          'Look for a new version of the loader when the WiFi mode starts (quick)',
+          'Buscar una versión nueva del loader al entrar en el modo WiFi (rápido)',
+          'Procurar uma versão nova do loader ao entrar no modo WiFi (rápido)',
+          'Cerca una nuova versione del loader all\u2019avvio della modalità WiFi (rapido)',
+          'Chercher une nouvelle version du loader au démarrage du mode WiFi (rapide)',
+        ],
+        s_start_msg_off: [
+          'ESPectrum without its start message and countdown (1.2 on)',
+          'ESPectrum sin su mensaje de inicio ni la cuenta atrás (desde la 1.2)',
+          'ESPectrum sem a mensagem inicial nem a contagem decrescente (desde a 1.2)',
+          'ESPectrum senza il messaggio iniziale né il conto alla rovescia (dalla 1.2)',
+          'ESPectrum sans son message de démarrage ni le compte à rebours (depuis la 1.2)',
+        ],
+        s_bluetooth: [
+          'Bluetooth in the menu (boards with PSRAM)',
+          'Bluetooth en el menú (placas con PSRAM)',
+          'Bluetooth no menu (placas com PSRAM)',
+          'Bluetooth nel menu (schede con PSRAM)',
+          'Bluetooth dans le menu (cartes avec PSRAM)',
+        ],
+        s_bluetooth_share: [
+          'Share the Bluetooth pairings with the emulators (ESPectrum 1.5, MSPX 0.1)',
+          'Compartir los emparejamientos Bluetooth con los emuladores (ESPectrum 1.5, MSPX 0.1)',
+          'Partilhar os emparelhamentos Bluetooth com os emuladores (ESPectrum 1.5, MSPX 0.1)',
+          'Condividi le associazioni Bluetooth con gli emulatori (ESPectrum 1.5, MSPX 0.1)',
+          'Partager les associations Bluetooth avec les émulateurs (ESPectrum 1.5, MSPX 0.1)',
+        ],
+        s_log: [
+          'Write the log file (/loader.log)',
+          'Escribir el fichero de log (/loader.log)',
+          'Escrever o ficheiro de log (/loader.log)',
+          'Scrivi il file di log (/loader.log)',
+          'Écrire le journal (/loader.log)',
+        ],
+        s_prereleases: [
+          'Include test versions (of the loader and of the emulators)',
+          'Incluir versiones de prueba (del loader y de los emuladores)',
+          'Incluir versões de teste (do loader e dos emuladores)',
+          'Includi versioni di prova (del loader e degli emulatori)',
+          'Inclure les versions de test (du loader et des émulateurs)',
+        ],
+        s_update_check: [
+          'Look for new versions of the emulators too when the WiFi mode starts',
+          'Buscar también versiones nuevas de los emuladores al entrar en el modo WiFi',
+          'Procurar também versões novas dos emuladores ao entrar no modo WiFi',
+          'Cerca anche nuove versioni degli emulatori all\u2019avvio della modalità WiFi',
+          'Chercher aussi de nouvelles versions des émulateurs au démarrage du mode WiFi',
+        ],
+        sec_general: ['General', 'General', 'Geral', 'Generale', 'Général'],
+        sec_video: ['Video', 'Vídeo', 'Vídeo', 'Video', 'Vidéo'],
+        sec_emulators: ['Emulators', 'Emuladores', 'Emuladores', 'Emulatori', 'Émulateurs'],
+        sec_bluetooth: ['Bluetooth', 'Bluetooth', 'Bluetooth', 'Bluetooth', 'Bluetooth'],
+        sec_updates: [
+          'Updates (GitHub)',
+          'Actualizaciones (GitHub)',
+          'Atualizações (GitHub)',
+          'Aggiornamenti (GitHub)',
+          'Mises à jour (GitHub)',
+        ],
+        off: ['off', 'no', 'não', 'no', 'non'],
+        setsaved: [
+          'Settings saved',
+          'Ajustes guardados',
+          'Definições guardadas',
+          'Impostazioni salvate',
+          'Réglages enregistrés',
+        ],
+        boot: ['Boot it', 'Arrancar', 'Arrancar', 'Avvia', 'Démarrer'],
+        flash: [
+          'Flash it, stay in WiFi',
+          'Flashear y seguir en WiFi',
+          'Gravar e continuar em WiFi',
+          'Scrivi e resta in WiFi',
+          'Flasher et rester en WiFi',
+        ],
+        q_boot: [
+          'Boot %1 on the board?',
+          '¿Arrancar %1 en la placa?',
+          'Arrancar %1 na placa?',
+          'Avviare %1 sulla scheda?',
+          'Démarrer %1 sur la carte ?',
+        ],
+        q_boot2: [
+          'The board leaves the WiFi mode, flashes it if it is not loaded and starts it; this page stops answering. The settings of the last version of the emulator are copied if this one has none. To come back: reset and W.',
+          'La placa sale del modo WiFi, la flashea si no está cargada y la arranca; esta página deja de responder. Si no tiene ajustes, se copian los de la última versión del emulador. Para volver: reset y W.',
+          'A placa sai do modo WiFi, grava-a se não estiver carregada e arranca-a; esta página deixa de responder. Se não tiver configurações, copiam-se as da última versão do emulador. Para voltar: reset e W.',
+          'La scheda esce dalla modalità WiFi, la scrive se non è caricata e la avvia; questa pagina smette di rispondere. Se non ha impostazioni, si copiano quelle dell\u2019ultima versione dell\u2019emulatore. Per tornare: reset e W.',
+          "La carte quitte le mode WiFi, la flashe si elle n'est pas chargée et la démarre ; cette page ne répond plus. Sans réglages, ceux de la dernière version de l'émulateur sont copiés. Pour revenir : reset puis W.",
+        ],
+        q_flash: [
+          'Flash %1 and come back?',
+          '¿Flashear %1 y volver?',
+          'Gravar %1 e voltar?',
+          'Scrivere %1 e tornare?',
+          'Flasher %1 et revenir ?',
+        ],
+        q_flash2: [
+          'The board goes to its menu, flashes it and comes back to the WiFi mode, in about a minute. It is started next time the menu boots it.',
+          'La placa va a su menú, la flashea y vuelve al modo WiFi, en un minuto más o menos. Arrancará la próxima vez que el menú la arranque.',
+          'A placa vai ao menu, grava-a e volta ao modo WiFi, em cerca de um minuto. Arranca da próxima vez que o menu a arrancar.',
+          'La scheda va al suo menu, la scrive e torna in modalità WiFi, in circa un minuto. Si avvierà la prossima volta che il menu la avvia.',
+          'La carte va à son menu, la flashe et revient au mode WiFi, en une minute environ. Elle démarrera la prochaine fois que le menu la lancera.',
+        ],
+        booting: [
+          '%1 is starting on the board: this page is no longer served. To come back: reset the board and press W.',
+          '%1 está arrancando en la placa: esta página ya no se sirve. Para volver: reinicia la placa y pulsa W.',
+          '%1 está a arrancar na placa: esta página já não é servida. Para voltar: reinicie a placa e prima W.',
+          '%1 si sta avviando sulla scheda: questa pagina non è più servita. Per tornare: riavvia la scheda e premi W.',
+          "%1 démarre sur la carte : cette page n'est plus servie. Pour revenir : redémarrez la carte et appuyez sur W.",
+        ],
+        flashing: [
+          'Flashing %1 on the board (about a minute)...',
+          'Flasheando %1 en la placa (un minuto más o menos)...',
+          'A gravar %1 na placa (cerca de um minuto)...',
+          'Scrittura di %1 sulla scheda (circa un minuto)...',
+          'Flashage de %1 sur la carte (une minute environ)...',
+        ],
+        flashed: [
+          '%1 flashed: it is the loaded one',
+          '%1 flasheada: es la cargada',
+          '%1 gravada: é a carregada',
+          '%1 scritta: è quella caricata',
+          '%1 flashée : c\u2019est la version chargée',
+        ],
+        flashfail: [
+          '%1 was not flashed: see the log',
+          '%1 no se flasheó: mira el log',
+          '%1 não foi gravada: veja o log',
+          '%1 non è stata scritta: guarda il log',
+          "%1 n'a pas été flashée : voyez le journal",
+        ],
+        logclear: ['Clear the log', 'Borrar el log', 'Apagar o log', 'Cancella il log', 'Effacer le journal'],
+        q_logclear: [
+          'Clear the log?',
+          '¿Borrar el log?',
+          'Apagar o log?',
+          'Cancellare il log?',
+          'Effacer le journal ?',
+        ],
+        logcleared: ['Log cleared', 'Log borrado', 'Log apagado', 'Log cancellato', 'Journal effacé'],
+        sd: ['SD card', 'Tarjeta SD', 'Cartão SD', 'Scheda SD', 'Carte SD'],
+        sdup: [
+          'Upload files here',
+          'Subir ficheros aquí',
+          'Enviar ficheiros para aqui',
+          'Carica file qui',
+          'Envoyer des fichiers ici',
+        ],
+        sdnew: ['New folder', 'Carpeta nueva', 'Pasta nova', 'Nuova cartella', 'Nouveau dossier'],
+        sdnote: [
+          'Everything on the card: games, programs, ROMs, as the emulators read them. Files can also be dropped on the page. /.loader holds the files of the loader: read only here (the images of the emulators are in Emulators).',
+          'Todo lo que hay en la tarjeta: juegos, programas, ROM, tal como los leen los emuladores. También se pueden soltar ficheros en la página. /.loader guarda los ficheros del loader: aquí solo se leen (las imágenes de los emuladores están en Emuladores).',
+          'Tudo o que há no cartão: jogos, programas, ROM, tal como os emuladores os leem. Também se podem largar ficheiros na página. /.loader guarda os ficheiros do loader: aqui só se leem (as imagens dos emuladores estão em Emuladores).',
+          'Tutto ciò che è sulla scheda: giochi, programmi, ROM, come li leggono gli emulatori. Si possono anche trascinare file nella pagina. /.loader contiene i file del loader: qui solo in lettura (le immagini degli emulatori sono in Emulatori).',
+          'Tout ce qui est sur la carte : jeux, programmes, ROM, tels que les émulateurs les lisent. On peut aussi déposer des fichiers sur la page. /.loader contient les fichiers du loader : lecture seule ici (les images des émulateurs sont dans Émulateurs).',
+        ],
+        q_deldir: [
+          'Delete the folder %1 and everything inside it?',
+          '¿Borrar la carpeta %1 y todo lo que contiene?',
+          'Apagar a pasta %1 e tudo o que contém?',
+          'Eliminare la cartella %1 e tutto il suo contenuto?',
+          'Supprimer le dossier %1 et tout son contenu ?',
+        ],
+        movepath: [
+          'Name, or path from the root of the card to move it',
+          'Nombre, o ruta desde la raíz de la tarjeta para moverlo',
+          'Nome, ou caminho desde a raiz do cartão para o mover',
+          'Nome, o percorso dalla radice della scheda per spostarlo',
+          'Nom, ou chemin depuis la racine de la carte pour le déplacer',
+        ],
+        folderempty: ['Empty folder', 'Carpeta vacía', 'Pasta vazia', 'Cartella vuota', 'Dossier vide'],
+        readonly: ['read only', 'solo lectura', 'só leitura', 'sola lettura', 'lecture seule'],
+        e_readonly: [
+          'the files of the loader (/.loader) are not changed here',
+          'los ficheros del loader (/.loader) no se cambian aquí',
+          'os ficheiros do loader (/.loader) não se alteram aqui',
+          'i file del loader (/.loader) non si modificano qui',
+          'les fichiers du loader (/.loader) ne se modifient pas ici',
+        ],
+        formats: [
+          'Files each emulator reads',
+          'Ficheros que lee cada emulador',
+          'Ficheiros que cada emulador lê',
+          'File letti da ogni emulatore',
+          'Fichiers lus par chaque émulateur',
+        ],
+        k_snap: ['snapshot', 'snapshot', 'snapshot', 'snapshot', 'snapshot'],
+        k_prog: ['ZX81 program', 'programa ZX81', 'programa ZX81', 'programma ZX81', 'programme ZX81'],
+        k_tape: ['tape', 'cinta', 'cassete', 'nastro', 'cassette'],
+        k_disk: ['disk', 'disco', 'disco', 'disco', 'disquette'],
+        k_rom: ['ROM', 'ROM', 'ROM', 'ROM', 'ROM'],
+        k_cart: ['cartridge', 'cartucho', 'cartucho', 'cartuccia', 'cartouche'],
+        k_hdd: [
+          'hard disk (DivIDE, DivMMC)',
+          'disco duro (DivIDE, DivMMC)',
+          'disco rígido (DivIDE, DivMMC)',
+          'disco rigido (DivIDE, DivMMC)',
+          'disque dur (DivIDE, DivMMC)',
+        ],
+        k_music: [
+          'AY music (its player; it records .vgm too)',
+          'música AY (su reproductor; también graba .vgm)',
+          'música AY (o seu leitor; também grava .vgm)',
+          'musica AY (il suo lettore; registra anche .vgm)',
+          'musique AY (son lecteur ; il enregistre aussi des .vgm)',
+        ],
+        k_poke: ['cheats (POKEs)', 'trucos (POKEs)', 'truques (POKEs)', 'trucchi (POKE)', 'astuces (POKE)'],
+        k_esp: [
+          'ESPectrum state',
+          'estado de ESPectrum',
+          'estado do ESPectrum',
+          'stato di ESPectrum',
+          'état ESPectrum',
+        ],
+        k_zip: [
+          'zip with any of them',
+          'zip con cualquiera de ellos',
+          'zip com qualquer deles',
+          'zip con uno qualsiasi',
+          'zip avec l\u2019un d\u2019eux',
+        ],
+        fmtkind: ['Kind', 'Tipo', 'Tipo', 'Tipo', 'Type'],
+        fmtext: ['Files', 'Ficheros', 'Ficheiros', 'File', 'Fichiers'],
+        fmtmspx: [
+          'MSPX: MSX cartridges (.rom, MegaROM and SCC). It uses its own C-BIOS unless an MSX BIOS (BIOS + BASIC, 32 KB) is in /.mspx/rom: msx1p.rom (PAL) or msx1n.rom (NTSC) from 0.1, msx.rom in 0.27.683.',
+          'MSPX: cartuchos MSX (.rom, MegaROM y SCC). Usa su C-BIOS salvo que haya una BIOS MSX (BIOS + BASIC, 32 KB) en /.mspx/rom: msx1p.rom (PAL) o msx1n.rom (NTSC) desde la 0.1, msx.rom en la 0.27.683.',
+          'MSPX: cartuchos MSX (.rom, MegaROM e SCC). Usa a sua C-BIOS salvo se houver uma BIOS MSX (BIOS + BASIC, 32 KB) em /.mspx/rom: msx1p.rom (PAL) ou msx1n.rom (NTSC) desde a 0.1, msx.rom na 0.27.683.',
+          'MSPX: cartucce MSX (.rom, MegaROM e SCC). Usa il suo C-BIOS se in /.mspx/rom non c\u2019è un BIOS MSX (BIOS + BASIC, 32 KB): msx1p.rom (PAL) o msx1n.rom (NTSC) dalla 0.1, msx.rom nella 0.27.683.',
+          'MSPX : cartouches MSX (.rom, MegaROM et SCC). Il utilise son C-BIOS sauf si un BIOS MSX (BIOS + BASIC, 32 Ko) est dans /.mspx/rom : msx1p.rom (PAL) ou msx1n.rom (NTSC) depuis la 0.1, msx.rom dans la 0.27.683.',
+        ],
+        diag: ['Diagnosis', 'Diagnóstico', 'Diagnóstico', 'Diagnostica', 'Diagnostic'],
+        nvs: [
+          'Settings of the emulators',
+          'Configuración de los emuladores',
+          'Configurações dos emuladores',
+          'Impostazioni degli emulatori',
+          'Réglages des émulateurs',
+        ],
+        nvshint: [
+          'What each emulator keeps in its NVS partition: the one loaded on the board, or the copy saved for each version. Compare two to see what differs, or change a value. The values of blobs (Bluetooth pairings) are not shown nor changed.',
+          'Lo que cada emulador guarda en su partición NVS: la del cargado en la placa, o la copia guardada de cada versión. Compara dos para ver qué cambia, o cambia un valor. Los valores de los blobs (emparejamientos Bluetooth) ni se muestran ni se cambian.',
+          'O que cada emulador guarda na sua partição NVS: a do carregado na placa, ou a cópia guardada de cada versão. Compare duas para ver o que muda, ou altere um valor. Os valores dos blobs (emparelhamentos Bluetooth) não são mostrados nem alterados.',
+          'Ciò che ogni emulatore conserva nella sua partizione NVS: quella del caricato sulla scheda, o la copia salvata di ogni versione. Confrontane due per vedere cosa cambia, o modifica un valore. I valori dei blob (associazioni Bluetooth) non vengono mostrati né modificati.',
+          'Ce que chaque émulateur garde dans sa partition NVS : celle du chargé sur la carte, ou la copie enregistrée de chaque version. Comparez-en deux pour voir ce qui change, ou modifiez une valeur. Les valeurs des blobs (associations Bluetooth) ne sont ni affichées ni modifiées.',
+        ],
+        nvsshow: ['Show', 'Ver', 'Ver', 'Mostra', 'Afficher'],
+        nvssave: [
+          'Save %1 changes',
+          'Guardar %1 cambios',
+          'Guardar %1 alterações',
+          'Salva %1 modifiche',
+          'Enregistrer %1 modifications',
+        ],
+        nvssaved: ['No changes', 'Sin cambios', 'Sem alterações', 'Nessuna modifica', 'Aucune modification'],
+        nvsrevert: ['Revert', 'Revertir', 'Reverter', 'Ripristina', 'Rétablir'],
+        nvsdel: ['Delete', 'Borrar', 'Apagar', 'Elimina', 'Supprimer'],
+        nvsforget: [
+          'Discard this pending change',
+          'Descartar este cambio pendiente',
+          'Descartar esta alteração pendente',
+          'Scarta questa modifica in sospeso',
+          'Annuler cette modification en attente',
+        ],
+        nvsadd: [
+          'Add or change a key',
+          'Añadir o cambiar una clave',
+          'Adicionar ou alterar uma chave',
+          'Aggiungi o modifica una chiave',
+          'Ajouter ou modifier une clé',
+        ],
+        nvsundo: [
+          'Undo the last change',
+          'Deshacer el último cambio',
+          'Desfazer a última alteração',
+          'Annulla l\u2019ultima modifica',
+          'Annuler la dernière modification',
+        ],
+        nvsdiscard: [
+          'Discard the pending changes',
+          'Descartar los cambios pendientes',
+          'Descartar as alterações pendentes',
+          'Scarta le modifiche in sospeso',
+          'Annuler les modifications en attente',
+        ],
+        nvsflashedit: [
+          'Changes are written at once, in the settings of the emulator loaded; it reads them when it starts. Undo puts back the settings as they were before the last change.',
+          'Los cambios se escriben al momento en la configuración del emulador cargado, que la lee al arrancar. Deshacer deja la configuración como estaba antes del último cambio.',
+          'As alterações são escritas de imediato nas configurações do emulador carregado, que as lê ao arrancar. Desfazer repõe as configurações como estavam antes da última alteração.',
+          'Le modifiche vengono scritte subito nelle impostazioni dell\u2019emulatore caricato, che le legge all\u2019avvio. Annulla ripristina le impostazioni com\u2019erano prima dell\u2019ultima modifica.',
+          'Les modifications sont écrites tout de suite dans les réglages de l\u2019émulateur chargé, qui les lit au démarrage. Annuler remet les réglages tels qu\u2019ils étaient avant la dernière modification.',
+        ],
+        nvssavededit: [
+          'Changes to a saved copy stay pending (in amber) and are written when that version is loaded.',
+          'Los cambios en una copia guardada quedan pendientes (en ámbar) y se escriben al cargar esa versión.',
+          'As alterações a uma cópia guardada ficam pendentes (a âmbar) e são escritas ao carregar essa versão.',
+          'Le modifiche a una copia salvata restano in sospeso (in ambra) e vengono scritte al caricamento di quella versione.',
+          'Les modifications d\u2019une copie enregistrée restent en attente (en ambre) et sont écrites au chargement de cette version.',
+        ],
+        nvsdone: ['Saved', 'Guardado', 'Guardado', 'Salvato', 'Enregistré'],
+        nvscmp: ['Compare', 'Comparar', 'Comparar', 'Confronta', 'Comparer'],
+        nvsflash: ['On the board: %1', 'En la placa: %1', 'Na placa: %1', 'Sulla scheda: %1', 'Sur la carte : %1'],
+        nvsnone: ['nothing loaded', 'nada cargado', 'nada carregado', 'niente caricato', 'rien de chargé'],
+        nvsprev: [
+          '%1 (previous copy)',
+          '%1 (copia anterior)',
+          '%1 (cópia anterior)',
+          '%1 (copia precedente)',
+          '%1 (copie précédente)',
+        ],
+        nvsother: ['(compare with…)', '(comparar con…)', '(comparar com…)', '(confronta con…)', '(comparer avec…)'],
+        nvsempty: ['No settings', 'Sin ajustes', 'Sem configurações', 'Nessuna impostazione', 'Aucun réglage'],
+        nvssame: [
+          'No differences (%1 settings)',
+          'Sin diferencias (%1 ajustes)',
+          'Sem diferenças (%1 configurações)',
+          'Nessuna differenza (%1 impostazioni)',
+          'Aucune différence (%1 réglages)',
+        ],
+        nvsequal: [
+          '%1 more are the same',
+          '%1 más son iguales',
+          'mais %1 são iguais',
+          'altre %1 sono uguali',
+          '%1 autres sont identiques',
+        ],
+        nvscols: [
+          'Namespace|Key|Type|Value',
+          'Espacio|Clave|Tipo|Valor',
+          'Espaço|Chave|Tipo|Valor',
+          'Spazio|Chiave|Tipo|Valore',
+          'Espace|Clé|Type|Valeur',
+        ],
+        logload: ['Reload', 'Actualizar', 'Atualizar', 'Aggiorna', 'Actualiser'],
+        shotopen: ['Enlarge', 'Ampliar', 'Ampliar', 'Ingrandisci', 'Agrandir'],
+        shotdown: ['Download', 'Descargar', 'Descarregar', 'Scarica', 'Télécharger'],
+        stack: ['Stk', 'Pil', 'Pil', 'Stk', 'Pil'],
+        logempty: [
+          'The log is empty',
+          'El log está vacío',
+          'O log está vazio',
+          'Il log è vuoto',
+          'Le journal est vide',
+        ],
+        lupdate: ['Update', 'Actualizar', 'Atualizar', 'Aggiorna', 'Mise à jour'],
+        lnvs: ['NVS explorer', 'Explorador NVS', 'Explorador NVS', 'Esplora NVS', 'Explorateur NVS'],
+        logdown: [
+          'Download the log',
+          'Descargar el log',
+          'Descarregar o log',
+          'Scarica il log',
+          'Télécharger le journal',
+        ],
+        shots: [
+          'Screenshots (Print Screen in the menu)',
+          'Capturas (Impr Pant en el menú)',
+          'Capturas (Print Screen no menu)',
+          'Schermate (Stamp nel menu)',
+          'Captures (Impr écran dans le menu)',
+        ],
+        noshots: ['None yet', 'Ninguna todavía', 'Nenhuma ainda', 'Ancora nessuna', "Aucune pour l'instant"],
+        e_path: [
+          'name not allowed (.bin, .upg or .zip, up to 3 folders)',
+          'nombre no válido (.bin, .upg o .zip, hasta 3 carpetas)',
+          'nome inválido (.bin, .upg ou .zip, até 3 pastas)',
+          'nome non valido (.bin, .upg o .zip, fino a 3 cartelle)',
+          'nom non valide (.bin, .upg ou .zip, 3 dossiers au plus)',
+        ],
+        e_exists: ['already exists', 'ya existe', 'já existe', 'esiste già', 'existe déjà'],
+        e_nvsspace: [
+          'wrong namespace (1 to 15 characters)',
+          'espacio no válido (de 1 a 15 caracteres)',
+          'espaço inválido (de 1 a 15 caracteres)',
+          'spazio non valido (da 1 a 15 caratteri)',
+          'espace invalide (1 à 15 caractères)',
+        ],
+        e_nvskey: [
+          'wrong key (1 to 15 characters)',
+          'clave no válida (de 1 a 15 caracteres)',
+          'chave inválida (de 1 a 15 caracteres)',
+          'chiave non valida (da 1 a 15 caratteri)',
+          'clé invalide (1 à 15 caractères)',
+        ],
+        e_nvstype: ['wrong type', 'tipo no válido', 'tipo inválido', 'tipo non valido', 'type invalide'],
+        e_nvsvalue: [
+          'the value does not fit its type',
+          'el valor no cabe en su tipo',
+          'o valor não cabe no seu tipo',
+          'il valore non rientra nel suo tipo',
+          'la valeur ne tient pas dans son type',
+        ],
+        e_nvsline: [
+          'wrong change',
+          'cambio no válido',
+          'alteração inválida',
+          'modifica non valida',
+          'modification invalide',
+        ],
+        e_nvsundo: [
+          'nothing to undo',
+          'no hay nada que deshacer',
+          'não há nada para desfazer',
+          'niente da annullare',
+          'rien à annuler',
+        ],
+        e_space: [
+          'not enough space on the card',
+          'no hay sitio en la tarjeta',
+          'sem espaço no cartão',
+          'spazio insufficiente sulla scheda',
+          'pas assez de place sur la carte',
+        ],
+        e_content: [
+          'not a firmware image',
+          'no es una imagen de firmware',
+          'não é uma imagem de firmware',
+          "non è un'immagine firmware",
+          'pas une image de firmware',
+        ],
+        e_zip: [
+          'the zip has no image the loader can read',
+          'el zip no tiene ninguna imagen que el loader pueda leer',
+          'o zip não tem nenhuma imagem que o loader possa ler',
+          'lo zip non contiene immagini leggibili dal loader',
+          'le zip ne contient aucune image lisible par le loader',
+        ],
+        e_missing: ['not found', 'no existe', 'não existe', 'non trovato', 'introuvable'],
+        e_logo: [
+          'not a logo of the loader',
+          'no es un logo del loader',
+          'não é um logótipo do loader',
+          'non è un logo del loader',
+          'ce n\u2019est pas un logo du loader',
+        ],
+        e_write: [
+          'could not write to the card',
+          'no se pudo escribir en la tarjeta',
+          'não foi possível escrever no cartão',
+          'impossibile scrivere sulla scheda',
+          'écriture impossible sur la carte',
+        ],
+        e_net: ['connection lost', 'conexión perdida', 'ligação perdida', 'connessione persa', 'connexion perdue'],
+        e_crc_net: [
+          'the file arrived damaged (CRC32), send it again',
+          'el fichero llegó dañado (CRC32), vuelve a enviarlo',
+          'o ficheiro chegou danificado (CRC32), envie de novo',
+          'il file è arrivato danneggiato (CRC32), invialo di nuovo',
+          'le fichier est arrivé abîmé (CRC32), renvoyez-le',
+        ],
+        e_crc_card: [
+          'the copy on the card does not match (CRC32): card error, try again',
+          'la copia en la tarjeta no coincide (CRC32): error de la tarjeta, inténtalo otra vez',
+          'a cópia no cartão não confere (CRC32): erro do cartão, tente de novo',
+          'la copia sulla scheda non coincide (CRC32): errore della scheda, riprova',
+          'la copie sur la carte ne correspond pas (CRC32) : erreur de carte, réessayez',
+        ],
+        e_crc_zip: [
+          'the file inside the zip is damaged (CRC32)',
+          'el fichero dentro del zip está dañado (CRC32)',
+          'o ficheiro dentro do zip está danificado (CRC32)',
+          'il file nello zip è danneggiato (CRC32)',
+          'le fichier dans le zip est abîmé (CRC32)',
+        ],
+        e_zipedit: [
+          'the zip could not be changed (name taken?)',
+          'no se pudo cambiar el zip (¿nombre repetido?)',
+          'não foi possível alterar o zip (nome repetido?)',
+          'impossibile modificare lo zip (nome già usato?)',
+          'impossible de modifier le zip (nom déjà pris ?)',
+        ],
+      };
+      const LANGS = ['en', 'es', 'pt', 'it', 'fr'],
+        NAMES = ['English', 'Español', 'Português', 'Italiano', 'Français'];
+      const ORIGINS = ['', 'GitHub', 'Patreon', 'web', 'private'];
+      let lang = 0,
+        emu = '',
+        emulators = [],
+        files = [],
+        last = null,
+        scan = null,
+        settings = null,
+        db = null,
+        online = true;
+      let waiting = '',
+        gone = ''; // a flashing the page waits for; a version started (the page is no longer served)
+      const $ = id => document.getElementById(id);
+      const tr = (k, ...a) => (T[k] ? T[k][lang] : k).replace(/%(\d)/g, (m, n) => a[n - 1]);
+      const enc = encodeURIComponent;
+      const size = n =>
+        n >= 1073741824
+          ? (n / 1073741824).toFixed(1) + ' GB'
+          : n >= 1048576
+            ? (n / 1048576).toFixed(1) + ' MB'
+            : n >= 1024
+              ? Math.round(n / 1024) + ' KB'
+              : n + ' B';
+      const when = t =>
+        t > 315532800
+          ? new Date(t * 1000).toLocaleString(LANGS[lang], { dateStyle: 'medium', timeStyle: 'short' })
+          : '';
+      const el = (tag, text, cls, attrs) => {
+        const e = document.createElement(tag);
+        if (text !== undefined && text !== null) e.textContent = text;
+        if (cls) e.className = cls;
+        if (attrs) Object.assign(e, attrs);
+        return e;
+      };
+      const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+      // marks drawn as on the screen of the board, 8x8 (Ui::icon)
+      const ART = [
+        null,
+        [0xc3, 0xc3, 0x42, 0x44, 0x48, 0x70, 0xc0, 0xc0],
+        [0x9c, 0xbe, 0xbe, 0xbe, 0x9c, 0x80, 0x80, 0x80],
+        [0x3c, 0x5a, 0x99, 0xff, 0x99, 0x5a, 0x3c, 0x00],
+        [0x00, 0xff, 0xc3, 0xa5, 0x99, 0x81, 0xff, 0x00],
+      ];
+      const ART_COLOR = [null, '#fff', '#f55', '#fa0', '#af5'];
+      function originMark(o) {
+        if (!o || o > 4) return null;
+        const NS = 'http://www.w3.org/2000/svg',
+          s = document.createElementNS(NS, 'svg');
+        s.setAttribute('viewBox', '0 0 8 8');
+        s.setAttribute('class', 'px');
+        const t = document.createElementNS(NS, 'title');
+        t.textContent = ORIGINS[o];
+        s.append(t);
+        for (let r = 0; r < 8; r++)
+          for (let c = 0; c < 8; c++) {
+            const color = (ART[o][r] >> (7 - c)) & 1 ? ART_COLOR[o] : null;
+            if (color) {
+              const p = document.createElementNS(NS, 'rect');
+              p.setAttribute('x', c);
+              p.setAttribute('y', r);
+              p.setAttribute('width', 1);
+              p.setAttribute('height', 1);
+              p.setAttribute('fill', color);
+              s.append(p);
+            }
+          }
+        return s;
+      }
+
+      // ---- messages and dialogs (no alert/confirm/prompt: same look, same language)
+      function toast(text, bad) {
+        const t = el('div', text, 'toast' + (bad ? ' bad' : ''));
+        $('toasts').append(t);
+        while ($('toasts').childElementCount > 3) $('toasts').firstChild.remove();
+        setTimeout(() => t.remove(), bad ? 8000 : 4000);
+      }
+      // fields: [{key, label, value, options}]; resolves to the values, or null when cancelled
+      function ask(question, sub, yes, fields, danger) {
+        return new Promise(done => {
+          const d = $('dlg');
+          $('dq').textContent = question;
+          $('dsub').textContent = sub || '';
+          $('dyes').textContent = yes || tr('ok');
+          $('dno').textContent = tr('cancel');
+          $('dyes').className = 'btn main' + (danger ? ' danger' : '');
+          const box = $('dfields');
+          box.textContent = '';
+          const inputs = {};
+          for (const f of fields || []) {
+            box.append(el('label', f.label));
+            const i = f.options ? el('select') : el('input', null, null, { type: 'text', value: f.value || '' });
+            if (f.options)
+              for (const [v, t] of f.options) i.append(el('option', t, null, { value: v, selected: v === f.value }));
+            inputs[f.key] = i;
+            box.append(i);
+          }
+          d.onclose = () => {
+            const out = {};
+            for (const k in inputs) out[k] = inputs[k].value.trim();
+            done(d.returnValue === 'yes' ? out : null);
+          };
+          d.returnValue = '';
+          d.showModal();
+          const first = box.querySelector('input');
+          if (first) first.select();
+        });
+      }
+
+      async function api(method, url, timeout = 10000) {
+        const r = await fetch(url, { method, signal: AbortSignal.timeout(timeout) });
+        const j = await r.json().catch(() => null);
+        if (!r.ok) throw new Error(j && j.error ? tr('e_' + j.error) : r.status);
+        if (j === null) throw new Error('bad answer from ' + url);
+        return j;
+      }
+
+      // ---- SHA-256 (no crypto.subtle: the page is not served over HTTPS)
+      const K = new Uint32Array([
+        0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98,
+        0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786,
+        0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8,
+        0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13,
+        0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819,
+        0xd6990624, 0xf40e3585, 0x106aa070, 0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a,
+        0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7,
+        0xc67178f2,
+      ]);
+      function sha256(data) {
+        const H = new Uint32Array([
+          0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
+        ]);
+        const n = data.length,
+          total = Math.ceil((n + 9) / 64) * 64,
+          tail = new Uint8Array(total - Math.floor(n / 64) * 64);
+        tail.set(data.subarray(Math.floor(n / 64) * 64));
+        tail[n % 64] = 0x80;
+        const dv = new DataView(tail.buffer);
+        dv.setUint32(tail.length - 4, (n * 8) >>> 0);
+        dv.setUint32(tail.length - 8, Math.floor(n / 0x20000000));
+        const W = new Uint32Array(64);
+        const block = (b, o) => {
+          for (let i = 0; i < 16; i++)
+            W[i] = (b[o + i * 4] << 24) | (b[o + i * 4 + 1] << 16) | (b[o + i * 4 + 2] << 8) | b[o + i * 4 + 3];
+          for (let i = 16; i < 64; i++) {
+            const x = W[i - 15],
+              y = W[i - 2];
+            W[i] =
+              ((((x >>> 7) | (x << 25)) ^ ((x >>> 18) | (x << 14)) ^ (x >>> 3)) +
+                W[i - 7] +
+                (((y >>> 17) | (y << 15)) ^ ((y >>> 19) | (y << 13)) ^ (y >>> 10)) +
+                W[i - 16]) |
+              0;
+          }
+          let [a, b2, c, d, e, f, g, h] = H;
+          for (let i = 0; i < 64; i++) {
+            const t1 =
+              (h +
+                (((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7))) +
+                ((e & f) ^ (~e & g)) +
+                K[i] +
+                W[i]) |
+              0;
+            const t2 =
+              ((((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10))) +
+                ((a & b2) ^ (a & c) ^ (b2 & c))) |
+              0;
+            h = g;
+            g = f;
+            f = e;
+            e = (d + t1) | 0;
+            d = c;
+            c = b2;
+            b2 = a;
+            a = (t1 + t2) | 0;
+          }
+          H[0] += a;
+          H[1] += b2;
+          H[2] += c;
+          H[3] += d;
+          H[4] += e;
+          H[5] += f;
+          H[6] += g;
+          H[7] += h;
+        };
+        for (let o = 0; o + 64 <= n; o += 64) block(data, o);
+        for (let o = 0; o < tail.length; o += 64) block(tail, o);
+        return [...H].map(x => x.toString(16).padStart(8, '0')).join('');
+      }
+
+      // CRC32 (zip polynomial), to check that the card holds exactly what was sent or what the zip says
+      const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
+        let c = n;
+        for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+        return c >>> 0;
+      });
+      function crc32(bytes, crc = 0) {
+        crc = ~crc;
+        for (let i = 0; i < bytes.length; i++) crc = CRC_TABLE[(crc ^ bytes[i]) & 255] ^ (crc >>> 8);
+        return ~crc >>> 0;
+      }
+      const hex8 = n => n.toString(16).padStart(8, '0');
+
+      // ---- what a file is, before sending it: its fingerprint in the database of the board
+      async function database() {
+        if (!db) {
+          db = new Map();
+          for (const [sha, e, v, off, o] of await api('GET', '/api/db', 20000)) db.set(sha, { emu: e, v, off, o });
+        }
+        return db;
+      }
+      // the images in a zip (stored or deflated), decompressed here
+      async function zipImages(bytes) {
+        const out = [],
+          dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+        let end = -1;
+        for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65557); i--)
+          if (dv.getUint32(i, true) === 0x06054b50) {
+            end = i;
+            break;
+          }
+        if (end < 0) return out;
+        let p = dv.getUint32(end + 16, true);
+        for (let k = dv.getUint16(end + 10, true); k > 0 && p + 46 <= bytes.length; k--) {
+          const method = dv.getUint16(p + 10, true),
+            comp = dv.getUint32(p + 20, true),
+            nameLen = dv.getUint16(p + 28, true);
+          const extra = dv.getUint16(p + 30, true),
+            note = dv.getUint16(p + 32, true),
+            local = dv.getUint32(p + 42, true);
+          const name = new TextDecoder().decode(bytes.subarray(p + 46, p + 46 + nameLen));
+          p += 46 + nameLen + extra + note;
+          if (!/\.(bin|upg)$/i.test(name)) continue;
+          const start = local + 30 + dv.getUint16(local + 26, true) + dv.getUint16(local + 28, true),
+            raw = bytes.subarray(start, start + comp);
+          let data = null;
+          if (method === 0) data = raw;
+          else if (method === 8 && window.DecompressionStream)
+            data = new Uint8Array(
+              await new Response(
+                new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw')),
+              ).arrayBuffer(),
+            );
+          out.push({ name, data });
+        }
+        return out;
+      }
+      async function recognise(file) {
+        const bytes = new Uint8Array(await file.arrayBuffer()),
+          d = await database();
+        const images = /\.zip$/i.test(file.name) ? await zipImages(bytes) : [{ name: file.name, data: bytes }];
+        return {
+          crc: hex8(crc32(bytes)),
+          images: images.map(i => ({ name: i.name, known: i.data ? d.get(sha256(i.data)) || null : null })),
+        };
+      }
+
+      // ---- status of the board
+      async function info() {
+        const i = await api('GET', '/api/info');
+        setOnline(true);
+        lang = Math.max(0, LANGS.indexOf(i.lang));
+        document.documentElement.lang = LANGS[lang];
+        $('ver').textContent = 'v' + i.version;
+        const s = $('status');
+        s.textContent = '';
+        if (i.network)
+          s.append(
+            i.network.ap
+              ? el('span', '● ' + tr('net_ap', i.network.ssid), 'ap')
+              : el('span', '● ' + i.network.ssid + (i.network.rssi ? ' (' + i.network.rssi + ' dBm)' : ''), 'dot'),
+          );
+        if (i.board) s.append(el('span', i.board));
+        s.append(el('span', i.loaded ? tr('loadedst', i.loaded.split('/').pop()) : tr('nothingloaded')));
+        s.append(el('span', tr('free', size(i.free), size(i.total))));
+        $('sysinfo').textContent = tr('sysinfo', i.version, i.board || tr('unknownboard'));
+        last = i;
+        return i;
+      }
+      function setOnline(on) {
+        online = on;
+        $('banner').textContent = gone || waiting || tr('lost');
+        $('banner').className = on && !waiting ? '' : 'on';
+      }
+      async function watch() {
+        for (;;) {
+          await sleep(online ? 15000 : 4000);
+          if (gone) return;
+          try {
+            await info();
+          } catch (e) {
+            setOnline(false);
+          }
+        }
+      }
+
+      // ---- tabs
+      let page = 'emus';
+      function tabs() {
+        const nav = $('tabs');
+        nav.textContent = '';
+        const fresh = scan ? scan.offers.filter(o => o.state === 'new').length : 0;
+        for (const p of ['emus', 'sd', 'news', 'loader']) {
+          const b = el('button', tr(p), p === page ? 'on' : '');
+          if (p === 'news' && fresh) b.append(el('span', fresh, 'badge'));
+          b.onclick = () => {
+            page = p;
+            tabs();
+            show();
+          };
+          nav.append(b);
+        }
+        for (const p of ['emus', 'sd', 'news', 'loader']) $('p_' + p).hidden = p !== page;
+      }
+      function show() {
+        if (page === 'emus') list();
+        if (page === 'sd') sdLoad();
+        if (page === 'loader') {
+          loaderPage();
+        }
+      }
+
+      // ---- logo of the emulator on the card of the menu (/api/logo): "IMG2", width, height (16 bit),
+      // then (count, value) pairs, a value per pixel: 2 bits of red, green, blue and alpha
+      function logoPixels(buf) {
+        const b = new Uint8Array(buf),
+          w = b[4] | (b[5] << 8),
+          h = b[6] | (b[7] << 8),
+          px = [];
+        for (let i = 8; i + 1 < b.length; i += 2) for (let n = 0; n < b[i]; n++) px.push(b[i + 1]);
+        return { w, h, px };
+      }
+      function drawLogo(img) {
+        const c = $('logocv'),
+          g = c.getContext('2d');
+        g.fillStyle = '#000';
+        g.fillRect(0, 0, c.width, c.height);
+        if (!img) {
+          g.fillStyle = '#666';
+          g.font = '9px sans-serif';
+          g.textAlign = 'center';
+          g.fillText(tr('logonone').split(':')[0], 48, 19);
+          return;
+        }
+        const d = g.createImageData(img.w, img.h);
+        img.px.forEach((v, i) => {
+          if (!(v & 0xc0)) return;
+          d.data.set([(v & 3) * 85, ((v >> 2) & 3) * 85, ((v >> 4) & 3) * 85, 255], i * 4);
+        });
+        g.putImageData(d, (c.width - img.w) >> 1, (c.height - img.h) >> 1);
+      }
+      async function logoLoad() {
+        const key = emu;
+        $('logoset').textContent = tr('logoset');
+        $('logodel').textContent = tr('logodel');
+        $('logohint').textContent = tr('logohint');
+        try {
+          const r = await fetch('/api/logo?emu=' + enc(key), { signal: AbortSignal.timeout(10000) });
+          if (key !== emu) return;
+          $('logodel').hidden = !r.ok || r.headers.get('X-Logo') !== 'card';
+          drawLogo(r.ok ? logoPixels(await r.arrayBuffer()) : null);
+        } catch (e) {
+          drawLogo(null);
+        }
+      }
+      // any image the browser opens, without its transparent margins, fitted in 92x28 and encoded
+      async function makeLogo(file) {
+        const src = await createImageBitmap(file);
+        let c = new OffscreenCanvas(src.width, src.height),
+          g = c.getContext('2d');
+        g.drawImage(src, 0, 0);
+        const all = g.getImageData(0, 0, src.width, src.height).data;
+        let x0 = src.width,
+          y0 = src.height,
+          x1 = -1,
+          y1 = -1;
+        for (let y = 0; y < src.height; y++)
+          for (let x = 0; x < src.width; x++)
+            if (all[(y * src.width + x) * 4 + 3] > 100) {
+              x0 = Math.min(x0, x);
+              x1 = Math.max(x1, x);
+              y0 = Math.min(y0, y);
+              y1 = Math.max(y1, y);
+            }
+        if (x1 < 0) throw new Error(tr('logobad'));
+        const sw = x1 - x0 + 1,
+          sh = y1 - y0 + 1,
+          k = Math.min(92 / sw, 28 / sh);
+        const w = Math.max(1, Math.round(sw * k)),
+          h = Math.max(1, Math.round(sh * k));
+        c = new OffscreenCanvas(w, h);
+        g = c.getContext('2d');
+        g.imageSmoothingQuality = 'high';
+        g.drawImage(src, x0, y0, sw, sh, 0, 0, w, h);
+        const d = g.getImageData(0, 0, w, h).data,
+          px = [];
+        for (let i = 0; i < d.length; i += 4) {
+          const a = d[i + 3] / 255,
+            q = v => Math.round((v * a) / 85);
+          px.push(a < 0.4 ? 0 : q(d[i]) | (q(d[i + 1]) << 2) | (q(d[i + 2]) << 4) | 0xc0);
+        }
+        const out = [73, 77, 71, 50, w & 255, w >> 8, h & 255, h >> 8];
+        for (let i = 0; i < px.length;) {
+          let n = 1;
+          while (i + n < px.length && n < 255 && px[i + n] === px[i]) n++;
+          out.push(n, px[i]);
+          i += n;
+        }
+        return new Uint8Array(out);
+      }
+      $('logoset').onclick = () => $('logopick').click();
+      $('logopick').onchange = async () => {
+        const f = $('logopick').files[0];
+        $('logopick').value = '';
+        if (!f) return;
+        try {
+          const data = await makeLogo(f).catch(() => {
+            throw new Error(tr('logobad'));
+          });
+          const r = await fetch('/api/logo?emu=' + enc(emu), {
+            method: 'POST',
+            body: data,
+            signal: AbortSignal.timeout(15000),
+          });
+          const j = await r.json().catch(() => null);
+          if (!r.ok) throw new Error(j && j.error ? tr('e_' + j.error) : r.status);
+          toast(tr('logosaved'));
+        } catch (e) {
+          toast(tr('error') + ': ' + e.message, true);
+        }
+        logoLoad();
+      };
+      $('logodel').onclick = async () => {
+        try {
+          await api('POST', '/api/logo?emu=' + enc(emu) + '&op=delete');
+          toast(tr('logoremoved'));
+        } catch (e) {
+          toast(tr('error') + ': ' + e.message, true);
+        }
+        logoLoad();
+      };
+
+      // ---- files of an emulator
+      function emuButtons() {
+        const box = $('emus');
+        box.textContent = '';
+        for (const e of emulators) {
+          const b = el('button', e.title, e.key === emu ? 'on' : '');
+          b.onclick = () => {
+            emu = e.key;
+            emuButtons();
+            list();
+            logoLoad();
+          };
+          box.append(b);
+        }
+      }
+      // numbers first, then kind (release over rc over pr over beta over alpha), as the menu sorts
+      function versionKey(v) {
+        const m = String(v || '').toLowerCase(),
+          nums = (m.match(/\d+/g) || []).map(Number);
+        const stage = /alpha/.test(m) ? 0 : /beta/.test(m) ? 1 : /pr|pre/.test(m) ? 2 : /rc/.test(m) ? 3 : 4;
+        return { nums: nums.slice(0, 3), stage, rest: nums.slice(3) };
+      }
+      // as the menu (sortByDate): a list sorted by version goes in the order of publication; one without a
+      // date keeps its place next to the one under it
+      function byDate(list) {
+        let carry = 0;
+        const at = list.map(() => 0);
+        for (let i = list.length - 1; i >= 0; i--) {
+          if (list[i].date) carry = list[i].date;
+          at[i] = carry;
+        }
+        const order = list.map((x, i) => i).sort((i, j) => at[j] - at[i] || i - j);
+        const sorted = order.map(i => list[i]);
+        list.splice(0, list.length, ...sorted);
+        return list;
+      }
+      function newer(a, b) {
+        const x = versionKey(a),
+          y = versionKey(b);
+        for (let i = 0; i < 3; i++)
+          if ((x.nums[i] || 0) !== (y.nums[i] || 0)) return (y.nums[i] || 0) - (x.nums[i] || 0);
+        if (x.stage !== y.stage) return y.stage - x.stage;
+        for (let i = 0; i < 3; i++)
+          if ((x.rest[i] || 0) !== (y.rest[i] || 0)) return (y.rest[i] || 0) - (x.rest[i] || 0);
+        return 0;
+      }
+      const opened = new Set();
+      function folders() {
+        const set = new Set(['']);
+        for (const f of files) {
+          const p = f.path.slice(emu.length + 1);
+          if (p.includes('/')) set.add(p.slice(0, p.lastIndexOf('/')));
+        }
+        return [...set].sort();
+      }
+      function folderSelect() {
+        const s = $('folder'),
+          keep = s.value;
+        s.textContent = '';
+        for (const f of folders()) s.append(el('option', f || tr('root'), null, { value: f }));
+        s.append(el('option', tr('newfolder'), null, { value: '\u0001' }));
+        if ([...s.options].some(o => o.value === keep)) s.value = keep;
+      }
+      $('folder').onchange = async () => {
+        if ($('folder').value !== '\u0001') return;
+        const r = await ask(tr('foldername'), '', tr('ok'), [{ key: 'name', label: tr('folder'), value: '' }]);
+        const name = r && r.name.replace(/^\/+|\/+$/g, '');
+        if (name) {
+          const s = $('folder');
+          s.insertBefore(el('option', name, null, { value: name }), s.lastChild);
+          s.value = name;
+        } else $('folder').value = '';
+      };
+
+      function tagsOf(x) {
+        const t = el('span', null, 'tags');
+        if (x.psram) t.append(el('span', tr('psram'), 'bad'));
+        else if (x.upg) t.append(el('span', '(upg)', 'cyan'));
+        else if (x.stage !== undefined) t.append(el('span', tr('st' + x.stage), 'dim'));
+        // when it was published (fingerprint database, yyyymmdd): (dd-mm-yyyy)
+        if (x.date) {
+          const d = String(x.date);
+          t.append(el('span', `(${d.slice(6, 8)}-${d.slice(4, 6)}-${d.slice(0, 4)})`, 'dim'));
+        }
+        if (x.loaded) t.append(el('span', '⚑ ' + tr('loaded'), 'loaded'));
+        const o = originMark(x.origin);
+        if (o) t.append(o);
+        if (x.check !== undefined) {
+          const c = [
+            ['…', 'dim'],
+            ['✗', 'bad'],
+            ['✓', 'known'],
+            ['✓', 'ok'],
+            ['✗', 'bad'],
+          ][x.check];
+          if (c) t.append(el('span', c[0], c[1], { title: tr('fp' + x.check) }));
+        }
+        return t;
+      }
+      function itemRow(x, path, entry, cls) {
+        const shown = entry || path.slice(emu.length + 1),
+          r = el('div', null, 'item' + (cls ? ' ' + cls : ''));
+        const what = el('div', null, 'what'),
+          name = shown.split('/').pop();
+        what.append(el('span', x.v || name, 'v'), tagsOf(x));
+        what.append(el('div', shown, 'path'));
+        const meta = el('div', size(x.size) + (x.time ? ' · ' + when(x.time) : ''), 'meta');
+        r.append(what, meta, actions(path, entry, shown, x.v || name));
+        return r;
+      }
+      function actions(path, entry, shown, title) {
+        const a = el('div', null, 'acts row'),
+          q = 'path=' + enc(path) + (entry ? '&entry=' + enc(entry) : '');
+        const down = el('button', tr('down'), 'link');
+        down.onclick = async () => {
+          if (!entry) {
+            location.href = '/api/download?' + q;
+            return;
+          }
+          down.disabled = true;
+          try {
+            await downloadEntry(path, entry);
+          } catch (e) {
+            toast(tr('error') + ': ' + e.message, true);
+          }
+          down.disabled = false;
+        };
+        const m = el('div', null, 'menu'),
+          more = el('button', '⋯', 'link', { title: tr('more') });
+        more.setAttribute('aria-label', tr('more'));
+        const pop = el('div', null, 'pop');
+        more.onclick = e => {
+          e.stopPropagation();
+          document.querySelectorAll('.menu.open').forEach(x => x !== m && x.classList.remove('open'));
+          m.classList.toggle('open');
+        };
+        const ren = el('button', tr('ren'), 'link act-ren');
+        ren.onclick = async () => {
+          m.classList.remove('open');
+          const slash = shown.lastIndexOf('/'),
+            base = shown.slice(slash + 1),
+            dir = slash < 0 ? '' : shown.slice(0, slash);
+          // a file: its name and one of the folders; an entry of a zip: its whole name, folders included
+          const fields = [{ key: 'name', label: tr('newname'), value: entry ? shown : base }];
+          if (!entry)
+            fields.push({
+              key: 'dir',
+              label: tr('folder'),
+              value: dir,
+              options: folders().map(f => [f, f || tr('root')]),
+            });
+          const r = await ask(tr('ren'), shown, tr('ok'), fields);
+          if (!r || !r.name) return;
+          const to = (r.dir ? r.dir + '/' : '') + r.name;
+          if (to === shown) return;
+          try {
+            await api('POST', '/api/rename?' + q + '&to=' + enc(entry ? to : emu + '/' + to), 300000);
+            toast(tr('renamed'));
+          } catch (e) {
+            toast(tr('error') + ': ' + e.message, true);
+          }
+          list();
+        };
+        const del = el('button', tr('del'), 'link danger act-erase');
+        del.onclick = async () => {
+          m.classList.remove('open');
+          if (
+            !(await ask(
+              entry ? tr('surezip', title) : tr('sure', title),
+              shown + (entry ? '' : ' · ' + tr('sure2')),
+              tr('del'),
+              null,
+              true,
+            ))
+          )
+            return;
+          try {
+            await api('POST', '/api/delete?' + q, 300000);
+            toast(tr('deleted', title));
+          } catch (e) {
+            toast(tr('error') + ': ' + e.message, true);
+          }
+          refresh();
+        };
+        // an image (not a zip, nor another file inside one): flashed by the menu, then started or not
+        if (/\.(bin|upg)$/i.test(entry || path)) {
+          const go = async then => {
+            m.classList.remove('open');
+            const boot = then === 'boot';
+            if (
+              !(await ask(
+                tr(boot ? 'q_boot' : 'q_flash', title),
+                tr(boot ? 'q_boot2' : 'q_flash2'),
+                tr(boot ? 'boot' : 'flash'),
+              ))
+            )
+              return;
+            let r;
+            try {
+              r = await api('POST', '/api/boot?' + q + '&then=' + then);
+            } catch (e) {
+              toast(tr('error') + ': ' + e.message, true);
+              return;
+            }
+            if (boot) {
+              gone = tr('booting', title);
+              setOnline(false);
+              return;
+            }
+            waiting = tr('flashing', title);
+            setOnline(false);
+            await sleep(8000);
+            for (let i = 0; i < 90; i++) {
+              try {
+                const n = await info();
+                if (n.loaded === r.id) {
+                  waiting = '';
+                  toast(tr('flashed', title));
+                  refresh();
+                  return;
+                }
+                if (i > 45) break;
+              } catch (e) {
+                setOnline(false);
+              }
+              await sleep(2000);
+            }
+            waiting = '';
+            toast(tr('flashfail', title), true);
+            refresh();
+          };
+          const boot = el('button', '▶ ' + tr('boot'), 'link act-boot'),
+            flash = el('button', tr('flash'), 'link act-flash');
+          boot.onclick = () => go('boot');
+          flash.onclick = () => go('flash');
+          pop.append(boot, flash);
+        }
+        pop.append(ren, del);
+        m.append(more, pop);
+        a.append(down, m);
+        return a;
+      }
+      document.addEventListener('click', () =>
+        document.querySelectorAll('.menu.open').forEach(x => x.classList.remove('open')),
+      );
+
+      async function list() {
+        if (!emu) return;
+        const want = emu;
+        files = await api('GET', '/api/list?emu=' + enc(emu), 30000);
+        if (want !== emu) return;
+        folderSelect();
+        draw();
+      }
+      // an emulator without images: its latest version (its web installer, else its newest release, else its
+      // newest), found by a search of everything
+      function firstOffer(key) {
+        const mine = scan && !scan.partial ? scan.offers.filter(o => o.target === key) : [];
+        return mine.find(o => o.web) || mine.find(o => !o.prerelease) || mine[0];
+      }
+      function firstInstall(key) {
+        const b = el('button', tr('firstget'), 'btn main');
+        const o = firstOffer(key);
+        if (o) b.textContent = tr('firstget') + ': ' + o.version;
+        b.onclick = async () => {
+          b.disabled = true;
+          if (!firstOffer(key)) await scanVersions(false);
+          const found = firstOffer(key);
+          if (!found) {
+            b.disabled = false;
+            return toast(tr('vnone'), true);
+          }
+          await getVersion(found, b);
+          list();
+        };
+        return b;
+      }
+      function draw() {
+        const box = $('files'),
+          q = $('search').value.trim().toLowerCase();
+        box.textContent = '';
+        const match = (f, x) => !q || (f + ' ' + (x.v || '')).toLowerCase().includes(q);
+        const plain = files
+          .filter(f => !f.entries && match(f.path, f))
+          .sort((a, b) => newer(a.v || a.path, b.v || b.path) || a.path.localeCompare(b.path));
+        byDate(plain);
+        const zips = files.filter(f => f.entries && (match(f.path, f) || f.entries.some(e => match(e.name, e))));
+        for (const f of plain) box.append(itemRow(f, f.path, ''));
+        for (const f of zips) {
+          const open = opened.has(f.path) || !!q,
+            r = el('div', null, 'item zip'),
+            what = el('div', null, 'what');
+          const t = el('button', (open ? '▾ ' : '▸ ') + f.path.slice(emu.length + 1), 'link v');
+          t.onclick = () => {
+            opened.has(f.path) ? opened.delete(f.path) : opened.add(f.path);
+            draw();
+          };
+          what.append(t, el('span', tr('inzip', f.entries.length), 'count'));
+          r.append(
+            what,
+            el('div', size(f.size) + (f.time ? ' · ' + when(f.time) : ''), 'meta'),
+            actions(f.path, '', f.path.slice(emu.length + 1), f.path.split('/').pop()),
+          );
+          box.append(r);
+          if (open)
+            for (const e of byDate(
+              f.entries.filter(e => match(e.name, e)).sort((a, b) => newer(a.v || a.name, b.v || b.name)),
+            ))
+              box.append(itemRow(Object.assign({}, e, e.ok ? {} : { check: 1 }), f.path, e.name, 'entry'));
+        }
+        if (!box.childElementCount) box.append(el('p', files.length ? tr('nomatch') : tr('empty'), 'hint'));
+        if (!files.length) box.append(firstInstall(emu));
+        // the marks as the list shows them, in their colours, then where the images are published
+        const leg = $('legend');
+        leg.textContent = '';
+        const marks = el('span', tr('lmarks') + ' ');
+        for (const [mark, cls, text] of [
+          ['✓', 'ok', 'lok'],
+          ['✓', 'known', 'lknown'],
+          ['✗', 'bad', 'lbad'],
+        ])
+          marks.append(el('span', mark, cls), ' ' + tr(text) + (cls === 'bad' ? '' : ' · '));
+        const where = el('span', tr('lwhere') + ' ');
+        for (let o = 1; o < ORIGINS.length; o++)
+          where.append(originMark(o), ' ' + ORIGINS[o] + (o < ORIGINS.length - 1 ? ', ' : ''));
+        leg.append(marks, el('br'), where);
+      }
+      $('search').oninput = draw;
+
+      // an entry of a zip comes as it is stored in the zip: decompressed and checked here
+      async function downloadEntry(path, entry) {
+        const r = await fetch('/api/download?path=' + enc(path) + '&entry=' + enc(entry));
+        if (!r.ok) throw new Error(tr('e_missing'));
+        const method = r.headers.get('X-Zip-Method'),
+          want = r.headers.get('X-Zip-Crc');
+        let body = r.body;
+        if (method === '8') body = body.pipeThrough(new DecompressionStream('deflate-raw'));
+        else if (method !== '0') throw new Error(tr('e_content'));
+        const data = new Uint8Array(await new Response(body).arrayBuffer());
+        if (hex8(crc32(data)) !== want) throw new Error(tr('e_crc_zip'));
+        const a = el('a', null, null, {
+          href: URL.createObjectURL(new Blob([data])),
+          download: entry.split('/').pop(),
+        });
+        document.body.append(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      }
+      async function refresh() {
+        await info().catch(() => {});
+        await list().catch(() => {});
+      }
+
+      // ---- uploads: recognised first, then one at a time (the card is slow and the board has little memory)
+      let busy = Promise.resolve();
+      function send(file, path, replace, crc, row, base = '/api/upload?path=') {
+        return new Promise(done => {
+          const x = new XMLHttpRequest(),
+            bar = el('progress', null, null, { max: 1, value: 0 }),
+            line = el('div', '', 'count'),
+            t0 = Date.now();
+          row.append(bar, line);
+          x.upload.onprogress = e => {
+            if (!e.lengthComputable) return;
+            bar.value = e.loaded / e.total;
+            line.textContent = tr(
+              'speed',
+              size(e.loaded),
+              size(e.total),
+              size(e.loaded / Math.max(0.1, (Date.now() - t0) / 1000)),
+            );
+          };
+          x.onload = () => {
+            bar.remove();
+            line.remove();
+            let j = {};
+            try {
+              j = JSON.parse(x.responseText);
+            } catch (e) {}
+            done({ status: x.status, error: j.error });
+          };
+          x.onerror = () => {
+            bar.remove();
+            line.remove();
+            done({ status: 0, error: 'net' });
+          };
+          x.open(
+            'POST',
+            base +
+              enc(path) +
+              '&mtime=' +
+              Math.floor(file.lastModified / 1000) +
+              '&crc=' +
+              crc +
+              (replace ? '&replace=1' : ''),
+          );
+          x.send(file);
+        });
+      }
+      function choice(row, buttons) {
+        return new Promise(done => {
+          const r = el('div', null, 'row');
+          for (const [text, value, cls] of buttons) {
+            const b = el('button', text, 'btn' + (cls ? ' ' + cls : ''));
+            b.onclick = () => {
+              r.remove();
+              done(value);
+            };
+            r.append(b);
+          }
+          row.append(r);
+        });
+      }
+      function upload(list) {
+        const target = emu,
+          folder = $('folder').value === '\u0001' ? '' : $('folder').value;
+        for (const file of list) {
+          const row = el('div', null, 'q'),
+            head = el('div', file.name + ' — ' + tr('checking'));
+          row.append(head);
+          $('queue').append(row);
+          const seen = recognise(file).catch(() => null);
+          busy = busy.then(async () => {
+            const r = await seen;
+            let to = target,
+              crc = r ? r.crc : hex8(crc32(new Uint8Array(await file.arrayBuffer())));
+            const known = r ? r.images.filter(i => i.known) : [],
+              title = emulators.find(e => e.key === target).title;
+            head.textContent = file.name + ' — ';
+            if (known.length) {
+              for (const i of known)
+                head.append(
+                  el(
+                    'span',
+                    ' ' + emulators.find(e => e.key === i.known.emu)?.title + ' ' + i.known.v + ' ',
+                    i.known.off ? 'ok' : 'known',
+                  ),
+                  originMark(i.known.o) || '',
+                );
+              const other = known.find(i => i.known.emu !== target);
+              if (other) {
+                const where = emulators.find(e => e.key === other.known.emu);
+                head.append(el('div', tr('otheremu', where.title, title), 'bad'));
+                to = await choice(row, [
+                  [tr('sendto', where.title), where.key, 'main'],
+                  [tr('sendto', title), target],
+                  [tr('skip'), null],
+                ]);
+              }
+            } else {
+              head.append(el('span', tr('unknownimg'), 'known'));
+              to = await choice(row, [
+                [tr('anyway'), target, 'main'],
+                [tr('skip'), null],
+              ]);
+            }
+            if (!to) {
+              row.remove();
+              return;
+            }
+            const path = to + '/' + (folder && to === target ? folder + '/' : '') + file.name;
+            let res = await send(file, path, false, crc, row);
+            if (res.status === 409 && (await ask(tr('replace', file.name), path, tr('replacebtn'))))
+              res = await send(file, path, true, crc, row);
+            if (res.status === 200) {
+              row.remove();
+              toast(file.name + ' · ' + tr('verified'));
+            } else if (res.status !== 409) {
+              row.append(
+                el('div', tr('error') + ': ' + (T['e_' + res.error] ? tr('e_' + res.error) : res.status), 'bad'),
+              );
+              setTimeout(() => row.remove(), 15000);
+            } else row.remove();
+            await refresh();
+          });
+        }
+      }
+      $('choose').onclick = () => $('pick').click();
+      $('pick').onchange = () => {
+        upload([...$('pick').files]);
+        $('pick').value = '';
+      };
+      // the whole page takes dropped files
+      document.addEventListener('dragover', e => {
+        if (page === 'emus' || page === 'sd') {
+          e.preventDefault();
+          document.body.classList.add('over');
+        }
+      });
+      document.addEventListener('dragleave', e => {
+        if (!e.relatedTarget) document.body.classList.remove('over');
+      });
+      document.addEventListener('drop', e => {
+        document.body.classList.remove('over');
+        if (page !== 'emus' && page !== 'sd') return;
+        e.preventDefault();
+        (page === 'sd' ? sdUpload : upload)([...e.dataTransfer.files]);
+      });
+
+      // ---- files the emulators read, found in their images (ESPectrum 1.4.15, 1.5 and its test versions:
+      // .dsk and .zip from 1.5.rc4, hard disks from rc5, music and cheats from rc6; CPCESP 1.0, which is the first to load tapes as the
+      // notes of 0.90.pr9 say; MSPX from its notes, 0.27.683 and 0.1); since: the first release that reads them
+      const FORMATS = [
+        ['espectrum', 'k_snap', ['sna', 'z80', 'sp']],
+        ['espectrum', 'k_prog', ['p']],
+        ['espectrum', 'k_tape', ['tap', 'tzx']],
+        ['espectrum', 'k_disk', ['trd', 'scl']],
+        ['espectrum', 'k_disk', ['dsk'], '1.5'],
+        ['espectrum', 'k_rom', ['rom']],
+        ['espectrum', 'k_esp', ['esp']],
+        ['espectrum', 'k_hdd', ['hdf', 'img'], '1.5'],
+        ['espectrum', 'k_zip', ['zip'], '1.5'],
+        ['espectrum', 'k_music', ['pt3', 'psg', 'vgm', 'vgz'], '1.5'],
+        ['espectrum', 'k_poke', ['pok'], '1.5'],
+        ['cpcesp', 'k_snap', ['sna']],
+        ['cpcesp', 'k_tape', ['cdt', 'csw', 'tzx'], '1.0'],
+        ['cpcesp', 'k_disk', ['dsk']],
+        ['cpcesp', 'k_zip', ['zip'], '1.0'],
+        ['mspx', 'k_cart', ['rom']],
+      ];
+      const emuTitle = k => (emulators.find(e => e.key === k) || { title: k }).title;
+      const since = (from, upTo) => (from ? ' ' + from + '+' : upTo ? ' ≤' + upTo : '');
+      // the emulators that read a file, by its extension
+      function formatTag(name) {
+        const ext = name.includes('.') ? name.slice(name.lastIndexOf('.') + 1).toLowerCase() : '';
+        const found = FORMATS.filter(f => f[2].includes(ext));
+        if (!found.length) return null;
+        const t = el('span', null, 'fmt');
+        t.append(tr(found[0][1]) + ' · ');
+        found.forEach((f, i) => t.append(el('b', (i ? ', ' : '') + emuTitle(f[0]) + since(f[3], f[4]))));
+        return t;
+      }
+      function formatTable() {
+        const box = $('fmtable');
+        box.textContent = '';
+        const t = el('table'),
+          head = el('tr');
+        head.append(el('th', ''), el('th', tr('fmtkind')), el('th', tr('fmtext')));
+        t.append(head);
+        for (const [emu, kind, exts, from, upTo] of FORMATS) {
+          const r = el('tr');
+          r.append(
+            el('td', emuTitle(emu)),
+            el('td', tr(kind)),
+            el('td', exts.map(x => '.' + x).join(' ') + since(from, upTo)),
+          );
+          t.append(r);
+        }
+        box.append(t, el('p', tr('fmtmspx'), 'hint'));
+      }
+
+      // ---- explorer of the whole card
+      let sdDir = '',
+        sdItems = [];
+      const sdReadOnly = dir => /^\.loader(\/|$)/i.test(dir);
+      async function sdLoad(dir) {
+        if (dir !== undefined) {
+          sdDir = dir;
+          $('sdsearch').value = '';
+        }
+        try {
+          sdItems = await api('GET', '/api/sd?op=list&dir=' + enc(sdDir), 30000);
+        } catch (e) {
+          if (sdDir) {
+            sdDir = sdDir.includes('/') ? sdDir.slice(0, sdDir.lastIndexOf('/')) : '';
+            return sdLoad();
+          }
+          toast(tr('error') + ': ' + e.message, true);
+          sdItems = [];
+        }
+        sdDraw();
+      }
+      function sdDraw() {
+        const crumbs = $('crumbs');
+        crumbs.textContent = '';
+        const parts = sdDir ? sdDir.split('/') : [];
+        const go = el('button', tr('sd'));
+        go.onclick = () => sdLoad('');
+        crumbs.append(go);
+        parts.forEach((part, i) => {
+          const b = el('button', part);
+          b.onclick = () => sdLoad(parts.slice(0, i + 1).join('/'));
+          crumbs.append(el('span', '/'), b);
+        });
+        const ro = sdReadOnly(sdDir);
+        $('sdup').disabled = ro;
+        $('sdnew').disabled = ro;
+        const box = $('sdlist'),
+          q = $('sdsearch').value.trim().toLowerCase();
+        box.textContent = '';
+        if (sdDir) {
+          const r = el('div', null, 'item'),
+            up = el('button', '..', 'name');
+          up.onclick = () => sdLoad(parts.slice(0, -1).join('/'));
+          r.append(el('span', '↰', 'icon dim'), el('div', null, 'what'));
+          r.lastChild.append(up);
+          box.append(r);
+        }
+        for (const x of sdItems.filter(x => !q || x.name.toLowerCase().includes(q))) {
+          const path = (sdDir ? sdDir + '/' : '') + x.name,
+            r = el('div', null, 'item'),
+            what = el('div', null, 'what');
+          if (x.dir) {
+            const b = el('button', x.name, 'name');
+            b.onclick = () => sdLoad(path);
+            what.append(b);
+          } else {
+            what.append(el('span', x.name, 'v'));
+            const f = formatTag(x.name);
+            if (f) what.append(f);
+          }
+          const meta = el(
+            'div',
+            (x.dir ? '' : size(x.size)) + (x.time ? (x.dir ? '' : ' · ') + when(x.time) : ''),
+            'meta',
+          );
+          const acts = el('div', null, 'acts row');
+          if (!x.dir)
+            acts.append(el('a', tr('down'), 'link', { href: '/api/sd?op=get&path=' + enc(path), download: x.name }));
+          if (sdReadOnly(path)) acts.append(el('span', tr('readonly'), 'count'));
+          else acts.append(sdMenu(x, path));
+          r.append(el('span', x.dir ? '📁' : '📄', 'icon'), what, meta, acts);
+          box.append(r);
+        }
+        if (!sdItems.length) box.append(el('p', tr('folderempty'), 'hint'));
+      }
+      function sdMenu(x, path) {
+        const m = el('div', null, 'menu'),
+          more = el('button', '⋯', 'link', { title: tr('more') }),
+          pop = el('div', null, 'pop');
+        more.setAttribute('aria-label', tr('more'));
+        more.onclick = e => {
+          e.stopPropagation();
+          document.querySelectorAll('.menu.open').forEach(o => o !== m && o.classList.remove('open'));
+          m.classList.toggle('open');
+        };
+        const ren = el('button', tr('ren'), 'link act-ren');
+        ren.onclick = async () => {
+          m.classList.remove('open');
+          const r = await ask(tr('ren'), path, tr('ok'), [{ key: 'to', label: tr('movepath'), value: x.name }]);
+          if (!r || !r.to || r.to === x.name) return;
+          // a bare name stays in this folder; a path with a slash is from the root of the card
+          const to = r.to.includes('/') ? r.to.replace(/^\/+/, '') : (sdDir ? sdDir + '/' : '') + r.to;
+          try {
+            await api('POST', '/api/sd?op=rename&path=' + enc(path) + '&to=' + enc(to), 120000);
+            toast(tr('renamed'));
+          } catch (e) {
+            toast(tr('error') + ': ' + e.message, true);
+          }
+          sdLoad();
+        };
+        const del = el('button', tr('del'), 'link danger act-erase');
+        del.onclick = async () => {
+          m.classList.remove('open');
+          if (!(await ask(x.dir ? tr('q_deldir', x.name) : tr('sure', x.name), path, tr('del'), null, true))) return;
+          try {
+            await api('POST', '/api/sd?op=delete&path=' + enc(path), 300000);
+            toast(tr('deleted', x.name));
+          } catch (e) {
+            toast(tr('error') + ': ' + e.message, true);
+          }
+          sdLoad();
+          info().catch(() => {});
+        };
+        pop.append(ren, del);
+        m.append(more, pop);
+        return m;
+      }
+      let sdBusy = Promise.resolve();
+      function sdUpload(list) {
+        const dir = sdDir;
+        if (sdReadOnly(dir)) {
+          toast(tr('e_readonly'), true);
+          return;
+        }
+        for (const file of list) {
+          const row = el('div', null, 'q');
+          row.append(el('div', file.name));
+          $('sdqueue').append(row);
+          sdBusy = sdBusy.then(async () => {
+            const crc = hex8(crc32(new Uint8Array(await file.arrayBuffer()))),
+              path = (dir ? dir + '/' : '') + file.name;
+            let res = await send(file, path, false, crc, row, '/api/sd?op=upload&path=');
+            if (res.status === 409 && (await ask(tr('replace', file.name), path, tr('replacebtn'))))
+              res = await send(file, path, true, crc, row, '/api/sd?op=upload&path=');
+            if (res.status === 200) {
+              row.remove();
+              toast(file.name + ' · ' + tr('verified'));
+            } else if (res.status !== 409) {
+              row.append(
+                el('div', tr('error') + ': ' + (T['e_' + res.error] ? tr('e_' + res.error) : res.status), 'bad'),
+              );
+              setTimeout(() => row.remove(), 15000);
+            } else row.remove();
+            if (sdDir === dir) sdLoad();
+            info().catch(() => {});
+          });
+        }
+      }
+      $('sdup').onclick = () => $('sdpick').click();
+      $('sdpick').onchange = () => {
+        sdUpload([...$('sdpick').files]);
+        $('sdpick').value = '';
+      };
+      $('sdsearch').oninput = sdDraw;
+      $('sdnew').onclick = async () => {
+        const r = await ask(tr('sdnew'), '/' + sdDir, tr('ok'), [{ key: 'name', label: tr('foldername'), value: '' }]);
+        const name = r && r.name.replace(/^\/+|\/+$/g, '');
+        if (!name) return;
+        try {
+          await api('POST', '/api/sd?op=mkdir&path=' + enc((sdDir ? sdDir + '/' : '') + name));
+        } catch (e) {
+          toast(tr('error') + ': ' + e.message, true);
+        }
+        sdLoad();
+      };
+
+      // ---- versions on GitHub
+      const titleOf = t => (t === 'loader' ? 'Loader' : (emulators.find(e => e.key === t) || { title: t }).title);
+      // where versions come from: a GitHub repository (owner/repo), or a web installer shown by its site
+      const sourceName = s => (/^https?:\/\//.test(s) ? new URL(s).host : s);
+      function showVersions(v) {
+        scan = v;
+        tabs();
+        const box = $('vlist');
+        box.textContent = '';
+        $('vstate').textContent = '';
+        for (const e of v.errors) $('vstate').append(el('div', e, 'bad'));
+        const fresh = v.offers.filter(o => o.state === 'new');
+        $('vlast').textContent =
+          v.offers.length && !v.partial ? tr('vlast', fresh.length, v.offers.length) : tr('vnever');
+        if (!v.offers.length || v.partial) {
+          if (v.errors.length) box.append(el('p', tr('vnone'), 'hint'));
+          loaderNew();
+          return;
+        }
+        let lastSource = '';
+        for (const o of v.offers) {
+          if (o.target + o.repo !== lastSource) {
+            lastSource = o.target + o.repo;
+            const h = el('h4', titleOf(o.target) + ' ');
+            // a GitHub repository, or the web page of an installer (its manifest.json): its site
+            const repo = el('a', o.web ? sourceName(o.repo) : o.repo, 'count', {
+              href: o.web ? new URL('/', o.repo).href : 'https://github.com/' + o.repo + '/releases',
+              target: '_blank',
+            });
+            h.append(repo);
+            box.append(h);
+          }
+          const r = el('div', null, 'offer'),
+            ver = el('span', o.version, 'v');
+          if (o.prerelease) ver.append(el('span', ' pre', 'pre'));
+          const notes = o.web
+            ? el('span', '', 'count')
+            : el('a', tr('notes') + ' ↗', 'count', {
+                href: 'https://github.com/' + o.repo + '/releases/tag/' + enc(o.tag),
+                target: '_blank',
+              });
+          const system = o.target === 'loader',
+            b = el(
+              'button',
+              system ? tr('vinstall') : o.state === 'new' ? tr('vget') : tr('vagain'),
+              'btn' + (o.state === 'new' ? ' main' : ''),
+            );
+          b.onclick = () => getVersion(o, b);
+          r.append(
+            ver,
+            el('span', tr('v_' + o.state), 'st st-' + o.state),
+            el('span', [o.asset, o.size ? size(o.size) : '', o.date].filter(x => x).join(' · '), 'count sp'),
+            notes,
+            b,
+          );
+          box.append(r);
+        }
+        const emuFresh = fresh.filter(o => o.target !== 'loader');
+        if (emuFresh.length > 1) {
+          const all = el('button', tr('vall', emuFresh.length), 'btn main');
+          all.onclick = async () => {
+            all.disabled = true;
+            for (const o of emuFresh) await getVersion(o, null);
+          };
+          box.append(el('div', null, 'row'), all);
+        }
+        loaderNew();
+      }
+      function showSteps(v) {
+        const box = $('vstate');
+        box.textContent = '';
+        box.append(el('div', tr('vsearching')));
+        const table = el('table', null, 'steps');
+        for (const s of v.steps) {
+          const r = el('tr');
+          r.append(el('td', s.what === 'clock' ? tr('vclock') : titleOf(s.what)), el('td', sourceName(s.repo), 'dim'));
+          const text =
+            s.state === 'waiting'
+              ? tr('vwaiting')
+              : s.state === 'failed'
+                ? tr('verr')
+                : s.state === 'working'
+                  ? s.bytes
+                    ? tr('vreceiving', size(s.bytes))
+                    : tr('vconnecting')
+                  : s.what === 'clock'
+                    ? 'OK'
+                    : tr(s.fresh ? 'vfound' : 'vnothing', s.offers, s.fresh);
+          r.append(el('td', text, s.state === 'failed' ? 'bad' : s.state === 'done' && s.fresh ? 'ok' : ''));
+          table.append(r);
+        }
+        box.append(table);
+      }
+      async function scanVersions(peek) {
+        if (!peek) $('vstate').textContent = tr('vsearching');
+        $('vscan').disabled = true;
+        try {
+          let v = await api('GET', '/api/github/scan?' + (peek ? 'peek=1' : 'start=1'), 30000);
+          while (v.running) {
+            showSteps(v);
+            await sleep(1500);
+            v = await api('GET', '/api/github/scan?peek=1', 30000);
+          }
+          showVersions(v);
+        } catch (e) {
+          $('vstate').textContent = tr('error') + ': ' + e.message;
+        }
+        $('vscan').disabled = false;
+      }
+      async function getVersion(o, button) {
+        if (button) button.disabled = true;
+        const state = o.target === 'loader' ? $('sysstate') : $('vstate');
+        state.textContent = tr('getting', o.asset);
+        state.className = 'steps3';
+        try {
+          const r = await api('POST', '/api/github/get?id=' + o.id, 600000);
+          if (r.done === 'update') {
+            if (page !== 'loader') {
+              page = 'loader';
+              tabs();
+            }
+            await waitBack(o.version, true);
+            return;
+          }
+          toast(tr('saved', o.asset));
+          state.textContent = '';
+        } catch (e) {
+          state.textContent = tr('error') + ': ' + e.message;
+          state.className = 'bad';
+        }
+        await scanVersions(true);
+        refresh();
+      }
+
+      // ---- the loader: its update, settings and diagnosis
+      function loaderNew() {
+        const box = $('sysnew');
+        box.textContent = '';
+        const o = scan && scan.offers.find(o => o.target === 'loader' && o.state === 'new');
+        // the notice at the top of every tab, with a way to the update part of the Loader tab
+        const top = $('loadernotice');
+        top.textContent = '';
+        top.hidden = !o;
+        if (!o) return;
+        const go = el('button', tr('vinstall') + ' ' + o.version, 'btn main');
+        go.onclick = () => {
+          page = 'loader';
+          loaderPart = 'update';
+          tabs();
+          subtabs();
+          show();
+        };
+        top.append(el('span', tr('sysnew', o.version)), go);
+        const b = el('button', tr('vinstall') + ' ' + o.version, 'btn main');
+        b.onclick = () => getVersion(o, b);
+        box.append(el('div', null, 'box'));
+        box.firstChild.append(el('div', tr('sysnew', o.version), 'ok'), el('div', null, 'row'));
+        box.firstChild.lastChild.append(
+          b,
+          el('a', tr('notes') + ' ↗', null, {
+            href: 'https://github.com/' + o.repo + '/releases/tag/' + enc(o.tag),
+            target: '_blank',
+          }),
+        );
+      }
+      // version and project from the app description of an image (after the image and segment headers)
+      async function describe(file) {
+        const b = new Uint8Array(await file.slice(0, 112).arrayBuffer());
+        const text = (from, n) => new TextDecoder().decode(b.slice(from, from + n)).replace(/\0.*$/s, '');
+        if (b.length < 112 || b[0] !== 0xe9 || b[32] !== 0x32 || b[33] !== 0x54 || b[34] !== 0xcd || b[35] !== 0xab)
+          return null;
+        return { version: text(48, 32), project: text(80, 32) };
+      }
+      function steps(n, version, failed) {
+        const s = $('sysstate');
+        s.textContent = '';
+        s.className = 'steps3';
+        ['s1', 's2', 's3'].forEach((k, i) =>
+          s.append(
+            el('div', (i < n ? '✓ ' : i === n ? '● ' : '○ ') + tr(k, version), i < n ? 'ok' : i === n ? 'cyan' : 'dim'),
+          ),
+        );
+        if (failed) s.append(el('div', tr('s4'), 'bad'));
+      }
+      async function update(file) {
+        const state = $('sysstate');
+        state.textContent = '';
+        state.className = '';
+        const d = await describe(file),
+          now = await info();
+        if (!d || d.project !== 'esp32-emu-loader') {
+          state.textContent = tr('error') + ': ' + tr('notapp');
+          state.className = 'bad';
+          return;
+        }
+        if (!(await ask(tr('q_loader', now.version, d.version), tr('q_loader2'), tr('vinstall')))) return;
+        const crc = hex8(crc32(new Uint8Array(await file.arrayBuffer())));
+        const bar = el('progress', null, null, { max: 1, value: 0 });
+        state.append(file.name + ' ', bar);
+        const r = await new Promise(done => {
+          const x = new XMLHttpRequest();
+          x.upload.onprogress = e => {
+            if (e.lengthComputable) bar.value = e.loaded / e.total;
+          };
+          x.onload = () => {
+            let j = {};
+            try {
+              j = JSON.parse(x.responseText);
+            } catch (e) {}
+            done({ status: x.status, error: j.error });
+          };
+          x.onerror = () => done({ status: 0, error: 'net' });
+          x.open(
+            'POST',
+            '/api/system?mtime=' + Math.floor(file.lastModified / 1000) + '&crc=' + crc + '&version=' + enc(d.version),
+          );
+          x.send(file);
+        });
+        if (r.status !== 200) {
+          state.textContent = tr('error') + ': ' + (T['e_' + r.error] ? tr('e_' + r.error) : r.status);
+          state.className = 'bad';
+          return;
+        }
+        await waitBack(d.version);
+      }
+      // the board restarts into the menu, which installs the new version through the emulator slot (two
+      // restarts) and comes back to the WiFi mode
+      async function waitBack(version) {
+        steps(1, version);
+        await sleep(8000);
+        for (let i = 0; i < 120; i++) {
+          try {
+            const n = await info();
+            if (n.version === version) {
+              steps(3, version);
+              toast(tr('s3', version));
+              refresh();
+              return;
+            }
+          } catch (e) {
+            setOnline(false);
+          }
+          await sleep(2000);
+        }
+        steps(1, version, true);
+      }
+      $('sysbtn').onclick = () => $('syspick').click();
+      $('logclear').onclick = async () => {
+        if (!(await ask(tr('q_logclear'), '', tr('del'), null, true))) return;
+        try {
+          await api('POST', '/api/log');
+          toast(tr('logcleared'));
+          logLoad();
+        } catch (e) {
+          toast(tr('error') + ': ' + e.message, true);
+        }
+      };
+      $('syspick').onchange = () => {
+        const f = $('syspick').files[0];
+        $('syspick').value = '';
+        if (f) update(f);
+      };
+
+      // a function: the values are translated each time the settings are drawn, in the language chosen
+      // the settings by section: [section, [key, options]...]; no options: a checkbox
+      const settingsList = () => [
+        [
+          'sec_general',
+          [
+            ['language', LANGS.map((l, i) => [l, NAMES[i]])],
+            ['autoboot', [0, 1, 2, 3, 5, 10, 15, 30].map(n => [String(n), n ? n + ' s' : tr('off')])],
+            ['screensaver', [0, 1, 2, 5, 10, 15, 30, 60].map(n => [String(n), n ? n + ' min' : tr('off')])],
+            ['log'],
+          ],
+        ],
+        [
+          'sec_video',
+          [['scan_seconds', [2, 3, 4, 5, 6, 8, 10].map(n => [String(n), n + ' s'])], ['video_sync'], ['csync']],
+        ],
+        ['sec_emulators', [['verify'], ['joystick_sync'], ['reset_button_off'], ['easter_eggs'], ['start_msg_off']]],
+        ['sec_bluetooth', [['bluetooth'], ['bluetooth_share']]],
+        ['sec_updates', [['loader_offer'], ['update_check'], ['prereleases']]],
+      ];
+      // ---- settings of the emulators (/api/nvs): one source, or the differences between two
+      async function nvsSources() {
+        let list = [];
+        try {
+          list = await api('GET', '/api/nvs');
+        } catch (e) {
+          return;
+        }
+        for (const [select, extra] of [
+          [$('nvsa'), null],
+          [$('nvsb'), tr('nvsother')],
+        ]) {
+          const keep = select.value;
+          select.textContent = '';
+          if (extra) select.append(el('option', extra, null, { value: '' }));
+          for (const s of list) {
+            if (s.id === 'flash')
+              select.append(el('option', tr('nvsflash', s.loaded || tr('nvsnone')), null, { value: 'flash' }));
+            else {
+              select.append(el('option', s.id, null, { value: s.id }));
+              if (s.prev) select.append(el('option', tr('nvsprev', s.id), null, { value: s.id + '\n' }));
+            }
+          }
+          if ([...select.options].some(o => o.value === keep)) select.value = keep;
+        }
+      }
+      async function nvsRead(source) {
+        const prev = source.endsWith('\n');
+        const id = prev ? source.slice(0, -1) : source;
+        const r = await api('GET', '/api/nvs?from=' + enc(id) + (prev ? '&prev=1' : ''), 20000);
+        return r.settings;
+      }
+      async function nvsAnswer(source) {
+        const prev = source.endsWith('\n');
+        const id = prev ? source.slice(0, -1) : source;
+        return api('GET', '/api/nvs?from=' + enc(id) + (prev ? '&prev=1' : ''), 20000);
+      }
+      function nvsTable(head, rows) {
+        const t = el('table');
+        const h = el('tr');
+        for (const c of head) h.append(el('th', c));
+        t.append(h);
+        for (const [cells, cls] of rows) {
+          const r = el('tr', null, cls || '');
+          for (const c of cells) r.append(el('td', c));
+          t.append(r);
+        }
+        return t;
+      }
+      // the range of each number type of the NVS
+      const NVS_RANGE = {
+        u8: [0, 255],
+        i8: [-128, 127],
+        u16: [0, 65535],
+        i16: [-32768, 32767],
+        u32: [0, 4294967295],
+        i32: [-2147483648, 2147483647],
+      };
+      const NVS_TYPES = ['u8', 'i8', 'u16', 'i16', 'u32', 'i32', 'str'];
+      function nvsValid(type, value) {
+        if (type === 'str') return value.length <= 255 && !/[\t\r\n]/.test(value);
+        const range = NVS_RANGE[type];
+        if (!range || !/^-?\d+$/.test(value)) return false;
+        const n = Number(value);
+        return n >= range[0] && n <= range[1];
+      }
+      const nvsNameOk = s => s.length >= 1 && s.length <= 15 && /^[\x21-\x7e]+$/.test(s);
+      // the field of a value: true/false for the texts that hold one, numbers checked as typed
+      function nvsField(type, value, onChange) {
+        let f;
+        if (type === 'str' && (value === 'true' || value === 'false')) {
+          f = el('select');
+          for (const v of ['true', 'false']) f.append(el('option', v, null, { value: v, selected: v === value }));
+        } else {
+          f = el('input', null, null, { type: 'text', value, spellcheck: false });
+          if (type === 'str') f.maxLength = 255;
+          else f.inputMode = 'numeric';
+        }
+        const check = () => {
+          f.classList.toggle('bad', !nvsValid(type, f.value));
+          onChange();
+        };
+        f.oninput = check;
+        f.onchange = check;
+        return f;
+      }
+      function nvsIcon(text, title, onclick) {
+        const b = el('button', text, 'icon', { title, type: 'button' });
+        b.onclick = onclick;
+        return b;
+      }
+      async function nvsPost(source, params, body) {
+        const q = Object.entries(params)
+          .map(([k, v]) => k + '=' + enc(v))
+          .join('&');
+        const r = await fetch('/api/nvs?from=' + enc(source) + '&' + q, {
+          method: 'POST',
+          body: body || '',
+          signal: AbortSignal.timeout(60000),
+        });
+        const j = await r.json().catch(() => null);
+        if (!r.ok) throw new Error(j && j.error ? tr('e_' + j.error) : r.status);
+      }
+      // one source, editable unless it is a previous copy: the emulator loaded (written at once) or a
+      // saved copy (changes pending until that version is loaded). Values change in place; Save
+      // writes them all at once
+      async function nvsShow() {
+        const out = $('nvsout');
+        const source = $('nvsa').value;
+        out.textContent = '';
+        let answer;
+        try {
+          answer = await nvsAnswer(source);
+        } catch (e) {
+          return toast(tr('error') + ': ' + e.message, true);
+        }
+        const s = answer.settings;
+        const editable = source && !source.endsWith('\n');
+        if (!editable) {
+          if (!s.length) return out.append(el('p', tr('nvsempty'), 'hint'));
+          return out.append(
+            nvsTable(
+              tr('nvscols').split('|'),
+              s.map(x => [[x.s, x.k, x.t, x.v]]),
+            ),
+          );
+        }
+        const cols = tr('nvscols').split('|');
+        const rows = []; // {x, field, gone, added}
+        const save = el('button', '', 'btn main', { type: 'button' });
+        const revert = el('button', tr('nvsrevert'), 'btn', { type: 'button' });
+        const changes = () =>
+          rows.filter(r => r.added || r.gone || (r.field && r.field.value !== r.x.v && !r.x.gone)).length;
+        const refresh = () => {
+          const n = changes();
+          const bad = rows.some(r => !r.gone && r.field && r.field.classList.contains('bad'));
+          save.textContent = n ? tr('nvssave', n) : tr('nvssaved');
+          save.disabled = !n || bad;
+          revert.disabled = !n;
+          for (const r of rows)
+            r.tr.classList.toggle('edited', !!(r.added || r.gone || (r.field && r.field.value !== r.x.v)));
+        };
+        const t = el('table', null, 'nvsedit');
+        const head = el('tr');
+        for (const c of cols.concat([''])) head.append(el('th', c));
+        t.append(head);
+        const addRow = (x, added) => {
+          const gone = x.t === 'erase';
+          const r = { x, added, gone: false };
+          r.tr = el('tr', null, x.p ? 'pending' + (gone ? ' gone' : '') : '');
+          for (const c of [x.s, x.k, gone ? '' : x.t]) r.tr.append(el('td', c));
+          const value = el('td');
+          if (x.t === 'blob' || gone) value.append(x.v);
+          else {
+            r.field = nvsField(x.t, x.v, refresh);
+            value.append(r.field);
+          }
+          r.tr.append(value);
+          const tools = el('td', null, 'tools');
+          if (r.field)
+            tools.append(
+              nvsIcon('✕', tr('nvsdel'), () => {
+                if (added) {
+                  rows.splice(rows.indexOf(r), 1);
+                  r.tr.remove();
+                } else {
+                  r.gone = !r.gone;
+                  r.tr.classList.toggle('gone', r.gone);
+                  r.field.disabled = r.gone;
+                }
+                refresh();
+              }),
+            );
+          if (x.p)
+            tools.append(
+              nvsIcon('↶', tr('nvsforget'), async () => {
+                try {
+                  await nvsPost(source, { op: 'forget', s: x.s, k: x.k });
+                } catch (e) {
+                  toast(tr('error') + ': ' + e.message, true);
+                }
+                nvsShow();
+              }),
+            );
+          r.tr.append(tools);
+          rows.push(r);
+          t.insertBefore(r.tr, newRow);
+        };
+        // the last row: a new key (or any key by name, to change its type)
+        const newRow = el('tr', null, 'new');
+        const spaces = [...new Set(s.map(x => x.s))];
+        const ns = el('input', null, null, { type: 'text', value: spaces[0] || 'storage', maxLength: 15 });
+        const key = el('input', null, null, { type: 'text', placeholder: cols[1], maxLength: 15 });
+        const type = el('select');
+        for (const v of NVS_TYPES) type.append(el('option', v, null, { value: v }));
+        const val = el('input', null, null, { type: 'text', placeholder: cols[3] });
+        const plus = nvsIcon('+', tr('nvsadd'), () => {
+          const x = { s: ns.value.trim(), k: key.value.trim(), t: type.value, v: val.value };
+          if (!nvsNameOk(x.s) || !nvsNameOk(x.k)) return toast(tr(nvsNameOk(x.s) ? 'e_nvskey' : 'e_nvsspace'), true);
+          if (!nvsValid(x.t, x.v)) return toast(tr('e_nvsvalue'), true);
+          addRow(x, true);
+          key.value = val.value = '';
+          refresh();
+        });
+        for (const f of [ns, key, type, val]) {
+          const td = el('td');
+          td.append(f);
+          newRow.append(td);
+        }
+        const td = el('td', null, 'tools');
+        td.append(plus);
+        newRow.append(td);
+        t.append(newRow);
+        for (const x of s) addRow(x, false);
+
+        save.onclick = async () => {
+          const lines = [];
+          for (const r of rows) {
+            if (r.gone) lines.push(['erase', r.x.s, r.x.k, '', ''].join('\t'));
+            else if (r.added || (r.field && r.field.value !== r.x.v))
+              lines.push(['set', r.x.s, r.x.k, r.x.t, r.field.value].join('\t'));
+          }
+          save.disabled = true;
+          try {
+            await nvsPost(source, { op: 'save' }, lines.join('\n') + '\n');
+            toast(tr('nvsdone'));
+          } catch (e) {
+            toast(tr('error') + ': ' + e.message, true);
+          }
+          nvsShow();
+        };
+        revert.onclick = nvsShow;
+        const bar = el('div', null, 'row nvsbar');
+        bar.append(save, revert);
+        if (source === 'flash' && answer.undo) {
+          const undo = el('button', tr('nvsundo'), 'btn', { type: 'button' });
+          undo.onclick = async () => {
+            try {
+              await nvsPost(source, { op: 'undo' });
+              toast(tr('nvsdone'));
+            } catch (e) {
+              toast(tr('error') + ': ' + e.message, true);
+            }
+            nvsShow();
+          };
+          bar.append(undo);
+        }
+        if (source !== 'flash' && s.some(x => x.p)) {
+          const discard = el('button', tr('nvsdiscard'), 'btn', { type: 'button' });
+          discard.onclick = async () => {
+            try {
+              await nvsPost(source, { op: 'forget' });
+            } catch (e) {
+              toast(tr('error') + ': ' + e.message, true);
+            }
+            nvsShow();
+          };
+          bar.append(discard);
+        }
+        out.append(bar, t, el('p', tr(source === 'flash' ? 'nvsflashedit' : 'nvssavededit'), 'hint'));
+        refresh();
+      }
+      $('nvsshow').onclick = nvsShow;
+      $('nvscmp').onclick = async () => {
+        const out = $('nvsout');
+        out.textContent = '';
+        if (!$('nvsb').value) return toast(tr('nvsother'), true);
+        try {
+          const [a, b] = await Promise.all([nvsRead($('nvsa').value), nvsRead($('nvsb').value)]);
+          const key = x => x.s + '\u0000' + x.k;
+          const left = new Map(a.map(x => [key(x), x]));
+          const right = new Map(b.map(x => [key(x), x]));
+          const keys = [...new Set([...left.keys(), ...right.keys()])].sort();
+          const rows = [];
+          let same = 0;
+          for (const k of keys) {
+            const x = left.get(k);
+            const y = right.get(k);
+            if (x && y && x.v === y.v && x.t === y.t) same++;
+            else if (x && y) rows.push([[x.s, x.k, x.v, y.v], 'changed']);
+            else if (x) rows.push([[x.s, x.k, x.v, ''], 'removed']);
+            else rows.push([[y.s, y.k, '', y.v], 'added']);
+          }
+          if (!rows.length) return out.append(el('p', tr('nvssame', same), 'hint'));
+          const cols = tr('nvscols').split('|');
+          const nameA = $('nvsa').selectedOptions[0].textContent;
+          const nameB = $('nvsb').selectedOptions[0].textContent;
+          out.append(nvsTable([cols[0], cols[1], nameA, nameB], rows));
+          if (same) out.append(el('p', tr('nvsequal', same), 'hint'));
+        } catch (e) {
+          toast(tr('error') + ': ' + e.message, true);
+        }
+      };
+
+      // the parts of the Loader tab: settings, diagnosis (log and screenshots), NVS explorer, update
+      const LOADER_PARTS = [
+        ['settings', 'settings'],
+        ['diag', 'diag'],
+        ['nvs', 'lnvs'],
+        ['update', 'lupdate'],
+      ];
+      let loaderPart = 'settings';
+      function subtabs() {
+        const nav = $('subtabs');
+        nav.textContent = '';
+        for (const [part, label] of LOADER_PARTS) {
+          const b = el('button', tr(label), part === loaderPart ? 'on' : '');
+          b.onclick = () => {
+            loaderPart = part;
+            subtabs();
+            loaderPage();
+          };
+          nav.append(b);
+        }
+        for (const [part] of LOADER_PARTS) $('l_' + part).hidden = part !== loaderPart;
+      }
+      // the diagnosis panel of the screen (X), live while the diagnosis part is shown
+      let statsTimer = 0;
+      function statsSize(b) {
+        return b >= 1048576 ? (b / 1048576).toFixed(1) + 'M' : Math.round(b / 1024) + 'K';
+      }
+      async function statsLive() {
+        clearTimeout(statsTimer);
+        if ($('l_diag').hidden || document.hidden) return;
+        const box = $('stats');
+        try {
+          const s = await api('GET', '/api/stats', 4000);
+          const level = ['', 'warn', 'bad'];
+          const line = (label, value, l) => {
+            const d = el('div', null, level[l] || '');
+            d.append(el('span', label.padEnd(5), 'k'), value);
+            return d;
+          };
+          box.textContent = '';
+          box.append(
+            line('RAM', `${statsSize(s.ram)}/${statsSize(s.ramLargest)}  min ${statsSize(s.ramMin)}`, s.levels[0]),
+            line('PS', s.psram ? `${statsSize(s.ps)}/${statsSize(s.psLargest)}` : '-', 0),
+            line('CPU', `${s.cpu[0] < 0 ? '--' : s.cpu[0] + '%/' + s.cpu[1] + '%'}  ${s.mhz} MHz`, s.levels[1]),
+            line(tr('stack'), s.stacks.map(x => `${x.name} ${statsSize(x.free)}`).join('  '), s.levels[2]),
+          );
+        } catch (e) {
+          box.textContent = tr('error') + ': ' + e.message;
+        }
+        statsTimer = setTimeout(statsLive, 1000);
+      }
+      async function logLoad() {
+        const box = $('logbox');
+        try {
+          const r = await fetch('/api/log', { signal: AbortSignal.timeout(30000) });
+          const log = await r.text();
+          box.value = log || tr('logempty');
+          box.scrollTop = box.scrollHeight;
+        } catch (e) {
+          toast(tr('error') + ': ' + e.message, true);
+        }
+      }
+      $('logload').onclick = logLoad;
+
+      async function loaderPage() {
+        subtabs();
+        if (loaderPart === 'diag') {
+          logLoad();
+          shotsList();
+          statsLive();
+        }
+        if (loaderPart === 'nvs') nvsSources();
+        if (loaderPart !== 'settings') return;
+        try {
+          settings = await api('GET', '/api/settings');
+        } catch (e) {
+          settings = null;
+        }
+        const box = $('settings');
+        box.textContent = '';
+        if (settings)
+          for (const [section, keys] of settingsList()) {
+            box.append(el('h4', tr(section), 'setsec'));
+            for (const [key, options] of keys) {
+              const r = el('div', null, 'set'),
+                id = 'set_' + key,
+                label = el('label', tr('s_' + key), null, { htmlFor: id });
+              let input;
+              if (options) {
+                input = el('select', null, null, { id });
+                for (const [v, t] of options) input.append(el('option', t, null, { value: v }));
+                if (![...input.options].some(o => o.value === String(settings[key])))
+                  input.append(el('option', String(settings[key]), null, { value: String(settings[key]) }));
+                input.value = String(settings[key]);
+              } else input = el('input', null, null, { id, type: 'checkbox', checked: settings[key] === 1 });
+              input.onchange = async () => {
+                const v = input.type === 'checkbox' ? (input.checked ? '1' : '0') : input.value;
+                try {
+                  settings = await api('POST', '/api/settings?' + key + '=' + enc(v));
+                  toast(tr('setsaved'));
+                  if (key === 'language') {
+                    await info();
+                    texts();
+                    tabs();
+                    loaderPage();
+                  }
+                } catch (e) {
+                  toast(tr('error') + ': ' + e.message, true);
+                }
+              };
+              r.append(label, input);
+              box.append(r);
+            }
+          }
+      }
+      async function shotsList() {
+        const box = $('shots');
+        box.textContent = '';
+        let list = [];
+        try {
+          list = await api('GET', '/api/shots');
+        } catch (e) {}
+        if (!list.length) {
+          box.append(el('p', tr('noshots'), 'hint'));
+          return;
+        }
+        for (const s of list.reverse()) {
+          const f = el('figure'),
+            url = '/api/shots?name=' + enc(s.name);
+          // the picture opens enlarged over the page; the arrow downloads it
+          const img = el('img', null, null, { src: url, alt: s.name, loading: 'lazy', title: tr('shotopen') });
+          img.onclick = () => shotView(s.name, url);
+          const cap = el('figcaption'),
+            tools = el('span'),
+            down = el('a', '↓', 'link', { href: url, download: s.name, title: tr('shotdown') }),
+            del = el('button', '✕', 'link danger', { title: tr('del') });
+          del.onclick = async () => {
+            if (!(await ask(tr('sure', s.name), '', tr('del'), null, true))) return;
+            await api('POST', url).catch(() => {});
+            shotsList();
+          };
+          tools.append(down, del);
+          cap.append(el('span', s.name), tools);
+          f.append(img, cap);
+          box.append(f);
+        }
+      }
+      function shotView(name, url) {
+        const d = $('shotview');
+        $('shotimg').src = url;
+        $('shotname').textContent = name;
+        $('shotdown').href = url;
+        $('shotdown').download = name;
+        $('shotdown').title = tr('shotdown');
+        $('shotclose').title = tr('close');
+        $('shotclose').onclick = $('shotimg').onclick = () => d.close();
+        // a click outside the picture (on the backdrop) closes it too
+        d.onclick = e => {
+          if (e.target === d) d.close();
+        };
+        d.showModal();
+      }
+
+      function texts() {
+        $('t_formats').textContent = tr('formats');
+        if (emulators.length) formatTable();
+        $('sdup').textContent = tr('sdup');
+        $('sdnew').textContent = tr('sdnew');
+        $('sdnote').textContent = tr('sdnote');
+        $('sdsearch').placeholder = tr('search');
+        $('sdsearch').setAttribute('aria-label', tr('search'));
+        $('t_drop').textContent = tr('drop');
+        $('choose').textContent = tr('choose');
+        $('t_savein').textContent = tr('savein');
+        $('search').placeholder = tr('search');
+        $('search').setAttribute('aria-label', tr('search'));
+        $('t_vtitle').textContent = tr('vtitle');
+        $('t_vhint').textContent = tr('vhint');
+        $('vscan').textContent = tr('vscan');
+        $('t_fromfile').textContent = tr('fromfile');
+        $('t_syshint').textContent = tr('syshint');
+        $('sysbtn').textContent = tr('sysbtn');
+        $('t_setnote').textContent = tr('setnote');
+        $('logload').textContent = tr('logload');
+        $('logdown').textContent = tr('logdown');
+        $('logclear').textContent = tr('logclear');
+        $('t_shots').textContent = tr('shots');
+        $('t_nvshint').textContent = tr('nvshint');
+        $('nvsshow').textContent = tr('nvsshow');
+        $('nvscmp').textContent = tr('nvscmp');
+        if (!scan) $('vlast').textContent = tr('vnever');
+      }
+
+      async function start() {
+        const i = await info();
+        emulators = i.emulators;
+        emu = emulators[0].key;
+        texts();
+        formatTable();
+        $('vscan').onclick = () => scanVersions(false);
+        tabs();
+        emuButtons();
+        list();
+        logoLoad();
+        scanVersions(true); // what the board found already, if anything
+        watch();
+      }
+      start().catch(e => {
+        $('space').textContent = tr('error') + ': ' + e.message;
+        $('space').className = 'bad';
+      });
+    </script>
+  </body>
+</html>

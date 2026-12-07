@@ -1,0 +1,287 @@
+; =============================================================================
+;  ESP32 Emu Loader - settings reference
+; =============================================================================
+;  The loader creates this file as loader.ini in the root of the SD card when
+;  there is none: an empty card is enough. It can also be copied there by hand.
+;
+;  - One option per line: name=value. Names are not case sensitive.
+;  - Everything after ';' or '#' is a comment. Comments are kept when the
+;    loader saves its settings. Except in wifi_ssid, wifi_password and
+;    ap_password: their value is everything after the '=', ';' and '#' included.
+;  - Missing options take their default value. Invalid values are ignored
+;    (the default is used) and numbers out of range are clamped.
+;  - The loader itself writes: video (V key, keys at power on, mode search),
+;    filter (F key) and the options of the O screen (language, verify,
+;    video_sync, log), which are applied as soon as the screen is left. The
+;    WiFi screen (W key) writes wifi_ssid, wifi_password, wifi_mode, ap_password
+;    and keyboard.
+; =============================================================================
+
+[loader]
+
+; --- General ------------------------------------------------------------------
+
+; Seconds to wait before booting automatically. Any key stops the countdown.
+; It only applies if a firmware is already loaded or "default" is set.
+;   0       = never boot automatically, wait for a key
+;   1..600  = seconds
+; Default: 3
+autoboot=3
+
+; Firmware to boot automatically, instead of the last one loaded. It is also
+; preselected in the menu and always shown, whatever the filter.
+;   (empty)                      = the last firmware loaded (default)
+;   espectrum                    = an emulator, with its last booted version
+;   espectrum/1.4.11             = emulator/version, as shown in the menu
+;   cpcesp/CPCESP 0.84.1 alpha   = emulator/file name without .bin
+; Emulators: espectrum, cpcesp, mspx (or the folder of an extra emulator)
+; Default: empty
+default=
+
+; Minutes without a key in the menu before the screen saver (the logo moving over a black
+; screen; any key brings the menu back). Also in the O screen.
+;   0 = never, 1..60
+; Default: 5
+screensaver=5
+
+; Language of the menu (also in the O screen).
+;   en = English, es = Español, pt = Português, it = Italiano, fr = Français
+; Default: en
+language=en
+
+; Versions shown in the menu (the F key cycles through them).
+;   all        = every .bin found
+;   release    = releases (no kind in the version)
+;   rc         = release candidates ("rc" in the name)
+;   prerelease = prereleases ("pr" or "pre" in the name)
+;   beta       = betas ("beta" in the name)
+;   alpha      = alphas ("alpha" in the name)
+; The loaded version is always shown. An emulator with no version of that kind
+; shows none (its card counts 0).
+; Default: all
+filter=all
+
+; Diagnosis: also write the messages of the serial port, with the time of every
+; step, to /loader.log (moved to /loader.old.log when it reaches 64 KB).
+; Also a checkbox of the O screen.
+;   0 = off, 1 = on
+; Default: 0
+log=0
+
+; --- Video --------------------------------------------------------------------
+
+; Video mode. Names, numbers, keys and timings are those of CPCESP 1.0 (its table
+; of modes was read from the official image with tools/video_modes.py). Hold the
+; keys at power on to force a mode (useful when the screen shows nothing):
+;   vga384_60      0  VGA 384x288 60Hz   1+Q   35.4 kHz  59.1 Hz
+;   vga400_60      1  VGA 400x300 60Hz   2+Q   37.9 kHz  60.3 Hz
+;   vga720_60      2  VGA 720x288 60Hz   3+Q   35.8 kHz  60.0 Hz
+;   vga384_50      3  VGA 384x288 50Hz   1+W   31.3 kHz  50.1 Hz
+;   vga400_50      4  VGA 400x300 50Hz   2+W   31.3 kHz  50.1 Hz
+;   vga720_50      5  VGA 720x288 50Hz   3+W   31.3 kHz  50.1 Hz
+;   crt384         6  CRT 384x288 50Hz   1+E   15.6 kHz  50.1 Hz (TVs, VGA to SCART)
+;   crt384_2e      7  CRT 384x288 50Hz   2+E   the same as 6
+;   crt768         8  CRT 768x288 50Hz   3+E   15.6 kHz  50.1 Hz
+;   vga720x576_50  9  VGA 720x576 50Hz   4+W   31.3 kHz  50.1 Hz (best for HDMI converters)
+; The number can be used instead of the name. "vga" means vga400_60 and "crt"
+; means crt384. The V key opens the list of modes.
+; auto: try the modes one by one until ENTER is pressed on one that shows (also
+; on the first start without loader.ini, or holding V at power on).
+; Default: auto
+video=auto
+
+; Seconds on each mode while trying them (video=auto, V at power on).
+;   2..10
+; Default: 3
+scan_seconds=3
+
+; Also set this video mode in the emulator before booting it, so it starts with
+; the same kind of signal:
+;   CPCESP           the same mode
+;   ESPectrum, MSPX  VGA 60 Hz modes -> their VGA 60 Hz, VGA 50 Hz -> VGA 50 Hz,
+;                    CRT -> CRT (each one keeps its own resolution)
+; This replaces the mode chosen inside the emulator every time it is booted.
+; Also the checkbox of the V screen (A or SPACE key) and of the O screen.
+;   0 = leave the emulator settings alone, 1 = set the mode
+; Default: 1
+video_sync=1
+
+; Composite sync in the CRT modes, for SCART cables that need it: both sync pulses on
+; the HSync pin (H xor V, active low) and VSync held high. Also given to the emulators
+; that have the setting (ESPectrum 1.5 on, CPCESP 1.0 on) when video_sync is on.
+;   0 = separate H and V sync, 1 = composite sync
+; Default: 0
+csync=0
+
+; Position of the picture in the crt modes (loader only), in pixels. Negative values move it
+; left / up, positive values right / down. Not used in vga mode.
+;   -16..16
+; Default: 0
+center_x=0
+center_y=0
+
+; --- Emulators ----------------------------------------------------------------
+
+; When the loader found a DB9 adapter (joysticks, see docs/en/controllers.md), turn it on in the
+; emulator before booting it: its "second PS/2 device" setting (PS2Dev2) becomes "keyboard / DB9
+; adapter" if it was "none". ESPectrum, CPCESP from 1.0.rc2 and MSPX from 0.1 have it (the loader
+; finds it in the image). Other values (a mouse) are left alone. Also a checkbox of the O screen.
+;   0 = leave the emulators alone, 1 = turn the adapter on
+; Default: 1
+joystick_sync=1
+
+; The emulators with a hardware reset button (ESPectrum 1.4.11 on, CPCESP 1.0.rc1 on, MSPX) reset the
+; ESP32 when it is held down. Set to a pin with nothing on it, it reads as held and the board
+; restarts again and again. 1 puts that setting back to "no button" (rst_button=0) in the next one
+; booted that has it, and then goes back to 0 by itself. Also a checkbox of the O screen.
+;   0 = nothing to do, 1 = turn the button off once
+; Default: 0
+reset_button_off=0
+
+; ESPectrum (1.2 on) starts without its start message and its countdown, as after
+; seeing it once.
+;   0 = leave it as it is, 1 = no start message
+; Default: 0
+start_msg_off=0
+
+; Show next to each version whether its SHA-256 fingerprint is in the database
+; built into the loader: green tick verified, amber tick known, red cross not
+; verified. The fingerprints are always computed (they also tell what an image
+; needs); this only shows them. Also a checkbox of the O screen.
+;   0 = off, 1 = on
+; Default: 1
+verify=1
+
+; --- Controllers and Bluetooth ------------------------------------------------
+
+; Bluetooth pads in the menu, on boards with PSRAM (B key, or the options): pair them there.
+;   0 = Bluetooth never starts, 1 = on
+; Default: 1
+bluetooth=1
+
+; Share the Bluetooth pairings with the emulators that have Bluetooth (ESPectrum 1.5, MSPX 0.1
+; and any other built with Bluepad32, found in its image): it gets the devices paired here when it
+; is booted (ESPectrum and MSPX also their free joystick and keyboard slots), and the loader
+; takes the ones paired in it when it comes back. Also in the Bluetooth screen.
+;   0 = each one keeps its own, 1 = shared
+; Default: 1
+bluetooth_share=1
+
+; Second PS/2 port (GPIO 26/27, the mouse port of the TTGO VGA32): a joystick adapter or a second
+; keyboard. Only used on boards where those pins are free (not ESPectrum or ESPectrum+, where the
+; adapter goes on the first port).
+;   auto = listen on it, off = leave it alone (for something else plugged there)
+; Default: auto
+ps2_port2=auto
+
+; --- WiFi mode (W key) --------------------------------------------------------
+
+; The W key starts the WiFi mode: a web page to upload, download, rename and
+; delete firmware files without taking the card out. Open http://<hostname>.local
+; or the address shown on the screen. The page has no password: use it only on
+; your own network. Networks can also be chosen on the screen (N key), with the
+; PS/2 keyboard; hidden networks too.
+
+; Network to join and its password (empty for open networks). Names with
+; characters other than plain ASCII can only be written here.
+; Default: empty (the list of networks is shown)
+wifi_ssid=
+wifi_password=
+
+; How to connect:
+;   station = join the network of wifi_ssid
+;   ap      = own network "esp32loader-XXXX" (XXXX from the board), for
+;             places without WiFi; the page is then at http://192.168.4.1
+; Default: station
+wifi_mode=station
+
+; Password of the own network (wifi_mode=ap), 8 to 63 characters. If empty, one
+; is generated, saved here and shown on the screen.
+; Default: empty
+ap_password=
+
+; Name of the board on the network: http://<hostname>.local
+; Default: esp32loader
+hostname=esp32loader
+
+; Keyboard layout for typing network names and passwords (F2 changes it):
+;   us, uk, es, it, fr, de, be, no
+;   (empty) = from the language (Portuguese uses us)
+; Default: empty
+keyboard=
+
+; --- Updates (GitHub and the web installers) ----------------------------------
+
+; The WiFi mode looks for new versions in the releases of GitHub repositories
+; ("owner/repo") over HTTPS: U key on its screen, or "Look for versions" on the
+; web page. It downloads them checking their SHA-256: a new loader is installed
+; (the board restarts twice), emulator images are saved to their folder.
+
+; Releases of the loader.
+; Default: bmo00/esp32-emu-loader
+update_repo=bmo00/esp32-emu-loader
+
+; Releases of each emulator (empty: none). Their .bin and .zip files are offered.
+; Defaults: EremusOne/ESPectrum, EremusOne/CPCESP_alpha, none for MSPX
+repo_espectrum=EremusOne/ESPectrum
+repo_cpcesp=EremusOne/CPCESP_alpha
+repo_mspx=
+
+; Web installers of each emulator: the address of the manifest.json of the Install
+; button of a web page (ESP Web Tools). Its version is offered too (empty: none).
+web_espectrum=https://retroespmachine.com/firmware/espectrum/manifest.json
+web_cpcesp=https://retroespmachine.com/firmware/cpcesp/manifest.json
+web_mspx=https://zxespectrum.speccy.org/flash/mspx01.json
+
+; Which versions, of the loader and of the emulators (all the GitHub repositories):
+;   release    = only releases
+;   prerelease = test versions (alpha, beta, release candidates) too
+; A board that runs a test version (such as 1.2.0-beta1) is offered them anyway.
+; Default: release
+update_channel=release
+
+; When the WiFi mode starts, once the network is joined, look for a new version of
+; the loader alone (quick) and offer it on the screen and at the top of the web page.
+; On a card without emulators the search is of everything, to offer them.
+;   0 = only when asked, 1 = look
+; Default: 1
+loader_offer=1
+
+; When the WiFi mode starts, look for new versions of everything (loader and
+; emulators; it shows how many are new). Otherwise only when asked: U key on its
+; screen, or Search on the web page.
+;   0 = only when asked, 1 = when it starts too
+; Default: 0
+update_check=0
+
+; --- Extra emulators ----------------------------------------------------------
+
+; Any other folder in /.loader/firmwares is a menu entry with the name of the folder.
+; Up to 16 of them can be described, extra_emulator1 to extra_emulator16:
+;   <folder> | <name> | <system> | <models> | <owner/repo> | <files>
+; Only the folder is required.
+;   name, system  shown on its card of the menu (name: when it has no logo; a logo is
+;                 added from the web page, or with tools/make_logo.py, in /.loader/logos)
+;   models        the computers it emulates, scrolled on its card when it is selected
+;   owner/repo    GitHub repository of its releases, for the WiFi mode (the last 5)
+;   files         the files of each release to offer, separated by commas, each one
+;                 <file name>[:<suffix>]; saved as <name>.<tag>[.<suffix>].bin, the
+;                 version is the tag. Empty: the .bin and .zip files whose name starts
+;                 with the name or the folder of the emulator, version from the name
+; They only run: their settings are saved and restored like those of the others,
+; but the loader writes none of them (video mode, DB9 adapter, reset button,
+; Bluetooth).
+; Example: extra_emulator1=myemu | MyEmu | ZX Spectrum | 48K · 128K | owner/myemu | firmware.bin, firmware_lite.bin:lite
+; Default: none
+extra_emulator1=
+
+; --- Advanced -----------------------------------------------------------------
+
+; Clock of the SD card, in kHz. Higher may be faster with good cards.
+; If the card does not answer, the loader goes back to 19000 by itself.
+;   400..40000
+; Default: 19000 (the value ESPectrum uses on this board)
+sd_khz=19000
+
+; Internal: video_try is written by the loader while you confirm a new video
+; mode after pressing V, and removed afterwards. Do not set it by hand.

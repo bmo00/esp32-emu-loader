@@ -1,0 +1,65 @@
+Joysticks of a DB9 to PS/2 adapter (ESPjoy), as in the FabGL of ESPectrum: scancodes 0xE2 0x40..0x57
+(0xE2 0xF0 code when released) become VK_JOY1LEFT..VK_JOY2Z, two joysticks of 12 buttons.
+
+--- a/src/fabutils.h
++++ b/src/fabutils.h
+@@ -1492,6 +1492,33 @@
+   VK_SHIFT_0,
+ 
+   VK_ASCII,           /**< Specifies an ASCII code - used when virtual key is embedded in VirtualKeyItem structure and VirtualKeyItem.ASCII is valid */
++
++  // Joysticks of a DB9 to PS/2 adapter (ESPjoy): scancodes 0xE2 0x40..0x57, two joysticks of 12 buttons
++  VK_JOY1LEFT,
++  VK_JOY1RIGHT,
++  VK_JOY1UP,
++  VK_JOY1DOWN,
++  VK_JOY1START,
++  VK_JOY1MODE,
++  VK_JOY1A,
++  VK_JOY1B,
++  VK_JOY1C,
++  VK_JOY1X,
++  VK_JOY1Y,
++  VK_JOY1Z,
++  VK_JOY2LEFT,
++  VK_JOY2RIGHT,
++  VK_JOY2UP,
++  VK_JOY2DOWN,
++  VK_JOY2START,
++  VK_JOY2MODE,
++  VK_JOY2A,
++  VK_JOY2B,
++  VK_JOY2C,
++  VK_JOY2X,
++  VK_JOY2Y,
++  VK_JOY2Z,
++
+   VK_LAST,            // marks the last virtual key
+ 
+ };
+--- a/src/devdrivers/keyboard.cpp
++++ b/src/devdrivers/keyboard.cpp
+@@ -246,6 +246,7 @@
+                              "VK_ACUTE_A","VK_ACUTE_E","VK_ACUTE_I","VK_ACUTE_O","VK_ACUTE_U", "VK_GRAVE_A","VK_GRAVE_E","VK_GRAVE_I","VK_GRAVE_O","VK_GRAVE_U", "VK_INTERPUNCT", "VK_DIAERESIS",
+                              "VK_UMLAUT_e", "VK_UMLAUT_A", "VK_UMLAUT_E", "VK_UMLAUT_I", "VK_UMLAUT_O", "VK_UMLAUT_U", "VK_CARET_a", "VK_CARET_e", "VK_CARET_i", "VK_CARET_o", "VK_CARET_u", "VK_CARET_A", "VK_CARET_E",
+                              "VK_CARET_I", "VK_CARET_O", "VK_CARET_U", "VK_ASCII",
++                             "VK_JOY1LEFT", "VK_JOY1RIGHT", "VK_JOY1UP", "VK_JOY1DOWN", "VK_JOY1START", "VK_JOY1MODE", "VK_JOY1A", "VK_JOY1B", "VK_JOY1C", "VK_JOY1X", "VK_JOY1Y", "VK_JOY1Z", "VK_JOY2LEFT", "VK_JOY2RIGHT", "VK_JOY2UP", "VK_JOY2DOWN", "VK_JOY2START", "VK_JOY2MODE", "VK_JOY2A", "VK_JOY2B", "VK_JOY2C", "VK_JOY2X", "VK_JOY2Y", "VK_JOY2Z",
+                           };
+   return VKTOSTR[virtualKey];
+ }
+@@ -421,6 +422,15 @@
+       // two bytes scancode key down
+       item->vk = scancodeToVK(*scode, true);
+     }
++  } else if (*scode == 0xE2) {
++    // joystick of a DB9 to PS/2 adapter (ESPjoy): 0xE2 code, 0xE2 0xF0 code when released
++    *(++scode) = getNextScancode(100, true);
++    if (*scode == 0xF0) {
++      *(++scode) = getNextScancode(100, true);
++      item->down = false;
++    }
++    if (*scode >= 0x40 && *scode <= 0x57)
++      item->vk = (VirtualKey)(VK_JOY1LEFT + (*scode - 0x40));
+   } else if (*scode == 0xE1) {
+     // special case: "PAUSE" : 0xE1, 0x14, 0x77, 0xE1, 0xF0, 0x14, 0xF0, 0x77
+     static const uint8_t PAUSECODES[] = {0x14, 0x77, 0xE1, 0xF0, 0x14, 0xF0, 0x77};

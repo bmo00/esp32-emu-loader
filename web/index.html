@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>ESP32 Emu Loader - web installer</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font:
+          15px system-ui,
+          sans-serif;
+        background: #111;
+        color: #ddd;
+      }
+      a {
+        color: #0ff;
+      }
+      button,
+      select,
+      input {
+        font: inherit;
+      }
+      :focus-visible {
+        outline: 2px solid #ff0;
+        outline-offset: 2px;
+      }
+      header {
+        background: #000;
+        padding: 8px 14px 6px;
+        border-bottom: 4px solid;
+        border-image: linear-gradient(90deg, #f00 25%, #ff0 25% 50%, #0f0 50% 75%, #0ff 75%) 1;
+      }
+      header .top {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+        max-width: 900px;
+        margin: auto;
+      }
+      header b {
+        color: #fa0;
+        font-size: 18px;
+      }
+      header .sub {
+        color: #9a9a9a;
+        font-size: 13px;
+        flex: 1;
+      }
+      header .langs button {
+        background: none;
+        border: 0;
+        color: #9a9a9a;
+        cursor: pointer;
+        padding: 4px 6px;
+      }
+      header .langs button.on {
+        color: #0ff;
+      }
+      #banner {
+        background: #520;
+        color: #fc8;
+        padding: 8px 14px;
+        display: none;
+      }
+      #banner.on {
+        display: block;
+      }
+      main {
+        max-width: 900px;
+        margin: auto;
+        padding: 12px;
+      }
+      h3 {
+        color: #fa0;
+        font-weight: normal;
+        margin: 18px 0 8px;
+      }
+      .hint {
+        color: #9a9a9a;
+        font-size: 13px;
+        margin: 4px 0;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+      }
+      .btn {
+        background: #222;
+        color: #0ff;
+        border: 1px solid #0ff;
+        padding: 8px 14px;
+        cursor: pointer;
+        min-height: 40px;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+      }
+      .btn.main {
+        background: #033;
+      }
+      .btn.danger {
+        color: #f66;
+        border-color: #f66;
+      }
+      .btn:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      select {
+        background: #000;
+        color: #fff;
+        border: 1px solid #555;
+        padding: 7px;
+        min-height: 38px;
+      }
+      .step {
+        border: 1px solid #333;
+        padding: 10px 12px;
+        margin: 10px 0;
+      }
+      .step .n {
+        color: #0ff;
+        margin-right: 6px;
+      }
+      .ok {
+        color: #5d5;
+      }
+      .bad {
+        color: #f66;
+      }
+      .known {
+        color: #fa0;
+      }
+      .dim {
+        color: #9a9a9a;
+      }
+      #board {
+        margin: 6px 0 0;
+        font-size: 14px;
+      }
+      progress {
+        width: 100%;
+        height: 10px;
+        margin-top: 8px;
+      }
+      #state {
+        margin-top: 6px;
+        min-height: 20px;
+      }
+      details {
+        margin-top: 12px;
+      }
+      summary {
+        cursor: pointer;
+        color: #9a9a9a;
+      }
+      #log {
+        background: #000;
+        color: #9a9a9a;
+        font:
+          12px ui-monospace,
+          monospace;
+        padding: 8px;
+        max-height: 260px;
+        overflow: auto;
+        white-space: pre-wrap;
+        margin: 6px 0 0;
+      }
+      footer {
+        max-width: 900px;
+        margin: 20px auto;
+        padding: 0 12px 20px;
+        color: #9a9a9a;
+        font-size: 13px;
+      }
+      dialog {
+        background: #1b1b1b;
+        color: #ddd;
+        border: 1px solid #0ff;
+        max-width: 440px;
+      }
+      dialog::backdrop {
+        background: #000a;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="top">
+        <b>ESP32 Emu Loader</b><span class="sub" data-t="title"></span>
+        <span class="langs"
+          ><button data-lang="en">EN</button><button data-lang="es">ES</button><button data-lang="pt">PT</button
+          ><button data-lang="it">IT</button><button data-lang="fr">FR</button></span
+        >
+      </div>
+    </header>
+    <div id="banner"></div>
+    <main>
+      <p data-t="intro"></p>
+
+      <div class="step">
+        <span class="n">1</span><span data-t="s1"></span>
+        <div class="row" style="margin-top: 8px">
+          <select id="version"></select>
+          <label class="hint"><input type="checkbox" id="tests" /> <span data-t="tests"></span></label>
+        </div>
+        <p class="hint" id="notes"></p>
+      </div>
+
+      <div class="step">
+        <span class="n">2</span><span data-t="s2"></span>
+        <p style="margin: 8px 0 0">
+          <label><input type="checkbox" id="sdout" /> <b data-t="sdout"></b></label>
+        </p>
+        <p class="hint" data-t="sdwhy"></p>
+        <div class="row" style="margin-top: 8px">
+          <button class="btn main" id="connect" data-t="connect"></button>
+          <button class="btn" id="disconnect" data-t="disconnect" hidden></button>
+        </div>
+        <p class="hint" data-t="driver"></p>
+        <div id="board" class="dim"></div>
+      </div>
+
+      <div class="step">
+        <span class="n">3</span><span data-t="s3"></span>
+        <div class="row" style="margin-top: 8px">
+          <button class="btn" id="backup" data-t="backup" disabled></button>
+        </div>
+        <p class="hint" data-t="backuphint"></p>
+      </div>
+
+      <div class="step">
+        <span class="n">4</span><span data-t="s4"></span>
+        <div class="row" style="margin-top: 8px">
+          <button class="btn main" id="install" data-t="install" disabled></button>
+          <button class="btn danger" id="restore" data-t="restore" disabled></button>
+          <input type="file" id="restorefile" accept=".bin" hidden />
+        </div>
+        <p class="hint" data-t="installhint"></p>
+      </div>
+
+      <progress id="bar" value="0" max="100" hidden></progress>
+      <div id="state"></div>
+      <details>
+        <summary data-t="log"></summary>
+        <pre id="log"></pre>
+      </details>
+    </main>
+    <footer>
+      <span data-t="after"></span>
+      <p data-t="independent"></p>
+      <a href="https://github.com/bmo00/esp32-emu-loader">github.com/bmo00/esp32-emu-loader</a>
+    </footer>
+    <dialog id="ask">
+      <p id="askText"></p>
+      <div class="row"><button class="btn danger" id="askYes"></button><button class="btn" id="askNo"></button></div>
+    </dialog>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>

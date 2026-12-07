@@ -1,0 +1,2 @@
+esptool-js 0.7.1 (https://github.com/espressif/esptool-js), the bundle.js of its npm package, unchanged.
+License: Apache 2.0 (LICENSE). It includes pako 2.1.0 (MIT and Zlib).

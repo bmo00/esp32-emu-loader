@@ -1,0 +1,28 @@
+# Format of the C++ code of the loader (main/, main/net/, tests/): clang-format -i <files>
+BasedOnStyle: LLVM
+IndentWidth: 2
+ColumnLimit: 120
+PointerAlignment: Middle
+ReferenceAlignment: Middle
+SpaceAfterCStyleCast: false
+Cpp11BracedListStyle: false
+AllowShortFunctionsOnASingleLine: All
+AllowShortIfStatementsOnASingleLine: WithoutElse
+AllowShortLoopsOnASingleLine: true
+AllowShortBlocksOnASingleLine: Always
+AllowShortCaseLabelsOnASingleLine: true
+AllowShortLambdasOnASingleLine: All
+AlwaysBreakTemplateDeclarations: Yes
+SpacesBeforeTrailingComments: 2
+ReflowComments: false
+# Own header first, then the C and C++ library, the frameworks (ESP-IDF, Arduino, FabGL, Bluetooth)
+# and the other headers of the project
+SortIncludes: CaseSensitive
+IncludeBlocks: Regroup
+IncludeCategories:
+  - Regex: '^<'
+    Priority: 1
+  - Regex: '^"(esp_|nvs|freertos/|driver/|hal/|soc/|rom/|mbedtls/|lwip/|sdmmc|ff\.h|diskio|mdns|Arduino|fabgl|btstack|uni_|bt_|bluepad|miniz|tinfl|spi_flash|bootloader_)'
+    Priority: 2
+  - Regex: '.*'
+    Priority: 3

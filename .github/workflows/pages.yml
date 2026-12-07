@@ -1,0 +1,51 @@
+# Publishes the web installer (web/) on GitHub Pages, with loader-full-<version>.bin of every
+# release next to it and their list in versions.json (tools/pages_site.py). Run by release.yml
+# after each release, by hand, or when web/ changes on main.
+name: Pages
+
+on:
+  workflow_dispatch:
+  workflow_call:
+  push:
+    branches: [main]
+    paths: ['web/**', 'tools/pages_site.py', '.github/workflows/pages.yml']
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Site
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Page and the images of the releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/pages_site.py --repo "${{ github.repository }}" --out _site
+
+      - uses: actions/configure-pages@v6
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  deploy:
+    name: Deploy
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

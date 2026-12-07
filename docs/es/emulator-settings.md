@@ -1,0 +1,90 @@
+# Configuración de los emuladores
+
+[README](../../README.es.md) · [Tarjeta SD](sd-card.md) · [Menú](menu.md) · [Ajustes](loader-ini.md) · [Cómo funciona el loader](technical.md) · [English](../en/emulator-settings.md)
+
+Cada emulador guarda su propia configuración (modelo, vídeo, joysticks...) en la placa. El loader la
+cuida para que cada versión vuelva a encontrar la suya, y puede escribir algunas opciones por ti.
+
+## Guardada para cada versión
+- Se **guarda** en la tarjeta antes de flashear otra versión, en
+  `/.loader/settings/<emulador>/<versión>/`, y se **restaura** cuando se vuelve a arrancar esa
+  versión.
+- A **una versión nueva** se le ofrece la configuración de la última versión usada del mismo
+  emulador, cuando las dos comparten sus dos primeros números (1.5.rc5 y 1.5.rc6).
+- **Supr** en el menú (*Borrar configuración*) borra la configuración guardada de la versión
+  seleccionada.
+- Cada copia se vuelve a leer y se comprueba antes de sustituir a la anterior, que se conserva. Si
+  una copia está dañada se usa la anterior; si ninguna está bien, el loader pregunta antes de
+  arrancar con la configuración vacía.
+
+## Qué escribe el loader antes de arrancar
+| Opción | Emuladores | Qué se escribe |
+|---|---|---|
+| *Aplicar el modo de vídeo a los emuladores* | todos | el modo de vídeo del menú (`videomode`; tabla más abajo) |
+| *Aplicar el modo de vídeo a los emuladores*, con el menú en un modo CRT | ESPectrum desde la 1.5, CPCESP desde la 1.0 | `csync` = el *sincronismo compuesto* del menú (`csync` en `loader.ini`), para que den la misma señal |
+| *Activar el adaptador DB9 en emuladores* | ESPectrum, CPCESP desde la 1.0.rc2, MSPX desde la 0.1 (los que tienen el texto *Kbd / DB9 adapter* en su imagen) | su *Segundo disp. PS/2* (`PS2Dev2`) pasa de *Ninguno* a *Teclado / Adapt. DB9*, cuando el loader ha encontrado el adaptador donde lo necesita el emulador. Cualquier otro valor, un ratón por ejemplo, se respeta |
+| *Desactivar el botón de reset (una vez)* | ESPectrum desde la 1.4.11, CPCESP desde la 1.0.rc1, MSPX (los que tienen la opción `rst_button` en su imagen) | `rst_button` = 0 (sin botón) en el siguiente que se arranque; luego la opción se desactiva sola. Para una placa que se reinicia una y otra vez: un botón puesto en un pin sin nada conectado (GPI34, 36 y 39 no tienen pull-up) se lee como pulsado, y una pulsación larga reinicia el ESP32 |
+| `start_msg_off` (web, `loader.ini`) | ESPectrum desde la 1.2 | `StartMsg` desactivado, como lo guarda ESPectrum tras mostrar su mensaje de inicio una vez: `false` en `storage` (de la 1.2 a la 1.4), 0 en `espectrum` (1.5) |
+| *Compartir emparejamientos con emuladores* | los que tienen Bluetooth (ESPectrum 1.5, MSPX 0.1) | los [emparejamientos Bluetooth](technical.md#emparejamientos-bluetooth); en ESPectrum y MSPX también sus posiciones de mando y teclado |
+
+Las opciones se explican en [Ajustes](loader-ini.md).
+
+## Referencia
+### Dónde guarda su configuración cada emulador
+La configuración está en la partición NVS de la flash, en un espacio del emulador:
+
+| Emulador | Versiones | Espacio |
+|---|---|---|
+| ESPectrum | de la 1.1 a la 1.4.x | `storage` |
+| ESPectrum | 1.5 | `espectrum` |
+| CPCESP | de la 0.84.1 a la 0.90.pr4 | `storage` |
+| CPCESP | 0.90.pr5 y posteriores | `cpcesp` |
+| MSPX | todas | `espectrum` |
+
+### Modo de vídeo escrito para cada modo del menú
+`videomode` es un entero de 8 bits sin signo:
+
+| Modo del menú | CPCESP desde la 1.0.rc2 | CPCESP de la 0.84.1 a la 1.0.rc1 | CPCESP de la 0.90.pr4 a la pr8 | ESPectrum, MSPX |
+|---|---|---|---|---|
+| 0 VGA 384x288 60Hz | 0 | 0 | 0 | 0 |
+| 1 VGA 400x300 60Hz | 1 | 1 | 1 | 0 |
+| 2 VGA 720x288 60Hz | 2 | 2 | 0 | 0 |
+| 3 VGA 384x288 50Hz | 3 | 3 | 3 | 1 |
+| 4 VGA 400x300 50Hz | 4 | 4 | 4 | 1 |
+| 5 VGA 720x288 50Hz | 5 | 5 | 3 | 1 |
+| 6 CRT 384x288 50Hz | 6 | 6 | sin cambiar | 2 |
+| 7 CRT 384x288 50Hz | 7 | 7 | sin cambiar | 2 |
+| 8 CRT 768x288 50Hz | 8 | 8 | sin cambiar | 2 |
+| 9 VGA 720x576 50Hz | 9 | 5 | 3 | 1 |
+
+En ESPectrum y MSPX significa: 0 VGA a 60 Hz, 1 VGA a la frecuencia de la máquina emulada (50 Hz, o
+60 Hz en las máquinas NTSC), 2 CRT a 15 kHz. Su resolución es otra opción suya (`asp169` en
+ESPectrum: 320x240 4:3 o 360x200 16:9), que el loader no cambia. CPCESP 0.84 tiene otra tabla de
+modos y no se toca. CPCESP de la 0.90.pr4 a la pr8 solo muestra 384x288 y 400x300 en VGA, como
+dicen sus notas: los modos anchos pasan a 384x288 y los CRT no se cambian.
+
+### Notas por emulador
+- **ESPectrum antes de la 1.4.11** puede arrancar en VGA aunque tenga el modo CRT: al arrancar puede
+  encontrar un teclado ZX de membrana que no existe (GPIO 34, 35 y 39 leen en alto, como puede
+  dejarlos una entrada de audio; la 1.4.11 los lee varias veces) y leer en él 1+Q, que guarda VGA
+  encima del modo CRT. Pulsa 3+Q en el teclado PS/2 varias veces mientras arranca: se impone a eso.
+  El menú lo avisa antes de arrancar una de estas versiones en CRT.
+- **CPCESP** toma una configuración sin la clave `arch` (el modelo de CPC) como un primer arranque e
+  ignora el resto, el modo de vídeo incluido. Por eso, cuando falta `arch`, el loader también la
+  escribe: el modelo usado por última vez en cualquier versión de CPCESP, o `6128`. CPCESP 1.0
+  también guarda una versión de la configuración en `version` (1000099).
+- **ESPectrum 1.5** empieza con la configuración limpia: no se le ofrece la de las versiones 1.4.
+- **MSPX** usa la C-BIOS 0.29 de su imagen salvo que haya una BIOS de MSX (BIOS + BASIC, 32 KB) en
+  `/.mspx/rom/`: `msx1p.rom` (PAL) o `msx1n.rom` (NTSC) desde la 0.1, con una ROM de extensión
+  opcional de 16 KB, `msx1p_extra.rom` o `msx1n_extra.rom`; `msx.rom` en la 0.27.683.
+
+### Teclas pulsadas al encender, en los emuladores
+Eligen el modo de vídeo del propio emulador, cuando no da imagen:
+
+| Emulador | Número | Letra |
+|---|---|---|
+| CPCESP | resolución: 1 384x288, 2 400x300, 3 720/768 de ancho (4+W: 720x576) | Q VGA 60 Hz, W VGA 50 Hz, E CRT |
+| ESPectrum | 1 VGA 60 Hz, 2 VGA 50 Hz, 3 CRT | Q 4:3, W 16:9 |
+| MSPX | 1 VGA 60 Hz, 2 VGA 50 Hz (60 Hz en NTSC; desde la 0.27.683.1), 3 CRT (desde la 0.1); 320x240 | Q |
+
+ESPectrum y MSPX 0.1 también borran toda su configuración con 0+Z.
