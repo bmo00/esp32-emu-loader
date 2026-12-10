@@ -9,7 +9,8 @@ after them so that every version finds its own again, and can write a few of the
 - **Saved** to the card before another version is flashed, in
   `/.loader/settings/<emulator>/<version>/`, and **restored** when that version is booted again.
 - **A new version** is offered the settings of the last version used of the same emulator, when both
-  share their first two numbers (1.5.rc5 and 1.5.rc6).
+  share their first two numbers and the last one is older (1.5.rc5 to 1.5.rc6, not back): an emulator
+  reads the settings of the versions before it, not those of a later one.
 - **Delete** in the menu removes the settings saved for the selected version.
 - Every copy is read back and checked before it replaces the previous one, which is kept. If a copy
   is damaged the previous one is used; if neither is good, the loader asks before starting with

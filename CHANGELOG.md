@@ -18,6 +18,10 @@
 
 ### Fixed
 
+- The menu was drawn again at every key, also those that do nothing (the screen blinked), and
+  "Starting Bluetooth" was written over the menu, not on the start-up screen.
+- The settings of a later version were offered to an older one (ESPectrum 1.5 pr1 with those of
+  1.5 rc5 started without a picture): only those of an older version are offered now.
 - ESPectrum+: with Bluetooth pads in use the menu restarted by itself now and then (interrupt
   watchdog). The keyboard chip is read on its I2C bus pin by pin now, not by the I2C driver, whose
   interrupt handler could run without end after a transfer that ran out of time.
@@ -37,8 +41,6 @@
 
 ### Changed
 
-- The audio output is held low in the menu and in the WiFi mode, so the speaker does not play the
-  interference of the radio.
 - A fault of the loader (a crash, a watchdog) restarts the loader, which notes it in its log, instead
   of starting the emulator loaded as if it had been chosen, with the place of the fault.
 - The start-up screen stays until Bluetooth is on, and a row of more than three emulators stops at

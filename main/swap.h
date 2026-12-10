@@ -85,5 +85,6 @@ bool inEmulatorSlot(Version const & version);
 // After an update: flashes again the emulator that was loaded when it started, with its settings, so
 // it stays loaded (the update used its place). NO_FAILURE when there was none, or it is not on the card.
 Failure restoreAfterUpdate(SwapUi & ui, LaunchSettings const & settings);
+bool restoreAfterUpdatePending();  // there is an emulator to put back
 // Namespace of the settings of the version now in the flash (its id); null if none or not known
 const char * emulatorSpace(std::string const & id);

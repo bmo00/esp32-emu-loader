@@ -294,6 +294,9 @@ static void testConfig() {
         emulatorVideoMode("cpcesp", "0.90.pr3", V_CRT768) == 8 &&
         emulatorVideoMode("cpcesp", "0.90.pr9", V_CRT768) == 8);
   CHECK(sameReleaseLine("1.5.rc5", "1.5.rc6") && !sameReleaseLine("1.4.15", "1.5.rc6"));
+  // the settings of a version are only offered to a later one (launch): the order that decides it
+  CHECK(compareVersions("1.5.rc5", "1.5.pr1") > 0 && compareVersions("1.5", "1.5.rc5") > 0 &&
+        compareVersions("1.5.pr4", "1.5.rc1") < 0 && compareVersions("1.5.rc5", "1.5.rc6") < 0);
   CHECK(!sameReleaseLine("0.90.pr9", "1.0") && sameReleaseLine("1.0", "1.0.1") && !sameReleaseLine("-", "1.0"));
   CHECK(versionOfId("espectrum/ESPectrum.1.4.15") == "1.4.15" &&
         versionOfId("cpcesp/CPCESP 0.84.1 alpha") == "0.84.1 alpha");

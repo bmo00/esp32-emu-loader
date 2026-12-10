@@ -141,7 +141,6 @@ static void mountCardOrWait() {
 // netFreed: the static memory of the WiFi code given to the heap (the menu does not use it).
 static int64_t startBoard(BoardInfo & board, size_t & netFreed) {
   netFreed = netMemoryRelease();
-  silenceAudio();
   board = detectBoard();   // before PS/2: it uses GPIO 26 and 27 for a moment
   inputBegin(PS2, board);  // keyboard and joysticks (DB9 adapter)
   if (board.zxKeyboard || board.mcpKeyboard)
@@ -465,6 +464,9 @@ static void webRequest(MenuState & m) {
 // A new version of the loader left on the card by the WiFi mode (or the second step of its
 // installation). Only returns when there is nothing to install, or on failure.
 static void installLoaderUpdate(MenuState & m) {
+  // nothing to do, as nearly always: the start-up screen stays (the menu was drawn here, and what
+  // the start-up said next, "Starting Bluetooth", went over it)
+  if (!loaderUpdatePending() && !restoreAfterUpdatePending()) return;
   m.draw();
   Failure f = updateLoader(ui);
   if (!failed(f)) f = restoreAfterUpdate(ui, LaunchSettings());
@@ -665,7 +667,9 @@ static BootKeys bootKeysOf(fabgl::VirtualKey k) {
   return keys && (isDigit || isLetter) ? keys : BootKeys{};
 }
 
-static bool handleKey(MenuState & m, fabgl::VirtualKey k, FingerprintWorker & fingerprints, bool & partial) {
+// nothing: the key does nothing here (the screen stays as it is).
+static bool handleKey(MenuState & m, fabgl::VirtualKey k, FingerprintWorker & fingerprints, bool & partial,
+                      bool & nothing) {
   // a digit held and a letter: the selected version boots with them (W is then not the WiFi mode)
   m.keys = bootKeysOf(k);
   if (m.keys) {
@@ -761,7 +765,7 @@ static bool handleKey(MenuState & m, fabgl::VirtualKey k, FingerprintWorker & fi
     break;
   case fabgl::VK_RETURN:
   case fabgl::VK_KP_ENTER: return true;
-  default: partial = false; break;
+  default: nothing = true; break;
   }
   return false;
 }
@@ -830,10 +834,13 @@ static void runMenu(MenuState & m) {
 
     bool boot = false;
     if (k != fabgl::VK_NONE && down) {
+      bool counting = m.countdown > 0;  // any key stops the auto boot: its line goes
       m.countdown = 0;
-      bool partial = false;
-      boot = handleKey(m, k, fingerprints, partial);
-      if (!boot) {
+      bool partial = false, nothing = false;
+      boot = handleKey(m, k, fingerprints, partial, nothing);
+      if (!boot && nothing && !counting) {
+        // a key that does nothing: nothing is drawn again (the screen blinked)
+      } else if (!boot) {
         PS2.keyboard()->emptyVirtualKeyQueue();
         m.draw(!partial);
         ui.statsFramed = false;  // the panel goes over what was drawn, at once
