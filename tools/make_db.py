@@ -56,6 +56,7 @@ NEEDS = (
     ("spiffs", 16, b"spiffs partition could not be found"),
     ("db9", 32, b"Kbd / DB9 adapter"),
     ("rstbutton", 64, b"rst_button"),
+    ("btscanboot", 128, b"btScanBoot"),
 )
 LAYOUTS = ("spiffs", "ok")  # values of COMPAT_SPIFFS, COMPAT_OK (main/catalog.h)
 

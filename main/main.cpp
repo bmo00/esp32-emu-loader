@@ -404,8 +404,10 @@ struct WebAnswers : SwapUi {
 
 // Flashes the version `v` and, if `boot`, starts it (then it does not return); otherwise returns after
 // flashing. reset_button_off goes to it when it has the setting.
-static Failure launchVersion(Version const & v, SwapUi & answers, bool shareBluetooth, bool boot, BootKeys keys = {}) {
+static Failure launchVersion(Version const & v, SwapUi & answers, bool shareBluetooth, bool boot, BootKeys keys = {},
+                             void (*quiet)() = nullptr) {
   LaunchSettings s;
+  s.quiet = quiet;
   s.videoMode = config.videoSync ? config.video : -1;
   s.keys = keys;
   s.compositeSync = config.videoSync && isCrtMode(config.video) ? config.compositeSync : -1;
@@ -485,13 +487,22 @@ static bool readyToBoot(MenuState & m, FingerprintWorker & fingerprints) {
   return true;
 }
 
+// The pads are let go and the radio stops: the flash is written with nothing else running. launch()
+// calls it when its questions are answered (a Bluetooth pad answers them too).
+static bool radioStopped = false;
+static void stopRadio() {
+  if (!bluetoothStop()) return;
+  radioStopped = true;
+  LOG("Bluetooth stopped");
+}
+
 // Flashes and boots the selected version; on failure says why and comes back to the menu.
 static void bootSelected(MenuState & m, FingerprintWorker & fingerprints) {
   fingerprints.stop();  // the card is needed for flashing
   rememberVersion(m.selected().id);
-  // the pads are let go and the radio stops: the flash is written with nothing else running
-  bool radio = bluetoothStop();
-  if (radio) LOG("Bluetooth stopped");
+  BtStatus bt = bluetoothStatus();
+  bool radio = bt == BT_ON || bt == BT_STARTING;
+  radioStopped = false;
   // Without PSRAM the memory Bluetooth took does not come back, and unzipping an image needs 47 KB of
   // the 47 left: the menu starts again and flashes it before Bluetooth, as a version chosen on the page
   // (not the one already in the emulator slot, which starts without opening its file)
@@ -501,14 +512,15 @@ static void bootSelected(MenuState & m, FingerprintWorker & fingerprints) {
     if (f) {
       fprintf(f, "%s\tboot\n", chosen.id.c_str());
       fclose(f);
+      stopRadio();
       LOG("%s is in a zip: flashed after a restart, without Bluetooth", chosen.id.c_str());
       ui.step(S_WAIT);
       restartToMenu();
     }
   }
-  ui.error(launchVersion(m.selected(), ui, config.bluetoothShare && radio, true, m.keys));
+  ui.error(launchVersion(m.selected(), ui, config.bluetoothShare && radio, true, m.keys, stopRadio));
   // Bluetooth only comes back with a restart: after a key, or by itself (a pad cannot press one now)
-  if (radio) {
+  if (radioStopped) {
     waitKeyFor(RADIO_RESTART_MS);
     restartToMenu();
   }

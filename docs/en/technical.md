@@ -223,7 +223,7 @@ for keys (the selected version first), kept in `/.loader/cache/fingerprints.cach
 | `origin` | where it is published: `github`, `patreon`, `web` (the web pages of the emulators) or `private` |
 | `stage` | how the loader classes it: `alpha`, `beta`, `prerelease`, `rc` or `release` (empty: read from the name). The menu shows it and the filter F uses it, whatever the file name says |
 | `date` | when it was published, `yyyymmdd` (empty if not known): the menu shows it after the version, `(dd-mm-yyyy)` |
-| `needs` | what the image needs or has: `psram`, `zxplus` (it reads the ESPectrum+ keyboard), `bluetooth`, `btslots`, `spiffs`, `db9`, `rstbutton`, joined by `+`, or `none`. Empty: not read |
+| `needs` | what the image needs or has: `psram`, `zxplus` (it reads the ESPectrum+ keyboard), `bluetooth`, `btslots`, `btscanboot`, `spiffs`, `db9`, `rstbutton`, joined by `+`, or `none`. Empty: not read |
 | `layout` | `ok`, or `spiffs` when its partition table has a SPIFFS partition. Empty: not read |
 
 `needs` and `layout` are read in the images by `tools/make_db.py needs <folders>`, the way the loader
@@ -260,6 +260,7 @@ The same read looks in the image for texts that tell what it needs or has, cache
 | `spiffs partition could not be found` | it mounts a SPIFFS partition: *old partitions* ([layouts](#layouts-of-the-official-images)) |
 | `Kbd / DB9 adapter` | it has the DB9 adapter as second PS/2 device |
 | `rst_button` | it has the hardware reset button setting |
+| `btScanBoot` | only connects its pads at start-up with its *Scan on boot* on (ESPectrum 1.5 pr4 to rc5, MSPX): the loader turns it on when it gives it a pad |
 
 The partition table of an image (old layouts with SPIFFS) is read when its version is first shown.
 

@@ -224,7 +224,7 @@ recibida por WiFi se calcula enseguida.
 | `origin` | dónde se publica: `github`, `patreon`, `web` (las webs de los emuladores) o `private` |
 | `stage` | cómo la clasifica el loader: `alpha`, `beta`, `prerelease`, `rc` o `release` (vacío: se lee del nombre). El menú lo muestra y el filtro F lo usa, diga lo que diga el nombre del fichero |
 | `date` | cuándo se publicó, `yyyymmdd` (vacío si no se sabe): el menú la muestra tras la versión, `(dd-mm-aaaa)` |
-| `needs` | qué necesita o tiene la imagen: `psram`, `zxplus` (lee el teclado de la ESPectrum+), `bluetooth`, `btslots`, `spiffs`, `db9`, `rstbutton`, unidos con `+`, o `none`. Vacío: sin leer |
+| `needs` | qué necesita o tiene la imagen: `psram`, `zxplus` (lee el teclado de la ESPectrum+), `bluetooth`, `btslots`, `btscanboot`, `spiffs`, `db9`, `rstbutton`, unidos con `+`, o `none`. Vacío: sin leer |
 | `layout` | `ok`, o `spiffs` si su tabla de particiones tiene una partición SPIFFS. Vacío: sin leer |
 
 `needs` y `layout` los lee de las imágenes `tools/make_db.py needs <carpetas>`, igual que lo hace el
@@ -262,6 +262,7 @@ La misma lectura busca en la imagen textos que dicen qué necesita o qué tiene,
 | `spiffs partition could not be found` | monta una partición SPIFFS: *particiones antiguas* ([tablas](#tablas-de-particiones-de-las-imágenes-oficiales)) |
 | `Kbd / DB9 adapter` | tiene el adaptador DB9 como segundo dispositivo PS/2 |
 | `rst_button` | tiene la opción del botón de reset por hardware |
+| `btScanBoot` | solo conecta sus mandos al arrancar con su «Escanear en inicio» activado (ESPectrum 1.5 pr4 a rc5, MSPX): el loader lo activa cuando le pasa un mando |
 
 La tabla de particiones de una imagen (las antiguas con SPIFFS) se lee la primera vez que se muestra
 su versión.

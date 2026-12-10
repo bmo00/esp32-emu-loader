@@ -98,7 +98,8 @@ The pad shows its number on its lights and buzzes briefly.
 Bluetooth software get the devices paired in the loader when they are booted, and the loader takes
 the ones paired in them when it comes back: pair once, use on both sides. A device forgotten on one
 side is forgotten on the other. The pads go into the joystick slots of the emulator by pairing
-order (pad 1 Joystick 1, pad 2 Joystick 2), and its Bluetooth is turned on when something is paired.
+order (pad 1 Joystick 1, pad 2 Joystick 2), and its Bluetooth is turned on when something is paired,
+with its *Scan on boot* where it has one (ESPectrum 1.5 pr4 to rc5, MSPX), when it gets a pad.
 How it is done: [Bluetooth pairings](technical.md#bluetooth-pairings).
 
 **Without PSRAM** (some ESPectrum boards) Bluetooth works the same in the menu, with less memory to

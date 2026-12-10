@@ -94,10 +94,11 @@ static const struct {
   { "spiffs partition could not be found", FEATURE_USES_SPIFFS },
   { "Kbd / DB9 adapter", FEATURE_DB9_ADAPTER },
   { "rst_button", FEATURE_RST_BUTTON },
+  { "btScanBoot", FEATURE_BT_SCAN_BOOT },
 };
 // Written with the features in the cache, times 256: the texts above were all looked for. Raise it
 // when a text is added or what the cache holds is wrong: the images read before are read again once
-static constexpr int MARKS_VERSION = 6;
+static constexpr int MARKS_VERSION = 7;
 
 void loadFingerprints(std::vector<Emulator> & list) {
   FILE * f = fopen(CACHE, "rb");

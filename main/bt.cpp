@@ -214,7 +214,7 @@ static bool espectrumSlots(const char * space, uint8_t addr[3][6], bool has[3]) 
   return any;
 }
 
-void bluetoothShareToEmulator(const char * space, bool slots, std::string const & id) {
+void bluetoothShareToEmulator(const char * space, bool slots, bool scanOnBoot, std::string const & id) {
   if (nvs_flash_init_partition(BT_PARTITION) != ESP_OK || nvs_flash_init_partition("nvs") != ESP_OK) return;
   // a version flashed before Bluetooth starts (chosen on the web page, or a zip without PSRAM): the
   // list of this boot was not read yet, and its pads would lose their slots
@@ -255,11 +255,20 @@ void bluetoothShareToEmulator(const char * space, bool slots, std::string const 
         turnedOn = nvs_set_u8(h, "BTMode", 1) == ESP_OK;
         changed = changed || turnedOn;
       }
+      // where the emulator only looks for its pads at start-up with "Scan on boot" (ESPectrum 1.5 rc5,
+      // MSPX 0.1): on when it gets a pad or its Bluetooth from here, or the pad would not connect. Not
+      // at every boot: turned off there afterwards, it stays off
+      uint8_t scan = 0;
+      if (scanOnBoot && changed && (nvs_get_u8(h, "btScanBoot", &scan) != ESP_OK || scan == 0))
+        scanOnBoot = nvs_set_u8(h, "btScanBoot", 1) == ESP_OK;
+      else
+        scanOnBoot = false;
       if (changed) nvs_commit(h);
       nvs_close(h);
       LOG("Bluetooth pairings to the emulator: %d records, slots %s %s %s%s%s", (int)out.records.size(),
           slot[0].empty() ? "-" : "joy1", slot[1].empty() ? "-" : "joy2", slot[2].empty() ? "-" : "kbd",
           changed ? " (changed)" : "", turnedOn ? ", Bluetooth turned on" : "");
+      if (scanOnBoot) LOG("Bluetooth: scan on boot turned on in the emulator");
     }
     setShared(id);
   }

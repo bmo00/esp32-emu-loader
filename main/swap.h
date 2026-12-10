@@ -71,6 +71,9 @@ struct LaunchSettings {
   bool resetButtonOff = false;  // its hardware reset button setting to 0 (reset_button_off)
   bool startMsgOff = false;     // ESPectrum without its start message (start_msg_off)
   bool easterEggs = false;      // its easter egg unlocked, if it keeps one (easter_eggs)
+  // Called once every question is answered, before the flash and the settings are written: the menu
+  // stops Bluetooth then, not before (a question could not be answered with a Bluetooth pad)
+  void (*quiet)() = nullptr;
 };
 
 // Boots the given firmware. Only returns on failure. start: false flashes it (and writes its
