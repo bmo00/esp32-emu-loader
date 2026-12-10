@@ -27,6 +27,17 @@ struct DbEntry {
 };
 
 const DbEntry * dbFind(const uint8_t sha[32]);
+
+// Whether a version suits a board, before its image is on the card (a version found on GitHub or in a
+// web installer): what the database says of that version of the emulator. FIT_UNKNOWN: not in it.
+enum Fit {
+  FIT_OK,
+  FIT_UNKNOWN,      // not in the database: never tried here, something may not work
+  FIT_NO_PSRAM,     // it needs PSRAM and the board has none: it will not start
+  FIT_NO_KEYBOARD,  // an ESPectrum+ and it does not read its keyboard: PS/2 only
+  FIT_OLD_LAYOUT    // partitions with SPIFFS that it uses: this loader cannot start it
+};
+Fit versionFit(std::string const & emulator, std::string const & version, int psramKB, bool espectrumPlus);
 // Every entry, for the web page (it recognises a file before sending it)
 int dbCount();
 DbEntry const & dbEntry(int i);

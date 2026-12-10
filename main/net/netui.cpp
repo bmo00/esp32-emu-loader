@@ -5,6 +5,7 @@
 #include "esp_timer.h"
 
 #include "emulators.h"
+#include "fingerprint.h"
 
 const KeyboardChoice KEYBOARDS[] = {
   { "us", "US", &fabgl::USLayout },           { "uk", "UK", &fabgl::UKLayout },
@@ -116,29 +117,50 @@ bool NetUi::askFirstInstall(std::vector<std::string> const & list) {
 int NetUi::chooseOffer(ScanResult const & r, int sel) {
   static const NStr STATE[] = { N_STATE_NEW, N_STATE_ON_CARD, N_STATE_INSTALLED, N_STATE_OLDER };
   static const RGB888 STATE_COLOR[] = { GREEN, GREY, CYAN, GREY };
+  // by Fit (fingerprint.h): what is the matter with a version on this board, in two lines
+  static const NStr WHY[][2] = { { N_COUNT, N_COUNT },
+                                 { N_FIT_WHY_UNKNOWN, N_FIT_WHY_UNKNOWN2 },
+                                 { N_FIT_WHY_PSRAM, N_FIT_WHY_PSRAM2 },
+                                 { N_FIT_WHY_KEYBOARD, N_FIT_WHY_KEYBOARD2 },
+                                 { N_FIT_WHY_LAYOUT, N_FIT_WHY_LAYOUT2 } };
+  auto tint = [](int fit) { return fit == FIT_UNKNOWN ? AMBER : RED; };
   int count = r.offers.size();
-  const int ROWS = 10;
+  const int ROWS = 8;  // under them, what is the matter with the one chosen
   if (sel >= count) sel = 0;
   for (;;) {
     clear();
     centered(160, 8, t(N_VERSIONS), AMBER);
     if (!count) centered(160, 60, t(N_VERSIONS_EMPTY), GREY, true);
     for (size_t e = 0; e < r.errors.size() && e < 2; ++e)
-      centered(160, 22 + e * 10, r.errors[e].substr(0, 52), RED, true);
+      centered(160, 20 + e * 10, r.errors[e].substr(0, 52), RED, true);
     int first = std::max(0, std::min(sel - ROWS / 2, count - ROWS));
     for (int row = 0; row < ROWS && first + row < count; ++row) {
-      int i = first + row, y = 44 + row * 15;
+      int i = first + row, y = 46 + row * 15;
       Offer const & o = r.offers[i];
       bool on = i == sel;
       if (on) box(8, y - 3, 304, 14, DARK, CYAN);
       text(14, y, targetTitle(o.target).substr(0, 10), on ? WHITE : GREY, true);
-      std::string v = o.version + (o.prerelease ? " *" : "");
-      text(80, y, v.substr(0, 24), on ? WHITE : GREY, true);
+      // amber: not known to work on this board; red: known not to
+      std::string v = (o.version + (o.prerelease ? " *" : "")).substr(0, 24);
+      text(80, y, v, o.fit ? tint(o.fit) : on ? WHITE : GREY, true);
       std::string st = t(STATE[o.state]);
-      text(306 - (int)latin1(st).size() * 6, y, st, STATE_COLOR[o.state], true);
+      int stX = 306 - (int)latin1(st).size() * 6;
+      text(stX, y, st, STATE_COLOR[o.state], true);
+      if (o.fit) {
+        // said in words too, where it fits between the version and the state
+        std::string label = t(o.fit == FIT_UNKNOWN ? N_FIT_UNKNOWN : N_FIT_NO);
+        int x = std::max(176, 80 + ((int)latin1(v).size() + 2) * 6);
+        if (x + (int)latin1(label).size() * 6 + 6 <= stX) text(x, y, label, tint(o.fit), true);
+      }
     }
-    if (first > 0) triangle(160, 37, 2, WHITE);
-    if (first + ROWS < count) triangle(160, 196, 3, WHITE);
+    if (first > 0) triangle(160, 39, 2, WHITE);
+    if (first + ROWS < count) triangle(160, 166, 3, WHITE);
+    int fit = count ? r.offers[sel].fit : 0;
+    if (fit) {
+      box(8, 171, 304, 28, BLACK, tint(fit));
+      centered(160, 175, t(WHY[fit][0]), tint(fit), true);
+      centered(160, 186, t(WHY[fit][1]), GREY, true);
+    }
     centered(160, 204, t(N_VERSIONS_HELP), GREY, true);
     foot();
     fabgl::VirtualKeyItem item;
@@ -156,8 +178,19 @@ int NetUi::chooseOffer(ScanResult const & r, int sel) {
       return CHOOSE_SCAN;
     else if (k == fabgl::VK_ESCAPE)
       return -1;
-    else if ((k == fabgl::VK_RETURN || k == fabgl::VK_KP_ENTER) && count)
-      return sel;
+    else if ((k == fabgl::VK_RETURN || k == fabgl::VK_KP_ENTER) && count) {
+      if (!fit) return sel;
+      // not without saying so: it is downloaded all the same when that is what is wanted
+      box(16, 84, 288, 64, BLACK, tint(fit), 2);
+      centered(160, 92, t(WHY[fit][0]), tint(fit), true);
+      centered(160, 108, t(N_FIT_ASK), WHITE, true);
+      centered(160, 128, t(N_FIT_KEYS), CYAN, true);
+      for (;;) {
+        if (!nextKey(item)) return -1;
+        if (item.vk == fabgl::VK_RETURN || item.vk == fabgl::VK_KP_ENTER) return sel;
+        if (item.vk == fabgl::VK_ESCAPE) break;
+      }
+    }
   }
 }
 

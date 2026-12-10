@@ -16,6 +16,12 @@
 - _Scan on boot_ is turned on in the emulators that have it (ESPectrum 1.5 pr4 to rc5, MSPX) when
   they get a pad from the loader: without it the pad did not connect when they started.
 
+- The versions found on GitHub and in the web installers say whether they suit the board, on the
+  screen and on the web page: in amber those the fingerprint list does not know (untested), in red
+  those that need PSRAM the board has not, do not read the ESPectrum+ keyboard or have the old
+  partitions. They can still be downloaded, after a question that says why; a card without emulators
+  is only offered versions that suit the board.
+
 ### Fixed
 
 - The menu was drawn again at every key, also those that do nothing (the screen blinked), and

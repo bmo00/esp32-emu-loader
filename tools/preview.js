@@ -977,7 +977,9 @@ function splash(s, rows, step) {
 }
 
 // versions on GitHub (U key of the WiFi mode), as NetUi::chooseOffer
-function versions(s, offers, sel) {
+// offers: [title, version, state, fit] with fit as Fit of fingerprint.h (0 fine, 1 not in the database,
+// 2 needs PSRAM, 3 no ESPectrum+ keyboard, 4 old partitions); ask: the question before a download
+function versions(s, offers, sel, ask = false) {
   s.fill(0, 0, 320, 240, BLACK);
   s.centered(160, 8, s.tr('N_VERSIONS'), AMBER);
   const STATE = {
@@ -986,23 +988,52 @@ function versions(s, offers, sel) {
     installed: ['N_STATE_INSTALLED', CYAN],
     older: ['N_STATE_OLDER', GREY],
   };
-  offers.forEach(([title, version, state], i) => {
-    const y = 44 + i * 15,
+  const WHY = [null, 'N_FIT_WHY_UNKNOWN', 'N_FIT_WHY_PSRAM', 'N_FIT_WHY_KEYBOARD', 'N_FIT_WHY_LAYOUT'];
+  const tint = fit => (fit === 1 ? AMBER : RED);
+  offers.forEach(([title, version, state, fit = 0], i) => {
+    const y = 46 + i * 15,
       on = i === sel;
     if (on) s.box(8, y - 3, 304, 14, DARK, CYAN);
     s.text(14, y, title, on ? WHITE : GREY, true);
-    s.text(80, y, version, on ? WHITE : GREY, true);
+    s.text(80, y, version, fit ? tint(fit) : on ? WHITE : GREY, true);
     const [key, color] = STATE[state],
-      st = s.tr(key);
-    s.text(306 - st.length * 6, y, st, color, true);
+      st = s.tr(key),
+      stX = 306 - st.length * 6;
+    s.text(stX, y, st, color, true);
+    if (fit) {
+      const label = s.tr(fit === 1 ? 'N_FIT_UNKNOWN' : 'N_FIT_NO'),
+        x = Math.max(176, 80 + (version.length + 2) * 6);
+      if (x + label.length * 6 + 6 <= stX) s.text(x, y, label, tint(fit), true);
+    }
   });
+  const fit = offers[sel][3] || 0;
+  if (fit) {
+    s.box(8, 171, 304, 28, BLACK, tint(fit));
+    s.centered(160, 175, s.tr(WHY[fit]), tint(fit), true);
+    s.centered(160, 186, s.tr(WHY[fit] + '2'), GREY, true);
+  }
   s.centered(160, 204, s.tr('N_VERSIONS_HELP'), GREY, true);
   foot(s, { keyboard: true });
+  if (fit && ask) {
+    s.box(16, 84, 288, 64, BLACK, tint(fit), 2);
+    s.centered(160, 92, s.tr(WHY[fit]), tint(fit), true);
+    s.centered(160, 108, s.tr('N_FIT_ASK'), WHITE, true);
+    s.centered(160, 128, s.tr('N_FIT_KEYS'), CYAN, true);
+  }
 }
 
 // the version of version.txt runs on the board; the next minor one is "new" on GitHub (as tools/web_preview.js)
 const CUR = VERSION.replace(/-.*/, '');
 const NEXT = CUR.replace(/^(\d+)\.(\d+)\..*/, (m, a, b) => `${a}.${Number(b) + 1}.0`);
+const FIT_OFFERS = [
+  ['Loader', NEXT, 'new'],
+  ['ESPectrum', '1.5', 'on_card'],
+  ['ESPectrum', '1.6.pr1', 'new', 1],
+  ['ESPectrum', '1.4.15', 'on_card', 3],
+  ['CPCESP', '1.0', 'new'],
+  ['CPCESP', '0.85', 'new', 2],
+  ['ESPectrum', '1.0beta5', 'new', 4],
+];
 const shots = [
   [
     '16-bluetooth-es',
@@ -1087,24 +1118,7 @@ const shots = [
         ['S_SPLASH_EMULATORS', ''],
       ]),
   ],
-  [
-    'readme-versions',
-    'en',
-    s =>
-      versions(
-        s,
-        [
-          ['Loader', NEXT, 'new'],
-          ['Loader', CUR, 'installed'],
-          ['ESPectrum', '1.5', 'new'],
-          ['ESPectrum', '1.4.15', 'on_card'],
-          ['ESPectrum', '1.4.11', 'on_card'],
-          ['CPCESP', '1.0', 'new'],
-          ['MSPX', '0.1', 'on_card'],
-        ],
-        3,
-      ),
-  ],
+  ['readme-versions', 'en', s => versions(s, FIT_OFFERS, 2)],
   [
     '10-flash-es',
     'es',
@@ -1233,6 +1247,9 @@ const shots = [
     },
   ],
   ['30-options-top-es', 'es', s => options(s, 2, 0)],
+  ['34-versions-fit-unknown-es', 'es', s => versions(s, FIT_OFFERS, 2)],
+  ['35-versions-fit-no-fr', 'fr', s => versions(s, FIT_OFFERS, 3)],
+  ['36-versions-fit-ask-es', 'es', s => versions(s, FIT_OFFERS, 5, true)],
   ['32-first-language-es', 'es', s => firstLanguage(s, 1, 10)],
   ['readme-first-language', 'en', s => firstLanguage(s, 0, 7)],
   ['33-first-language-fr', 'fr', s => firstLanguage(s, 4, 6)],

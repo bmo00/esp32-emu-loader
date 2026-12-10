@@ -39,6 +39,7 @@ struct Offer {
   uint32_t size = 0;
   bool prerelease = false;
   OfferState state = OFFER_NEW;
+  int fit = 0;  // Fit (fingerprint.h): whether it suits this board, as far as the database knows
 };
 
 // What the board has, to give each offer its state
