@@ -9,6 +9,7 @@
 
 #include "esp_attr.h"
 #include "esp_bt.h"
+#include "esp_heap_caps.h"
 #include "esp_system.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
@@ -85,8 +86,11 @@ static int find(const uint8_t * addr) {
   return -1;
 }
 
+static bool listLoaded = false;
+
 static void load() {
   nvs_handle_t h;
+  listLoaded = true;
   if (nvs_flash_init_partition(BT_PARTITION) != ESP_OK) return;
   if (nvs_open_from_partition(BT_PARTITION, BT_NAMESPACE, NVS_READONLY, &h) != ESP_OK) return;
   size_t size = sizeof(known);
@@ -212,6 +216,9 @@ static bool espectrumSlots(const char * space, uint8_t addr[3][6], bool has[3]) 
 
 void bluetoothShareToEmulator(const char * space, bool slots, std::string const & id) {
   if (nvs_flash_init_partition(BT_PARTITION) != ESP_OK || nvs_flash_init_partition("nvs") != ESP_OK) return;
+  // a version flashed before Bluetooth starts (chosen on the web page, or a zip without PSRAM): the
+  // list of this boot was not read yet, and its pads would lose their slots
+  if (!listLoaded) load();
   Side out, esp;
   readSide(BT_PARTITION, out);
   // the identity keys for BLE (SMIR, SMER): those of ESPectrum win, the loader takes them when it
@@ -511,10 +518,16 @@ static void stopNow(void *) {
   stopped = true;
 }
 
+static unsigned internalFree() { return heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT); }
+
 static void task(void *) {
+  unsigned before = internalFree();
   btstack_init();
+  unsigned controller = internalFree();
   uni_platform_set_custom(&platform);
   uni_init(0, nullptr);
+  LOG("Bluetooth: internal RAM %u free, %u with the controller and BTstack, %u with Bluepad32", before, controller,
+      internalFree());
   loopReady = true;
   btstack_run_loop_execute();  // does not return
   vTaskDelete(nullptr);
@@ -522,7 +535,7 @@ static void task(void *) {
 
 // --- from the menu
 
-void bluetoothBegin(bool wanted, bool psram, const char * emulator, std::string const & loaded) {
+void bluetoothBegin(bool wanted, const char * emulator, std::string const & loaded) {
   lock = xSemaphoreCreateMutex();
   for (int & s : seatOf) s = -1;
   for (int & b : batteryOf) b = -1;
@@ -531,15 +544,13 @@ void bluetoothBegin(bool wanted, bool psram, const char * emulator, std::string 
   bool crashed = guard == GUARD && (reason == ESP_RST_PANIC || reason == ESP_RST_INT_WDT ||
                                     reason == ESP_RST_TASK_WDT || reason == ESP_RST_WDT || reason == ESP_RST_BROWNOUT);
   guard = 0;
-  if (!psram)
-    status = BT_NO_PSRAM;
-  else if (!wanted)
+  if (!wanted)
     status = BT_OFF;
   else if (crashed)
     status = BT_FAILED;
   else
     status = BT_STARTING;
-  if (psram && wanted) {
+  if (wanted) {
     load();  // the list for the screen, also after a crash
     if (emulator && !loaded.empty() && shared() == loaded) shareFromEmulator(emulator);  // it got them at its last boot
   }
@@ -563,7 +574,7 @@ void bluetoothBegin(bool wanted, bool psram, const char * emulator, std::string 
   platform.on_controller_data = onData;
   platform.get_property = onProperty;
   platform.on_oob_event = onOob;
-  xTaskCreate(task, "bt", 8192, nullptr, 5, nullptr);
+  xTaskCreate(task, "bt", 6144, nullptr, 5, nullptr);  // 2.1 KB used with a pad paired and connected (logMemory)
 }
 
 BtStatus bluetoothStatus() { return (BtStatus)status.load(); }

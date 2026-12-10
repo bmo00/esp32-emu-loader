@@ -592,7 +592,7 @@ function bluetooth(s, { on = true, share = true, pads = [], sel = 0, left = 0, s
   s.text(26, 92, s.tr('S_BT_PAIRED'), CYAN, true);
   if (!pads.length) s.text(44, 113, s.tr('S_BT_NONE'), GREY, true);
   const rowY = i => (i < 3 ? 34 + i * 16 : 112 + (i - 3) * 16),
-    usable = on && state !== 'S_BT_NO_PSRAM';
+    usable = on;
   for (let i = 0; i < 3 + pads.length; i++) {
     const y = rowY(i);
     if (i === sel) s.box(12, y - 4, 296, 16, DARK, CYAN);
@@ -1039,7 +1039,6 @@ const shots = [
       foot(s, { board: 'ESPectrum (PSRAM)', video: 'CRT 384x288 50Hz', bt: 2 });
     },
   ],
-  ['18-bluetooth-no-psram-fr', 'fr', s => bluetooth(s, { state: 'S_BT_NO_PSRAM' })],
   ['19-options-bluetooth-it', 'it', s => options(s, 17, 9)],
   ['7-help-en', 'en', help],
   [

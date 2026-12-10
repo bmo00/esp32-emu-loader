@@ -1232,7 +1232,7 @@ static void testTextWidths() {
     fits("bluetooth pad", l, STRINGS[S_BT_NOT_CONNECTED][l], (300 - 44) / 6 - 24 - 1);
     fits("bluetooth row", l, STRINGS[S_BT_SHARE][l], (300 - 44) / 6);
     fits("bluetooth heading", l, STRINGS[S_BT_PAIRED][l], 48);
-    for (Str s : { S_BT_PAIR_HINT, S_BT_NO_PSRAM, S_BT_FAILED }) fits("bluetooth state", l, STRINGS[s][l], 53);
+    for (Str s : { S_BT_PAIR_HINT, S_BT_FAILED }) fits("bluetooth state", l, STRINGS[s][l], 53);
     fits("question", l, STRINGS[S_BT_Q_FORGET][l], 33);
     fits("question over two lines", l, STRINGS[S_Q_FORCE][l], 2 * 44 - 10);
     // start-up rows: label from x 40, a dot, value up to 18 characters ending at x 280 (8 pixels each)

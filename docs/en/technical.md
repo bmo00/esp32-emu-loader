@@ -290,7 +290,7 @@ ESP32 chips before revision 3) and with the Bluetooth controller.
 | Who | What happens to the memory |
 |---|---|
 | Boards with PSRAM | allocations of 16 KB or more go there by themselves (TLS buffers, the zip window, the buffers of BTstack and Bluepad32), and those of WiFi and lwIP when they can |
-| Where Bluetooth does not start (no PSRAM, turned off, WiFi mode) | the 56 KB kept for its controller and the static memory of its libraries, BTstack and Bluepad32 go back to the heap |
+| Where Bluetooth does not start (turned off, WiFi mode) | the 56 KB kept for its controller and the static memory of its libraries, BTstack and Bluepad32 go back to the heap |
 | The menu, which never starts WiFi | the static memory of the WiFi code (lwIP, the WiFi driver, mDNS, WPA, the dummy certificate of TLS, 15 KB) goes to the heap (`main/linker.lf`, `main/netmem.cpp`) |
 
 Static RAM left in the menu: about 38 KB with Bluetooth, 25 KB without (`tools/check_sizes.py`
@@ -317,6 +317,7 @@ found, to measure on a board that has it):
 | WiFi mode, waiting | 103 KB | 51 KB, and 17 KB kept for TLS |
 | Lowest while looking for versions (HTTPS) | 78 to 84 KB | 6 to 13 KB |
 | Menu, Bluetooth off | | 121 KB |
+| Menu, Bluetooth on | | 47 KB (the controller keeps 56 KB of its own and takes 45 KB more when it starts) |
 
 ## Web API
 What the page asks the board. Errors answer with JSON, `{"error": "<code>"}`.

@@ -31,6 +31,7 @@ public:
   // After a failed open: the zip entry is in a form this loader cannot read (encrypted, other
   // compression), not a read error or a lack of memory, which may not happen again
   bool unsupported = false;
+  bool noMemory = false;  // after a failed open: no memory to unzip now (it may be there later)
   void close();
   uint32_t size() const { return length; }
   bool read(uint32_t offset, void * out, uint32_t n);

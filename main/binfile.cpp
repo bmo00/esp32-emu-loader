@@ -6,6 +6,17 @@
 
 #include "miniz.h"  // the copy of ESP-IDF, also compiled into the firmware (main/CMakeLists.txt)
 
+// Memory for unzipping: PSRAM where there is one (16 KB and more go there by themselves, the 15 KB of
+// the state would stay in the internal RAM)
+#ifdef ESP_PLATFORM
+#include "esp_heap_caps.h"
+static void * unzipMemory(size_t bytes) {
+  return heap_caps_malloc_prefer(bytes, 2, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+}
+#else
+static void * unzipMemory(size_t bytes) { return malloc(bytes); }
+#endif
+
 static uint16_t u16(const uint8_t * p) { return p[0] | p[1] << 8; }
 static uint32_t u32(const uint8_t * p) { return p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24; }
 
@@ -79,16 +90,20 @@ bool zipSupported(ZipEntry const & e) {
 
 struct BinFile::Inflate {
   tinfl_decompressor state;
-  uint8_t window[TINFL_LZ_DICT_SIZE];
+  // apart from the rest (32 KB, and 15 KB): together they are more than the largest free block of a
+  // board without PSRAM, 41 KB next to the picture, and no image inside a zip could be opened there
+  uint8_t * window = (uint8_t *)unzipMemory(TINFL_LZ_DICT_SIZE);
   uint8_t input[4096];
   size_t inputPos = 0, inputLength = 0;
   size_t windowPos = 0;
   bool finished = false;
+  ~Inflate() { free(window); }
 };
 
 bool BinFile::open(std::string const & path, std::string const & entry) {
   close();
   unsupported = false;
+  noMemory = false;
   file = fopen(path.c_str(), "rb");
   if (!file) return false;
   if (entry.empty()) {
@@ -118,7 +133,14 @@ bool BinFile::open(std::string const & path, std::string const & entry) {
     length = e.size;
     compressed = e.compressed;
     deflated = e.method == 8;
-    if (deflated && !(z = new (std::nothrow) Inflate)) break;
+    if (deflated) {
+      void * memory = unzipMemory(sizeof(Inflate));
+      z = memory ? new (memory) Inflate : nullptr;
+      if (!z || !z->window) {
+        noMemory = true;
+        break;
+      }
+    }
     if (deflated && !restart()) break;
     return true;
   }
@@ -129,7 +151,10 @@ bool BinFile::open(std::string const & path, std::string const & entry) {
 void BinFile::close() {
   if (file) fclose(file);
   file = nullptr;
-  delete z;
+  if (z) {
+    z->~Inflate();
+    free(z);
+  }
   z = nullptr;
   length = start = compressed = consumed = position = 0;
   deflated = false;

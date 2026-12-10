@@ -57,8 +57,8 @@ Bluetooth), DB9 joysticks and Bluetooth pads work in the menu.
   the web page or from GitHub.
 - Updating the loader over WiFi flashes the emulator loaded again the next time it is booted.
 - WiFi works on 2.4 GHz networks only.
-- Bluetooth needs a board with PSRAM and remembers 4 devices; in the emulators, only those that
-  have it (ESPectrum 1.5, MSPX 0.1).
+- Bluetooth works in the menu, not in the WiFi mode (no memory for both), and remembers 4 devices; in
+  the emulators, only those that have it (ESPectrum 1.5, MSPX 0.1).
 
 ## Licenses
 This project is licensed under the GNU General Public License version 3 ([`LICENSE`](LICENSE)).

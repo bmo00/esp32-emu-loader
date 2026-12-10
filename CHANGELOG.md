@@ -1,6 +1,12 @@
 # Changelog
 
-## [Unreleased]
+## [1.1.0] - Unreleased
+
+### Added
+
+- Bluetooth in the menu on boards without PSRAM too: pads and keyboards as on the others. With it on,
+  an image inside a `.zip` is flashed after a short restart of the menu, as unzipping needs the
+  memory Bluetooth took.
 
 ### Fixed
 
@@ -8,15 +14,24 @@
   the WiFi was started without its queue of packets to send.
 - Boards without PSRAM could not look for versions on GitHub in the CRT modes: no memory left for
   HTTPS.
+- Boards without PSRAM could not open an image inside a `.zip` ("Firmware file not found"): unzipping
+  asked for 47 KB in one piece, more than the largest free block next to the picture.
+- A version booted from the web page lost the joystick slots of its Bluetooth pads: the list of pads
+  was only read when Bluetooth started.
+- An image that could not be read for lack of memory was shown as not reading the ESPectrum+
+  keyboard; it is now left as not looked at yet.
+- The memory of TLS was not PSRAM where there is one: the functions for it were never set in mbedTLS.
 
 ### Changed
 
-- Less internal RAM used: 45 KB more free in the WiFi mode with PSRAM (58 to 103 KB) and about 20 KB
-  more without it; while looking for versions the lowest goes from 31 to 78 KB with PSRAM. The memory
-  of TLS is PSRAM where there is one (the functions for it were never set in mbedTLS). The frame buffer of the CRT modes is 18 KB smaller (the picture is centred by
-  moving it in the signal), the WiFi keeps 4 static TX buffers instead of 16, with the same transfer
-  speed, and several buffers and stacks are sized by what was measured.
-- The log has the internal memory, the PSRAM and the stack left of every task at the main moments.
+- Less internal RAM used in the WiFi mode: 45 KB more free with PSRAM (58 to 103 KB) and about 20 KB
+  more without it; while looking for versions the lowest goes from 31 to 78 KB with PSRAM.
+- The frame buffer of the CRT modes is 18 KB smaller: the picture is centred by moving it in the
+  signal, not inside a bigger buffer.
+- The WiFi keeps 4 static TX buffers instead of 16, with the same transfer speed.
+- Bluetooth takes 3 KB less: shorter scan lists in the controller and a stack of 6 KB.
+- Several buffers and stacks are sized by what was measured, and the log has the internal memory,
+  the PSRAM and the stack left of every task at the main moments.
 
 ## [1.0.0] - 2026-12-10
 

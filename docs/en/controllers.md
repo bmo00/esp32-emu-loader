@@ -7,7 +7,7 @@
 | PS/2 keyboard | menu and WiFi mode | the first PS/2 port. On ESPectrum boards, the USB-A socket: it carries PS/2, not USB, so it takes a PS/2 keyboard with an adapter or a USB keyboard that also speaks PS/2. Plain USB keyboards need a USB to PS/2 adapter such as [USB2PS2](#usb-keyboards) |
 | ZX Spectrum keyboard | menu and WiFi mode | an ESPectrum or ESPectrum+ board |
 | DB9 joysticks | menu and WiFi mode | a [DB9 adapter](#db9-joysticks) (DB9 to PS/2): ESPjoy, PowaJoy |
-| Bluetooth pads and keyboard | menu, and the emulators that have Bluetooth (ESPectrum 1.5, MSPX 0.1) | a board with PSRAM |
+| Bluetooth pads and keyboard | menu, and the emulators that have Bluetooth (ESPectrum 1.5, MSPX 0.1) | nothing: any board, with or without PSRAM |
 
 The foot of the menu shows a mark for each keyboard and joystick found, and the Bluetooth mark. Each
 kind of keyboard has its own: PS/2 (cyan frame), the membrane of the ZX Spectrum (grey, with the
@@ -70,7 +70,7 @@ CPCESP from 1.0.rc2 and MSPX from 0.1, which have that setting (the loader finds
 ## Bluetooth
 Two pads (Xbox, DualShock, DualSense, Switch, Wii and Wii U, 8BitDo and the others
 [Bluepad32](https://github.com/ricardoquesada/bluepad32) supports, classic Bluetooth and BLE) and a
-keyboard, on boards with PSRAM. **B** in the menu, or *Bluetooth controllers* in the options, opens their
+keyboard. **B** in the menu, or *Bluetooth controllers* in the options, opens their
 screen:
 
 <img src="../images/bluetooth.png" width="480" alt="Bluetooth screen">
@@ -101,8 +101,10 @@ side is forgotten on the other. The pads go into the joystick slots of the emula
 order (pad 1 Joystick 1, pad 2 Joystick 2), and its Bluetooth is turned on when something is paired.
 How it is done: [Bluetooth pairings](technical.md#bluetooth-pairings).
 
-**Without PSRAM** (some ESPectrum boards) Bluetooth never starts and the screen says so. If a start
-with Bluetooth ever ends in a crash, the next one leaves it off, and says so too.
+**Without PSRAM** (some ESPectrum boards) Bluetooth works the same in the menu, with less memory to
+spare: an image inside a `.zip` is flashed after a short restart of the menu, without Bluetooth, as
+unzipping needs the memory it took. Whether a pad then works in the emulator is up to the emulator.
+If a start with Bluetooth ever ends in a crash, the next one leaves it off, and says so.
 
 ## Boards
 The loader finds out which board it runs on at start-up, in this order, and shows its name at the
