@@ -576,11 +576,13 @@ static void testFingerprint() {
   }
   CHECK(dbFind(cpc) && std::string(dbFind(cpc)->version) == "1.0" && dbFind(cpc)->official);
   Version v = { "cpcesp/copy", "copy", "", STAGE_RELEASE, -1, CHECK_PENDING, nullptr };
-  classify(v, cpc);
+  CHECK(classify(v, cpc));
   CHECK(v.check == CHECK_OFFICIAL && v.shown() == "1.0");
+  // what it needs and its partition layout come with it: the file is not read for them
+  CHECK(v.compat == COMPAT_OK && (v.features & FEATURE_NEEDS_PSRAM) && (v.features & FEATURE_MCP_KEYBOARD));
   Version w = { "mspx/copy", "copy", "", STAGE_RELEASE, -1, CHECK_PENDING, nullptr };
-  classify(w, cpc);  // right file, wrong folder
-  CHECK(w.check == CHECK_MISMATCH && !w.dbVersion);
+  CHECK(!classify(w, cpc));  // right file, wrong folder
+  CHECK(w.check == CHECK_MISMATCH && !w.dbVersion && w.compat < 0);
   Version named = { "cpcesp/CPCESP.0.85", "0.85", "", STAGE_RELEASE, -1, CHECK_PENDING, nullptr };
   classify(named, d);  // name of a known version, other contents
   CHECK(named.check == CHECK_MISMATCH && named.shown() == "0.85");

@@ -224,6 +224,14 @@ recibida por WiFi se calcula enseguida.
 | `origin` | dónde se publica: `github`, `patreon`, `web` (las webs de los emuladores) o `private` |
 | `stage` | cómo la clasifica el loader: `alpha`, `beta`, `prerelease`, `rc` o `release` (vacío: se lee del nombre). El menú lo muestra y el filtro F lo usa, diga lo que diga el nombre del fichero |
 | `date` | cuándo se publicó, `yyyymmdd` (vacío si no se sabe): el menú la muestra tras la versión, `(dd-mm-aaaa)` |
+| `needs` | qué necesita o tiene la imagen: `psram`, `zxplus` (lee el teclado de la ESPectrum+), `bluetooth`, `btslots`, `spiffs`, `db9`, `rstbutton`, unidos con `+`, o `none`. Vacío: sin leer |
+| `layout` | `ok`, o `spiffs` si su tabla de particiones tiene una partición SPIFFS. Vacío: sin leer |
+
+`needs` y `layout` los lee de las imágenes `tools/make_db.py needs <carpetas>`, igual que lo hace el
+loader. De una imagen que la lista conoce, el loader los toma de la lista: sabe qué necesita la
+imagen, y si se puede flashear, sin volver a abrir el fichero (un zip hay que descomprimirlo para
+eso). Una imagen que la lista no conoce, o una línea sin esos datos, la lee el loader como se explica
+abajo.
 
 Tiene 151 huellas: 91 versiones de ESPectrum, 20 de CPCESP y 3 de MSPX, cada imagen completa con el
 `.upg` de su aplicación cuando ESPectrum lo publica (desde la 1.2), y la fecha en que se publicó cada
@@ -241,7 +249,7 @@ Las notas de cada una de estas versiones (en inglés): [ESPectrum](../changelogs
 [CPCESP](../changelogs/cpcesp.md), [MSPX](../changelogs/mspx.md).
 
 `tools/make_db.py add <carpetas>` añade más, como `known`, con el `.upg` de cada `.bin` de ESPectrum
-desde la 1.2; después `tools/make_db.py` y compilar de nuevo.
+desde la 1.2 y lo que necesita cada una; después `tools/make_db.py` y compilar de nuevo.
 
 La misma lectura busca en la imagen textos que dicen qué necesita o qué tiene, también guardados:
 

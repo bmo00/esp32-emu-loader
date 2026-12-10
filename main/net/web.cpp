@@ -942,7 +942,7 @@ static esp_err_t database(httpd_req_t * r) {
     char sha[65];
     for (int k = 0; k < 32; ++k) snprintf(sha + 2 * k, 3, "%02x", e.sha[k]);
     s += std::string(i ? "," : "") + "[\"" + sha + "\"," + jsonString(e.emulator) + "," + jsonString(e.version) + "," +
-         (e.official ? "1" : "0") + "," + decimal(e.origin) + "," + decimal(e.stage) + "]";
+         (e.official ? "1" : "0") + "," + decimal(e.origin) + "," + decimal(e.stage) + "," + decimal(e.needs) + "]";
     if (s.size() > 3000) {
       if (httpd_resp_send_chunk(r, s.data(), s.size()) != ESP_OK) return ESP_FAIL;
       s.clear();

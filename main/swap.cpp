@@ -419,6 +419,13 @@ std::string loadedId() {
   return readLoaded(s) ? s.name : "";
 }
 
+bool inEmulatorSlot(Version const & version) {
+  State s;
+  Info src;
+  return readLoaded(s) && version.id == s.name && srcInfo(version.path, src) && src.srcSize == s.srcSize &&
+         src.srcMtime == s.srcMtime;
+}
+
 // Writes "videomode" in the emulator settings, now in the NVS partition, and reads it back: the one
 // the boot keys mean to the emulator, or else `mode`. False if it could not be set; the NVS is never
 // erased here.
@@ -656,16 +663,23 @@ Failure launch(Version const & version, SwapUi & ui, LaunchSettings const & sett
   ui.step(S_WAIT, shortName(name));  // checks and card access below take a moment
   Info src;
   if (!srcInfo(version.path, src)) return fail(S_ERR_MISSING, name);
-  version.compat = -1;  // read again: the file may have been replaced
-  if (layoutBlocked(version)) return fail(S_ERR_COMPAT, std::string("SPIFFS"));
   if (problem(version) == PROBLEM_PSRAM) return fail(S_ERR_PSRAM, shortName(name));
-  uint32_t start, len;
-  Failure f = inspect(version.path, version.entry, start, len);
-  if (failed(f)) return f;
-
   State s;
   bool have = readLoaded(s);
-  if (have && name == s.name && src.srcSize == s.srcSize && src.srcMtime == s.srcMtime) {
+  // the one in the emulator slot, its file as it was: started without opening the file (a zip would
+  // be unzipped for it)
+  bool inFlash = have && name == s.name && src.srcSize == s.srcSize && src.srcMtime == s.srcMtime;
+  uint32_t start = 0, len = 0;
+  Failure f = NO_FAILURE;
+  if (!inFlash) {
+    // read again, the file may have been replaced; one the database knows is that same file
+    if (!version.dbVersion) version.compat = -1;
+    if (layoutBlocked(version)) return fail(S_ERR_COMPAT, std::string("SPIFFS"));
+    f = inspect(version.path, version.entry, start, len);
+    if (failed(f)) return f;
+  }
+
+  if (inFlash) {
     ui.step(S_STARTING, shortName(name));  // already in the emulator slot
     writeSettings(version, ui, settings);
     if (!startIt) return NO_FAILURE;

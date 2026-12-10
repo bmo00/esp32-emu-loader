@@ -76,6 +76,9 @@ struct LaunchSettings {
 // Boots the given firmware. Only returns on failure. start: false flashes it (and writes its
 // settings) without starting it: NO_FAILURE when done.
 Failure launch(Version const & version, SwapUi & ui, LaunchSettings const & settings, bool start = true);
+// True when the version is the one in the emulator slot and its file has not changed: launch() starts
+// it without reading the file
+bool inEmulatorSlot(Version const & version);
 // After an update: flashes again the emulator that was loaded when it started, with its settings, so
 // it stays loaded (the update used its place). NO_FAILURE when there was none, or it is not on the card.
 Failure restoreAfterUpdate(SwapUi & ui, LaunchSettings const & settings);

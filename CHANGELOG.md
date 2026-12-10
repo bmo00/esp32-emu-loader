@@ -8,6 +8,12 @@
   an image inside a `.zip` is flashed after a short restart of the menu, as unzipping needs the
   memory Bluetooth took.
 
+- What each known image needs (PSRAM, the ESPectrum+ keyboard, Bluetooth, the DB9 adapter, the reset
+  button) and its partition layout are in the fingerprint list, read from the images by
+  `tools/make_db.py needs`: the loader no longer opens a known image to find them out, and the web
+  page says that an image needs PSRAM before it is sent to a board without it.
+- The version already loaded starts without opening its file.
+
 ### Fixed
 
 - Boards without PSRAM could not join a WiFi network with a password (the WPA handshake timed out):
