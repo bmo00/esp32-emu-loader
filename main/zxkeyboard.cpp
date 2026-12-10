@@ -3,7 +3,6 @@
 #include <stdio.h>
 
 #include "driver/gpio.h"
-#include "driver/i2c.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -20,14 +19,73 @@ static const uint8_t ROW_PATTERN[8] = { 0xDF, 0xFB, 0xFD, 0xFE, 0xF7, 0xEF, 0xBF
 
 static ZxKind kind = ZX_SHIFT_REGISTER;
 
-#define MCP_PORT I2C_NUM_1
+// The MCP23017 of the ESPectrum+ on its I2C bus, driven here pin by pin, not by the I2C driver of
+// ESP-IDF: with Bluetooth in use a transfer of that one sometimes ran out of its time, and an
+// interrupt of the bus that came afterwards was never cleared by its handler, which then ran without
+// end until the interrupt watchdog restarted the loader. A bus moved by hand has no interrupts and
+// nothing to run out: the task that scans the keyboard is the only one that touches it.
+#define MCP_SDA GPIO_NUM_27
+#define MCP_SCL GPIO_NUM_0
 static constexpr uint8_t MCP_ADDRESS = 0x20;
-#define MCP_TIMEOUT pdMS_TO_TICKS(10)
+static constexpr int I2C_HALF_US = 3;  // some 100 kHz, as before (the chip takes 400 kHz)
 static bool i2cReady = false;
 
+// open drain with pull-ups: 1 lets the line go, which rises slowly: the data waits before the clock
+static inline void sda(bool level) {
+  gpio_set_level(MCP_SDA, level);
+  ets_delay_us(I2C_HALF_US);
+}
+static inline void scl(bool level) {
+  gpio_set_level(MCP_SCL, level);
+  ets_delay_us(I2C_HALF_US);
+}
+
+static void i2cStart() {
+  sda(1);
+  scl(1);
+  sda(0);
+  scl(0);
+}
+
+static void i2cStop() {
+  sda(0);
+  scl(1);
+  sda(1);
+}
+
+// True when the chip answers the byte (ACK)
+static bool i2cWrite(uint8_t value) {
+  for (int i = 0; i < 8; ++i, value <<= 1) {
+    sda(value & 0x80);
+    scl(1);
+    scl(0);
+  }
+  sda(1);
+  scl(1);
+  bool ack = !gpio_get_level(MCP_SDA);
+  scl(0);
+  return ack;
+}
+
+// The last byte of a read: not acknowledged
+static uint8_t i2cRead() {
+  uint8_t value = 0;
+  sda(1);
+  for (int i = 0; i < 8; ++i) {
+    scl(1);
+    value = value << 1 | gpio_get_level(MCP_SDA);
+    scl(0);
+  }
+  scl(1);
+  scl(0);
+  return value;
+}
+
 static bool mcpWrite(uint8_t reg, uint8_t value) {
-  uint8_t b[2] = { reg, value };
-  return i2c_master_write_to_device(MCP_PORT, MCP_ADDRESS, b, 2, MCP_TIMEOUT) == ESP_OK;
+  i2cStart();
+  bool ok = i2cWrite(MCP_ADDRESS << 1) && i2cWrite(reg) && i2cWrite(value);
+  i2cStop();
+  return ok;
 }
 
 void zxSetup(ZxKind k) {
@@ -44,15 +102,13 @@ void zxSetup(ZxKind k) {
     return;
   }
   if (i2cReady) return;
-  i2c_config_t c = {};
-  c.mode = I2C_MODE_MASTER;
-  c.sda_io_num = GPIO_NUM_27;
-  c.scl_io_num = GPIO_NUM_0;
-  c.sda_pullup_en = GPIO_PULLUP_ENABLE;
-  c.scl_pullup_en = GPIO_PULLUP_ENABLE;
-  c.master.clk_speed = 100000;
-  i2cReady =
-      i2c_param_config(MCP_PORT, &c) == ESP_OK && i2c_driver_install(MCP_PORT, I2C_MODE_MASTER, 0, 0, 0) == ESP_OK;
+  for (auto p : { MCP_SDA, MCP_SCL }) {
+    gpio_reset_pin(p);
+    gpio_set_level(p, 1);
+    gpio_set_direction(p, GPIO_MODE_INPUT_OUTPUT_OD);
+    gpio_set_pull_mode(p, GPIO_PULLUP_ONLY);
+  }
+  i2cReady = true;
 }
 
 bool zxMcpFound() {
@@ -61,15 +117,23 @@ bool zxMcpFound() {
 }
 
 void zxRelease() {
-  if (i2cReady) i2c_driver_delete(MCP_PORT);
+  if (i2cReady)
+    for (auto p : { MCP_SDA, MCP_SCL }) gpio_reset_pin(p);
   i2cReady = false;
   for (auto p : { SR_CLK, SR_LOAD, SR_DATA }) gpio_reset_pin(p);
 }
 
 // Port B with the given columns selected on port A (the register pointer moves on to GPIOB)
 static bool mcpRead(uint8_t columns, uint8_t & rows) {
-  uint8_t b[2] = { 0x12, columns };
-  return i2c_master_write_read_device(MCP_PORT, MCP_ADDRESS, b, 2, &rows, 1, MCP_TIMEOUT) == ESP_OK;
+  i2cStart();
+  bool ok = i2cWrite(MCP_ADDRESS << 1) && i2cWrite(0x12) && i2cWrite(columns);
+  if (ok) {
+    i2cStart();  // repeated start: now to read
+    ok = i2cWrite(MCP_ADDRESS << 1 | 1);
+    if (ok) rows = i2cRead();
+  }
+  i2cStop();
+  return ok;
 }
 
 static void putRows(uint8_t rows) {

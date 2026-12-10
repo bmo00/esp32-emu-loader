@@ -95,10 +95,8 @@ CONFIG_LWIP_TCP_WND_DEFAULT=5744
 CONFIG_HTTPD_MAX_URI_LEN=1024
 CONFIG_HTTPD_MAX_REQ_HDR_LEN=1024
 CONFIG_MDNS_MAX_SERVICES=2
-# Stacks measured in the WiFi mode (logMemory, stats.cpp): mDNS used up to 2.2 KB of 4, the timers of
-# FreeRTOS 0.5 KB of 2
+# Stack measured in the WiFi mode (logMemory, stats.cpp): mDNS used up to 2.2 KB of 4
 CONFIG_MDNS_TASK_STACK_SIZE=3584
-CONFIG_FREERTOS_TIMER_TASK_STACK_DEPTH=1536
 # HTTPS with GitHub: buffers reserved once per connection (dynamic ones are freed and asked for
 # again for each 16 KB record, and the memory, shared with a 64 colour frame buffer, ended too
 # fragmented for them during long downloads), a small output buffer, and the certificates of the

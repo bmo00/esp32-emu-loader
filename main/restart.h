@@ -26,6 +26,15 @@ void videoStop();  // screen.h: the picture goes black instead of showing memory
   esp_restart();
 }
 
+// While the menu or the WiFi mode run: a restart nobody asked for (a fault, a watchdog) comes back to
+// the loader, which says so in its log, not to the emulator as if it had been chosen. The bootloader
+// clears the mark when it follows it, and restartIntoFirmware() before an emulator is started; a new
+// loader running from esp0 to install itself keeps its own mark.
+static inline void restartsComeBack() {
+  if ((REG_READ(RTC_CNTL_STORE0_REG) & 0xFFFFFF00u) != LOADER_UPDATE_MAGIC)
+    REG_WRITE(RTC_CNTL_STORE0_REG, LOADER_MENU_MAGIC);
+}
+
 bool bluetoothStop();  // bt.h: the pads are told before the radio goes away
 
 [[noreturn]] static inline void restartToMenu() {

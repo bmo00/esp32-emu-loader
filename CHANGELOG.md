@@ -18,6 +18,9 @@
 
 ### Fixed
 
+- ESPectrum+: with Bluetooth pads in use the menu restarted by itself now and then (interrupt
+  watchdog). The keyboard chip is read on its I2C bus pin by pin now, not by the I2C driver, whose
+  interrupt handler could run without end after a transfer that ran out of time.
 - A question asked before booting (copy the settings, damaged settings) could not be answered with
   a Bluetooth pad: Bluetooth was stopped before asking, not after.
 - Boards without PSRAM could not join a WiFi network with a password (the WPA handshake timed out):
@@ -34,12 +37,18 @@
 
 ### Changed
 
+- The audio output is held low in the menu and in the WiFi mode, so the speaker does not play the
+  interference of the radio.
+- A fault of the loader (a crash, a watchdog) restarts the loader, which notes it in its log, instead
+  of starting the emulator loaded as if it had been chosen, with the place of the fault.
+- The start-up screen stays until Bluetooth is on, and a row of more than three emulators stops at
+  its first and last card instead of going round.
 - Less internal RAM used in the WiFi mode: 45 KB more free with PSRAM (58 to 103 KB) and about 20 KB
   more without it; while looking for versions the lowest goes from 31 to 78 KB with PSRAM.
 - The frame buffer of the CRT modes is 18 KB smaller: the picture is centred by moving it in the
   signal, not inside a bigger buffer.
 - The WiFi keeps 4 static TX buffers instead of 16, with the same transfer speed.
-- Bluetooth takes 3 KB less: shorter scan lists in the controller and a stack of 6 KB.
+- Bluetooth takes 1 KB less: shorter scan lists in the controller.
 - Several buffers and stacks are sized by what was measured, and the log has the internal memory,
   the PSRAM and the stack left of every task at the main moments.
 

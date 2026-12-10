@@ -9,7 +9,7 @@ Enter. El loader guarda la configuración del emulador que estaba funcionando, f
 devuelve la configuración que tenía y lo arranca. El botón de reset, o encender la placa, vuelve aquí.
 
 Hay una tarjeta por cada emulador con al menos una imagen en la tarjeta SD, así que el menú muestra
-una, dos o tres (si hay más, se desplazan, con flechas a los lados). Sin ninguna imagen, en el sitio
+una, dos o tres (si hay más, se desplazan, con flechas a los lados, y paran en la primera y la última). Sin ninguna imagen, en el sitio
 de las tarjetas se indica dónde copiarlas y no aparece el recuadro de versiones; W sigue abriendo el
 [modo WiFi](wifi.md) para subirlas.
 

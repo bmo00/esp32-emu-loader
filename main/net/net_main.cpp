@@ -17,6 +17,7 @@
 #include "catalog.h"
 #include "config.h"
 #include "emulators.h"
+#include "fault.h"
 #include "files.h"
 #include "github.h"
 #include "input.h"
@@ -222,7 +223,8 @@ static void versionsScreen() {
 void networkMain() {
   // no Bluetooth in the WiFi mode: its memory back to the heap, before anything asks for some
   bluetoothBegin(false, nullptr, "");
-  net = new NetState;               // never freed: the WiFi mode ends with a restart
+  net = new NetState;  // never freed: the WiFi mode ends with a restart
+  silenceAudio();
   BoardInfo board = detectBoard();  // before PS/2: it uses GPIO 26 and 27 for a moment
   inputBegin(PS2, board);           // keyboard and joysticks (DB9 adapter)
   if (board.zxKeyboard || board.mcpKeyboard)
@@ -234,6 +236,8 @@ void networkMain() {
   // reset reason (esp_system.h): 1 power on, 3 software, 4 panic, 5-7 watchdogs, 9 brownout
   LOG("WiFi mode %s, %u bytes free, reset reason %d", esp_ota_get_app_description()->version,
       (unsigned)esp_get_free_heap_size(), (int)esp_reset_reason());
+  char fault[160];
+  if (faultReport(fault, sizeof(fault))) LOG("fault: %s", fault);
   board.sdMiso = sdMisoPin();
   classifyBoard(board);
   LOG("%s", boardSummary(board).c_str());
@@ -292,6 +296,7 @@ void networkMain() {
   else
     chooseNetwork();
   LOG("WiFi mode ready, %u bytes free", (unsigned)esp_get_free_heap_size());
+  restartsComeBack();
   logMemory("WiFi mode");
 
   bool full = true;
