@@ -134,11 +134,17 @@ static void remember(Version const & v, const uint8_t sha[32], int features) {
 }
 
 // ---- worker
+bool FingerprintWorker::skips(Version const & v) const {
+  for (Version const * s : skipped)
+    if (s == &v) return true;
+  return false;
+}
+
 bool FingerprintWorker::idle(std::vector<Emulator> const & list) const {
   if (current) return false;
   for (auto const & m : list)
     for (auto const & v : m.versions)
-      if (v.check == CHECK_PENDING || v.features < 0) return false;
+      if ((v.check == CHECK_PENDING || v.features < 0) && !skips(v)) return false;
   return true;
 }
 
@@ -155,7 +161,7 @@ void FingerprintWorker::stop() {
 
 Version const * FingerprintWorker::step(std::vector<Emulator> const & list, Version const * preferred, size_t budget) {
   if (!current) {
-    auto pending = [](Version const & v) { return v.check == CHECK_PENDING || v.features < 0; };
+    auto pending = [this](Version const & v) { return (v.check == CHECK_PENDING || v.features < 0) && !skips(v); };
     if (preferred && pending(*preferred)) current = preferred;
     for (auto const & m : list)
       for (auto const & v : m.versions)
@@ -176,8 +182,13 @@ Version const * FingerprintWorker::step(std::vector<Emulator> const & list, Vers
     if (!file.open(current->path, current->entry)) {
       delete[] buffer;
       buffer = nullptr;
-      current->check = CHECK_UNKNOWN;
-      current->features = 0;
+      if (file.noMemory)
+        // not read: what it needs is not known, which is not the same as needing nothing
+        skipped.push_back(current);
+      else {
+        current->check = CHECK_UNKNOWN;
+        current->features = 0;
+      }
       current = nullptr;
       return nullptr;
     }

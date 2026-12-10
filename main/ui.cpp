@@ -777,12 +777,11 @@ void Ui::bluetooth(Config & c) {
     else
       box(12, y - 4, 296, 16, BLACK, BLACK, 0);
     if (i == ENABLE) {
-      bool usable = status != BT_NO_PSRAM;
-      checkbox(26, y, usable && c.bluetooth);
-      text(44, y + 1, "Bluetooth", usable && c.bluetooth ? WHITE : GREY, true);
+      checkbox(26, y, c.bluetooth);
+      text(44, y + 1, "Bluetooth", c.bluetooth ? WHITE : GREY, true);
       if (status == BT_STARTING) text(300 - textChars(tr(S_BT_STARTING)) * 6, y + 1, tr(S_BT_STARTING), AMBER, true);
     } else if (i == SHARE) {
-      bool usable = status != BT_NO_PSRAM && c.bluetooth;
+      bool usable = c.bluetooth;
       checkbox(26, y, usable && c.bluetoothShare);
       text(44, y + 1, tr(S_BT_SHARE), usable && c.bluetoothShare ? WHITE : GREY, true);
     } else if (i == PAIR) {
@@ -815,9 +814,7 @@ void Ui::bluetooth(Config & c) {
   // what is going on, and the keys of the row
   auto foot = [&]() {
     box(0, 188, 320, 14, BLACK, BLACK, 0);
-    if (status == BT_NO_PSRAM)
-      centered(160, 190, tr(S_BT_NO_PSRAM), AMBER, true);
-    else if (status == BT_FAILED)
+    if (status == BT_FAILED)
       centered(160, 190, tr(S_BT_FAILED), RED, true);
     else if (left > 0)
       centered(160, 190, tr(S_BT_PAIR_HINT), AMBER, true);
@@ -861,13 +858,13 @@ void Ui::bluetooth(Config & c) {
     else if (k == fabgl::VK_ESCAPE || k == fabgl::VK_b || k == fabgl::VK_B)
       return;
     else if (k == fabgl::VK_RETURN || k == fabgl::VK_KP_ENTER || k == fabgl::VK_SPACE) {
-      if (sel == ENABLE && status != BT_NO_PSRAM) {
+      if (sel == ENABLE) {
         // on or off for good needs its memory back, or kept: saved, and the menu starts again
         c.bluetooth = !c.bluetooth;
         c.save();
         step(S_WAIT);
         restartToMenu();
-      } else if (sel == SHARE && status != BT_NO_PSRAM && c.bluetooth) {
+      } else if (sel == SHARE && c.bluetooth) {
         c.bluetoothShare = !c.bluetoothShare;
         c.save();
         row(SHARE);

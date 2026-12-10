@@ -47,9 +47,12 @@ public:
   // Works for about 'budget' bytes. Returns the version finished in this step, or nullptr.
   Version const * step(std::vector<Emulator> const & list, Version const * preferred, size_t budget = 32768);
   bool idle(std::vector<Emulator> const & list) const;  // nothing left to do
-  void stop();                                          // closes the open file (before flashing)
+  // Left for another start: no memory to unzip it now (without PSRAM, next to Bluetooth)
+  bool skips(Version const & v) const;
+  void stop();  // closes the open file (before flashing)
 private:
   Version const * current = nullptr;
+  std::vector<Version const *> skipped;
   BinFile file;
   uint32_t offset = 0;
   Sha256 sha;

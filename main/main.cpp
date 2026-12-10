@@ -442,8 +442,7 @@ static void webRequest(MenuState & m) {
   }
   m.draw();
   WebAnswers answers;
-  Failure failure =
-      launchVersion(*version, answers, config.bluetoothShare && config.bluetooth && hostBoard.psramKB > 0, !stay);
+  Failure failure = launchVersion(*version, answers, config.bluetoothShare && config.bluetooth, !stay);
   if (failed(failure)) {
     ui.error(failure);
     waitKeyFor(BOOT_ERROR_MS);
@@ -476,7 +475,8 @@ static bool readyToBoot(MenuState & m, FingerprintWorker & fingerprints) {
     // the database does not know is only flashed if the user says so
     if (v.check == CHECK_PENDING) {
       ui.step(S_WAIT, v.shown());
-      while (v.check == CHECK_PENDING && !fingerprints.idle(m.list)) fingerprints.step(m.list, &v, 65536);
+      while (v.check == CHECK_PENDING && !fingerprints.skips(v) && !fingerprints.idle(m.list))
+        fingerprints.step(m.list, &v, 65536);
     }
     LOG("update file %s: fingerprint %d, version %s", v.id.c_str(), v.check, v.shown().c_str());
     if (v.check != CHECK_OFFICIAL && v.check != CHECK_KNOWN && !ui.confirm(S_Q_FORCE)) return false;
@@ -492,6 +492,20 @@ static void bootSelected(MenuState & m, FingerprintWorker & fingerprints) {
   // the pads are let go and the radio stops: the flash is written with nothing else running
   bool radio = bluetoothStop();
   if (radio) LOG("Bluetooth stopped");
+  // Without PSRAM the memory Bluetooth took does not come back, and unzipping an image needs 47 KB of
+  // the 47 left: the menu starts again and flashes it before Bluetooth, as a version chosen on the page
+  // (the one loaded too: its file is read to see that the flash still holds it)
+  Version const & chosen = m.selected();
+  if (radio && hostBoard.psramKB <= 0 && !chosen.entry.empty()) {
+    FILE * f = fopen(BOOT_REQUEST, "wb");
+    if (f) {
+      fprintf(f, "%s\tboot\n", chosen.id.c_str());
+      fclose(f);
+      LOG("%s is in a zip: flashed after a restart, without Bluetooth", chosen.id.c_str());
+      ui.step(S_WAIT);
+      restartToMenu();
+    }
+  }
   ui.error(launchVersion(m.selected(), ui, config.bluetoothShare && radio, true, m.keys));
   // Bluetooth only comes back with a restart: after a key, or by itself (a pad cannot press one now)
   if (radio) {
@@ -854,13 +868,33 @@ extern "C" void app_main() {
   readCard(m, mode);
   logMemory("card read");
   installLoaderUpdate(m);
+#ifdef LOADER_TEST_BLUETOOTH
+  // test builds (tools/build_nopsram.sh): Bluetooth before the request of the page, so its memory is
+  // measured from the WiFi mode (flash and stay), nobody at the board
+  bluetoothBegin(true, nullptr, "");
+  vTaskDelay(pdMS_TO_TICKS(8000));
+  logMemory("test, Bluetooth on");
+#endif
   webRequest(m);
 
   // Bluetooth pads, or their memory back to the heap; after the update above, which writes the flash
   // and restarts
-  if (config.bluetooth && board.psramKB > 0) ui.splashStep(S_STEP_BLUETOOTH);
-  bluetoothBegin(config.bluetooth, board.psramKB > 0, config.bluetoothShare ? emulatorSpace(m.loaded) : nullptr,
-                 m.loaded);
+#ifndef LOADER_TEST_BLUETOOTH
+  // Without PSRAM an image inside a zip cannot be unzipped next to Bluetooth: the new ones get their
+  // fingerprint, and what they need, now (once: the card keeps them)
+  if (config.bluetooth && board.psramKB <= 0) {
+    FingerprintWorker zips;
+    for (auto const & e : m.list)
+      for (auto const & v : e.versions) {
+        if (v.entry.empty()) continue;
+        if (v.check == CHECK_PENDING || v.features < 0) ui.splashStep(S_STEP_FINGERPRINTS);
+        while ((v.check == CHECK_PENDING || v.features < 0) && !zips.skips(v) && !zips.idle(m.list))
+          zips.step(m.list, &v, 65536);
+      }
+  }
+  if (config.bluetooth) ui.splashStep(S_STEP_BLUETOOTH);
+  bluetoothBegin(config.bluetooth, config.bluetoothShare ? emulatorSpace(m.loaded) : nullptr, m.loaded);
+#endif
 
   if (trying) {
     m.draw();

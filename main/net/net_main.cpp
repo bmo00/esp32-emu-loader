@@ -220,9 +220,9 @@ static void versionsScreen() {
 }
 
 void networkMain() {
-  bluetoothBegin(false, false, nullptr,
-                 "");  // no Bluetooth in the WiFi mode: its memory back to the heap, before anything asks for some
-  net = new NetState;  // never freed: the WiFi mode ends with a restart
+  // no Bluetooth in the WiFi mode: its memory back to the heap, before anything asks for some
+  bluetoothBegin(false, nullptr, "");
+  net = new NetState;               // never freed: the WiFi mode ends with a restart
   BoardInfo board = detectBoard();  // before PS/2: it uses GPIO 26 and 27 for a moment
   inputBegin(PS2, board);           // keyboard and joysticks (DB9 adapter)
   if (board.zxKeyboard || board.mcpKeyboard)

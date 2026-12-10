@@ -60,8 +60,8 @@ funcionan teclados (PS/2, el del ZX Spectrum, Bluetooth), joysticks DB9 y mandos
 - Actualizar el loader por WiFi hace que el emulador cargado se vuelva a flashear la próxima vez que
   se arranque.
 - El WiFi solo funciona en redes de 2,4 GHz.
-- El Bluetooth necesita una placa con PSRAM y recuerda 4 dispositivos; en los emuladores, solo en los
-  que lo tienen (ESPectrum 1.5, MSPX 0.1).
+- El Bluetooth funciona en el menú, no en el modo WiFi (no hay memoria para los dos), y recuerda 4
+  dispositivos; en los emuladores, solo en los que lo tienen (ESPectrum 1.5, MSPX 0.1).
 
 ## Licencias
 Este proyecto tiene licencia GNU General Public License versión 3 ([`LICENSE`](LICENSE)).

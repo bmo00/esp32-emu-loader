@@ -7,7 +7,7 @@
 | Teclado PS/2 | menú y modo WiFi | el primer puerto PS/2. En las placas ESPectrum, el conector USB-A: lleva PS/2, no USB, así que admite un teclado PS/2 con adaptador o un teclado USB que también hable PS/2. Los teclados solo USB necesitan un adaptador de USB a PS/2 como el [USB2PS2](#teclados-usb) |
 | Teclado ZX Spectrum | menú y modo WiFi | una placa ESPectrum o ESPectrum+ |
 | Joysticks DB9 | menú y modo WiFi | un [adaptador DB9](#joysticks-db9) (de DB9 a PS/2): ESPjoy, PowaJoy |
-| Mandos y teclado Bluetooth | menú, y los emuladores que tienen Bluetooth (ESPectrum 1.5, MSPX 0.1) | una placa con PSRAM |
+| Mandos y teclado Bluetooth | menú, y los emuladores que tienen Bluetooth (ESPectrum 1.5, MSPX 0.1) | nada: cualquier placa, con o sin PSRAM |
 
 El pie del menú muestra una marca por cada teclado y joystick encontrado, y la marca de Bluetooth.
 Cada tipo de teclado tiene la suya: PS/2 (marco cian), la membrana del ZX Spectrum (gris, con el arco
@@ -69,8 +69,8 @@ loader la encuentra en la imagen).
 
 ## Bluetooth
 Dos mandos (Xbox, DualShock, DualSense, Switch, Wii y Wii U, 8BitDo y los demás que admite
-[Bluepad32](https://github.com/ricardoquesada/bluepad32), Bluetooth clásico y BLE) y un teclado, en
-placas con PSRAM. **B** en el menú, o *Mandos Bluetooth* en las opciones, abre su pantalla:
+[Bluepad32](https://github.com/ricardoquesada/bluepad32), Bluetooth clásico y BLE) y un teclado.
+**B** en el menú, o *Mandos Bluetooth* en las opciones, abre su pantalla:
 
 <img src="../images/bluetooth.png" width="480" alt="Pantalla de Bluetooth">
 
@@ -100,8 +100,11 @@ dispositivo olvidado en un lado se olvida en el otro. Los mandos van a las posic
 emulador por orden de emparejamiento (mando 1 Joystick 1, mando 2 Joystick 2), y su Bluetooth se
 enciende si hay algo emparejado. Cómo se hace: [Emparejamientos Bluetooth](technical.md#emparejamientos-bluetooth).
 
-**Sin PSRAM** (algunas placas ESPectrum) el Bluetooth no arranca nunca y la pantalla lo dice. Si un
-arranque con Bluetooth acaba alguna vez en un fallo, el siguiente lo deja apagado, y también lo dice.
+**Sin PSRAM** (algunas placas ESPectrum) el Bluetooth funciona igual en el menú, con menos memoria
+de sobra: una imagen que está dentro de un `.zip` se flashea tras un reinicio corto del menú, sin
+Bluetooth, porque descomprimir necesita la memoria que este ocupó. Que el mando funcione después en
+el emulador depende del emulador. Si un arranque con Bluetooth acaba alguna vez en un fallo, el
+siguiente lo deja apagado, y lo dice.
 
 ## Placas
 El loader averigua al arrancar en qué placa está, en este orden, y muestra su nombre en el pie del

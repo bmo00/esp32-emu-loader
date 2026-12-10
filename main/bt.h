@@ -11,9 +11,8 @@
 #include <string>
 
 enum BtStatus {
-  BT_NO_PSRAM,  // the board has no PSRAM: not available
-  BT_OFF,       // turned off (bluetooth=off in loader.ini), or stopped to flash an emulator
-  BT_FAILED,    // the last start with Bluetooth ended in a crash: left off for this one
+  BT_OFF,     // turned off (bluetooth=off in loader.ini), or stopped to flash an emulator
+  BT_FAILED,  // the last start with Bluetooth ended in a crash: left off for this one
   BT_STARTING,
   BT_ON
 };
@@ -33,7 +32,7 @@ struct BtPad {
 // namespace of the emulator in the flash when the pairings are shared (btshare.h), or null: if it
 // got them at its last boot (loaded: the id of the version in the flash), the pairings it has now
 // become those of the loader.
-void bluetoothBegin(bool wanted, bool psram, const char * emulator, std::string const & loaded);
+void bluetoothBegin(bool wanted, const char * emulator, std::string const & loaded);
 // Before booting an emulator with Bluetooth (Bluetooth stopped): it gets the pairings of the
 // loader; slots: its free joystick and keyboard slots take those devices too (ESPectrum 1.5)
 // (space: its namespace in the partition nvs)

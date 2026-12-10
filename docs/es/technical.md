@@ -295,7 +295,7 @@ con el arreglo para los ESP32 anteriores a la revisión 3) y con el controlador 
 | Quién | Qué pasa con la memoria |
 |---|---|
 | Placas con PSRAM | las reservas de 16 KB o más van ahí solas (buffers de TLS, la ventana del zip, los buffers de BTstack y Bluepad32), y las de WiFi y lwIP cuando pueden |
-| Donde el Bluetooth no arranca (sin PSRAM, apagado, modo WiFi) | los 56 KB reservados para su controlador y la memoria estática de sus bibliotecas, BTstack y Bluepad32, vuelven al heap |
+| Donde el Bluetooth no arranca (apagado, modo WiFi) | los 56 KB reservados para su controlador y la memoria estática de sus bibliotecas, BTstack y Bluepad32, vuelven al heap |
 | El menú, que nunca arranca el WiFi | la memoria estática del código de WiFi (lwIP, el driver de WiFi, mDNS, WPA, el certificado ficticio de TLS, 15 KB) va al heap (`main/linker.lf`, `main/netmem.cpp`) |
 
 RAM estática libre en el menú: unos 38 KB con Bluetooth, 25 KB sin él (`tools/check_sizes.py` lo
@@ -322,6 +322,7 @@ encontrado, para medir en una placa que la tiene):
 | Modo WiFi, en espera | 103 KB | 51 KB, y 17 KB guardados para TLS |
 | Mínimo al buscar versiones (HTTPS) | 78 a 84 KB | 6 a 13 KB |
 | Menú, Bluetooth apagado | | 121 KB |
+| Menú, Bluetooth encendido | | 47 KB (el controlador tiene 56 KB propios y ocupa 45 KB más al arrancar) |
 
 ## API web
 Lo que la página le pide a la placa. Los errores responden con JSON, `{"error": "<código>"}`.
