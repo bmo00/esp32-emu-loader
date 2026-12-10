@@ -50,6 +50,7 @@ funcionan teclados (PS/2, el del ZX Spectrum, Bluetooth), joysticks DB9 y mandos
 | [Cómo funciona el loader](docs/es/technical.md) | mapa de la flash, flasheo, actualizaciones, huellas, emparejamientos Bluetooth, memoria, API web |
 | [Compilar](docs/es/building.md) | compilar, parches, tests, releases, herramientas |
 | [Cambios](CHANGELOG.md) | qué cambió en cada versión del loader (en inglés) |
+| [Hoja de ruta](ROADMAP.md) | ideas para versiones posteriores (en inglés) |
 | Historial de los emuladores: [ESPectrum](docs/changelogs/espectrum.md), [CPCESP](docs/changelogs/cpcesp.md), [MSPX](docs/changelogs/mspx.md) | las notas de cada versión que conoce el loader, de GitHub y Patreon (en inglés) |
 
 ## Limitaciones
