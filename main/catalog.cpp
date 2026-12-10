@@ -145,14 +145,17 @@ Problem problem(Version const & v) {
 static void loadCompatCache(std::vector<Emulator> & list) {
   FILE * f = fopen(CACHE, "rb");
   if (!f) return;
+  // the key of each version made once, not at every line of the cache (as loadFingerprints)
+  std::vector<std::pair<Version *, std::string>> refs;
+  for (auto & m : list)
+    for (auto & v : m.versions) refs.push_back({ &v, v.key() });
   char line[320];
   while (fgets(line, sizeof(line), f)) {
-    std::string s = line;
-    while (!s.empty() && (s.back() == '\n' || s.back() == '\r')) s.pop_back();
-    if (s.size() < 3 || s[0] < '0' || s[0] > '2') continue;
-    for (auto & m : list)
-      for (auto & v : m.versions)
-        if (v.key() == s.substr(2)) v.compat = s[0] - '0';
+    size_t length = strlen(line);
+    while (length && (line[length - 1] == '\n' || line[length - 1] == '\r')) line[--length] = 0;
+    if (length < 3 || line[0] < '0' || line[0] > '2') continue;
+    for (auto & r : refs)
+      if (r.second.size() == length - 2 && r.second == line + 2) r.first->compat = line[0] - '0';
   }
   fclose(f);
 }

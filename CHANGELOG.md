@@ -47,6 +47,9 @@
 
 ### Changed
 
+- The lists of images of the web page come three to six times faster (3.5 s to 0.5-1 s each), and
+  the menu reads the card faster: the caches of fingerprints and partitions were compared with
+  every version at each of their lines.
 - A fault of the loader (a crash, a watchdog) restarts the loader, which notes it in its log, instead
   of starting the emulator loaded as if it had been chosen, with the place of the fault.
 - The start-up screen stays until Bluetooth is on, and a row of more than three emulators stops at
