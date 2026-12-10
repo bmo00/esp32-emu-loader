@@ -36,7 +36,7 @@ void bluetoothBegin(bool wanted, const char * emulator, std::string const & load
 // Before booting an emulator with Bluetooth (Bluetooth stopped): it gets the pairings of the
 // loader; slots: its free joystick and keyboard slots take those devices too (ESPectrum 1.5)
 // (space: its namespace in the partition nvs)
-void bluetoothShareToEmulator(const char * space, bool slots, std::string const & id);
+void bluetoothShareToEmulator(const char * space, bool slots, bool scanOnBoot, std::string const & id);
 // An emulator without them is booted: nothing to take back from it
 void bluetoothShareCleared();
 BtStatus bluetoothStatus();

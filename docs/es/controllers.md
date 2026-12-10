@@ -98,7 +98,8 @@ software de Bluetooth reciben los dispositivos emparejados en el loader al arran
 recoge los emparejados en ellos al volver: se empareja una vez y vale en los dos lados. Un
 dispositivo olvidado en un lado se olvida en el otro. Los mandos van a las posiciones de joystick del
 emulador por orden de emparejamiento (mando 1 Joystick 1, mando 2 Joystick 2), y su Bluetooth se
-enciende si hay algo emparejado. Cómo se hace: [Emparejamientos Bluetooth](technical.md#emparejamientos-bluetooth).
+enciende si hay algo emparejado, con su *Escanear en inicio* donde lo tiene (ESPectrum 1.5 pr4 a
+rc5, MSPX), cuando recibe un mando. Cómo se hace: [Emparejamientos Bluetooth](technical.md#emparejamientos-bluetooth).
 
 **Sin PSRAM** (algunas placas ESPectrum) el Bluetooth funciona igual en el menú, con menos memoria
 de sobra: una imagen que está dentro de un `.zip` se flashea tras un reinicio corto del menú, sin

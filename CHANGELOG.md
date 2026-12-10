@@ -13,9 +13,13 @@
   `tools/make_db.py needs`: the loader no longer opens a known image to find them out, and the web
   page says that an image needs PSRAM before it is sent to a board without it.
 - The version already loaded starts without opening its file.
+- _Scan on boot_ is turned on in the emulators that have it (ESPectrum 1.5 pr4 to rc5, MSPX) when
+  they get a pad from the loader: without it the pad did not connect when they started.
 
 ### Fixed
 
+- A question asked before booting (copy the settings, damaged settings) could not be answered with
+  a Bluetooth pad: Bluetooth was stopped before asking, not after.
 - Boards without PSRAM could not join a WiFi network with a password (the WPA handshake timed out):
   the WiFi was started without its queue of packets to send.
 - Boards without PSRAM could not look for versions on GitHub in the CRT modes: no memory left for

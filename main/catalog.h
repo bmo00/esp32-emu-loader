@@ -99,8 +99,9 @@ enum {
   FEATURE_BT_SLOTS = 8,      // binds pads to its joystick slots as ESPectrum 1.5 does ("btGP1MAC")
   FEATURE_USES_SPIFFS = 16,  // mounts a SPIFFS partition (ESP-IDF's "spiffs partition could not be found")
   FEATURE_DB9_ADAPTER = 32,  // has the DB9 adapter as its second PS/2 device ("Kbd / DB9 adapter")
-  FEATURE_RST_BUTTON = 64
-};  // has the setting of a hardware reset button ("rst_button")
+  FEATURE_RST_BUTTON = 64,   // has the setting of a hardware reset button ("rst_button")
+  FEATURE_BT_SCAN_BOOT = 128
+};  // only connects the pads it has at start-up with its "Scan on boot" on ("btScanBoot")
 
 // The board the loader runs on, as far as images care (set at start-up)
 // psramKB -1: not known; zxBoard: ESPectrum or ESPectrum+ (membrane, no second PS/2 port)

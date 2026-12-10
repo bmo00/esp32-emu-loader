@@ -623,7 +623,8 @@ static void syncBluetooth(Version const & version) {
       : share == BT_SHARE_KEYS ? "pairings"
                                : "pairings and slots");
   if (share != BT_SHARE_NONE && space)
-    bluetoothShareToEmulator(space, share == BT_SHARE_SLOTS, version.id);
+    bluetoothShareToEmulator(space, share == BT_SHARE_SLOTS,
+                             version.features >= 0 && (version.features & FEATURE_BT_SCAN_BOOT), version.id);
   else
     bluetoothShareCleared();
 }
@@ -681,6 +682,7 @@ Failure launch(Version const & version, SwapUi & ui, LaunchSettings const & sett
 
   if (inFlash) {
     ui.step(S_STARTING, shortName(name));  // already in the emulator slot
+    if (settings.quiet) settings.quiet();
     writeSettings(version, ui, settings);
     if (!startIt) return NO_FAILURE;
     warnCrtBootKeys(version, ui, settings);
@@ -722,6 +724,8 @@ Failure launch(Version const & version, SwapUi & ui, LaunchSettings const & sett
     chosen.clear();
   } else if (found == FOUND_NONE)
     chosen.clear();
+
+  if (settings.quiet) settings.quiet();
 
   // use the saved app only if the source file has not changed since
   std::string path = version.path, entry = version.entry;
