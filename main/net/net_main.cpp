@@ -242,6 +242,9 @@ void networkMain() {
   LOG("%s", boardSummary(board).c_str());
   webSetBoard(boardName(board) ? boardName(board) : "");
   webSetPsram(board.psramKB);
+  hostBoard.psramKB = board.psramKB;  // for the versions found: whether each one suits this board
+  hostBoard.espectrumPlus = board.board == BOARD_ESPECTRUM_PLUS;
+  hostBoard.zxBoard = board.zxKeyboard || board.mcpKeyboard;
   webSetConfig(&net->config);
   webSetUpdateRepo(net->config.updateRepo);
   UpdateSettings us;

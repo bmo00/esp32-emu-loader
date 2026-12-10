@@ -748,7 +748,8 @@ static std::string offersJson() {
          ",\"repo\":" + jsonString(o.repo) + ",\"tag\":" + jsonString(o.tag) + ",\"version\":" + jsonString(o.version) +
          ",\"asset\":" + jsonString(o.file) + ",\"size\":" + decimal(o.size) + ",\"date\":" + jsonString(o.published) +
          ",\"prerelease\":" + (o.prerelease ? "true" : "false") + ",\"web\":" + (o.url.empty() ? "false" : "true") +
-         ",\"sha256\":" + (o.sha256.empty() ? "false" : "true") + ",\"state\":\"" + OFFER_STATE_KEY[o.state] + "\"}";
+         ",\"sha256\":" + (o.sha256.empty() ? "false" : "true") + ",\"state\":\"" + OFFER_STATE_KEY[o.state] +
+         "\",\"fit\":" + decimal(o.fit) + "}";
   }
   s += "],\"errors\":[";
   for (size_t i = 0; i < res.errors.size(); ++i) s += std::string(i ? "," : "") + jsonString(res.errors[i]);

@@ -194,6 +194,13 @@ static void scan() {
       r.offers.insert(r.offers.end(), o.begin(), o.end());
     }
   }
+  // what the database says of each version for this board; nothing of the loader nor of the extra
+  // emulators, which it does not know
+  for (auto & o : r.offers) {
+    int e = o.target - 1;
+    if (o.target == TARGET_LOADER || e < 0 || e >= (int)emulators().size() || emulators()[e].extra) continue;
+    o.fit = versionFit(targetKey(o.target), o.version, hostBoard.psramKB, hostBoard.espectrumPlus);
+  }
   // loader and WiFi mode first, then the emulators, as in TARGET order; newest first in each
   std::stable_sort(r.offers.begin(), r.offers.end(),
                    [](Offer const & a, Offer const & b) { return a.target < b.target; });
@@ -221,8 +228,8 @@ std::vector<size_t> updatesFirstInstall() {
     int web = -1, stable = -1, any = -1;
     for (size_t i = 0; i < result.offers.size(); ++i) {
       Offer const & o = result.offers[i];
-      if (o.target != t) continue;
-      if (any < 0) any = i;  // newest first in each target
+      if (o.target != t || o.fit != FIT_OK) continue;  // only what is known to suit the board
+      if (any < 0) any = i;                            // newest first in each target
       if (!o.url.empty() && web < 0) web = i;
       if (!o.prerelease && stable < 0) stable = i;
     }

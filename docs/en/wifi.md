@@ -91,6 +91,11 @@ with a link to its notes when it has them. *Download*
 saves it into the folder of its emulator; *Get the N new ones* takes them all. The tab shows how
 many are new.
 
+- **Whether it suits this board**, from the list of known versions ([Fingerprints](technical.md#fingerprints)):
+  in amber, *untested*, a version the list does not have (a new one, usually: something may not work);
+  in red, *not compatible*, one that needs PSRAM on a board without it, does not read the keyboard of
+  an ESPectrum+ on that board, or has the old partitions this loader cannot start. Both can still be
+  downloaded: the page and the board say why and ask first. *Get the N new ones* leaves them out.
 - It needs a network with Internet (not the own network of the board). Downloads run at about
   100 KB/s and are checked against the SHA-256 GitHub gives.
 - Only releases on GitHub and the version of each web installer are found. Test versions, private

@@ -378,6 +378,12 @@
       .st-installed {
         color: #0ff;
       }
+      .offer .fit-unknown {
+        color: #fa0;
+      }
+      .offer .fit-no {
+        color: #f44;
+      }
       .steps3 div {
         margin: 3px 0;
       }
@@ -1118,6 +1124,44 @@
         v_on_card: ['on the card', 'en la tarjeta', 'no cartão', 'sulla scheda', 'sur la carte'],
         v_installed: ['installed', 'instalada', 'instalada', 'installata', 'installée'],
         v_older: ['older', 'anterior', 'anterior', 'precedente', 'plus ancienne'],
+        // whether a version found suits this board (fit of /api/github/scan): 1 not in the list, 2 to 4 why not
+        fit1: ['untested', 'sin probar', 'não testada', 'non provata', 'non testée'],
+        fitno: ['not compatible', 'no compatible', 'incompatível', 'non compatibile', 'incompatible'],
+        fitwhy1: [
+          'It is not in the list of known versions: not tested on this board, something may not work (keyboard, pads...).',
+          'No está en la lista de versiones conocidas: sin probar en esta placa, alguna función puede no ir (teclado, mandos...).',
+          'Não está na lista de versões conhecidas: não testada nesta placa, algo pode não funcionar (teclado, comandos...).',
+          'Non è nell’elenco delle versioni note: non provata su questa scheda, qualcosa può non funzionare (tastiera, pad...).',
+          'Absente de la liste des versions connues : non testée sur cette carte, une fonction peut manquer (clavier, manettes...).',
+        ],
+        fitwhy2: [
+          'It needs PSRAM and this board has none: it will not start.',
+          'Necesita PSRAM y esta placa no tiene: no arrancará.',
+          'Precisa de PSRAM e esta placa não tem: não arrancará.',
+          'Richiede PSRAM e questa scheda non ne ha: non si avvierà.',
+          'Requiert la PSRAM, absente de cette carte : elle ne démarrera pas.',
+        ],
+        fitwhy3: [
+          'It does not read the ESPectrum+ keyboard: it will only work with a PS/2 keyboard.',
+          'No lee el teclado de la ESPectrum+: funcionará solo con un teclado PS/2.',
+          'Não lê o teclado da ESPectrum+: só funcionará com um teclado PS/2.',
+          'Non legge la tastiera della ESPectrum+: funzionerà solo con una tastiera PS/2.',
+          'Ne lit pas le clavier de l’ESPectrum+ : elle ne marchera qu’avec un clavier PS/2.',
+        ],
+        fitwhy4: [
+          'Old partitions: the loader cannot start it. It can be kept on the card, not run.',
+          'Particiones antiguas: el loader no puede arrancarla. Se puede guardar en la tarjeta, no ejecutar.',
+          'Partições antigas: o loader não a pode arrancar. Pode ficar no cartão, mas não executar.',
+          'Partizioni vecchie: il loader non può avviarla. Resta sulla scheda, ma non si esegue.',
+          'Anciennes partitions : le loader ne peut pas la lancer. Elle reste sur la carte, sans pouvoir tourner.',
+        ],
+        fitask: [
+          'Download %1 anyway?',
+          '¿Descargar %1 de todos modos?',
+          'Descarregar %1 mesmo assim?',
+          'Scaricare %1 comunque?',
+          'Télécharger %1 quand même ?',
+        ],
         getting: [
           'Downloading %1...',
           'Descargando %1...',
@@ -2984,9 +3028,18 @@
               system ? tr('vinstall') : o.state === 'new' ? tr('vget') : tr('vagain'),
               'btn' + (o.state === 'new' ? ' main' : ''),
             );
-          b.onclick = () => getVersion(o, b);
+          // amber: not known to work on this board; red: known not to. Downloaded all the same, once asked
+          const fit = o.fit || 0,
+            fitClass = fit === 1 ? 'fit-unknown' : 'fit-no';
+          if (fit) ver.classList.add(fitClass);
+          b.onclick = async () => {
+            if (fit && !(await ask(tr('fitask', titleOf(o.target) + ' ' + o.version), tr('fitwhy' + fit), tr('vget'))))
+              return;
+            getVersion(o, b);
+          };
           r.append(
             ver,
+            fit ? el('span', tr(fit === 1 ? 'fit1' : 'fitno'), 'st ' + fitClass, { title: tr('fitwhy' + fit) }) : '',
             el('span', tr('v_' + o.state), 'st st-' + o.state),
             el('span', [o.asset, o.size ? size(o.size) : '', o.date].filter(x => x).join(' · '), 'count sp'),
             notes,
@@ -2994,7 +3047,8 @@
           );
           box.append(r);
         }
-        const emuFresh = fresh.filter(o => o.target !== 'loader');
+        // all at once: only those known to suit the board
+        const emuFresh = fresh.filter(o => o.target !== 'loader' && !o.fit);
         if (emuFresh.length > 1) {
           const all = el('button', tr('vall', emuFresh.length), 'btn main');
           all.onclick = async () => {

@@ -129,6 +129,7 @@ const offers = [
     prerelease: false,
     sha256: false,
     state: 'new',
+    fit: 2, // it needs PSRAM: red, asked before it is downloaded
   },
 ].map((o, id) => ({ id, ...o }));
 // test images: an ESPectrum and a CPCESP the database knows, one it does not, and a zip with the CPCESP
@@ -929,7 +930,16 @@ const server = http.createServer((req, res) => {
     document.getElementById('toasts').textContent = '';
   });
   await p.screenshot({ path: path.join(ROOT, `out/preview/web-versions-${lang}.png`), fullPage: true });
-  await (await p.$('#vlist .offer:has-text("CPCESP.0.84.1.bin") button')).click();
+  // a version the board cannot run (it needs PSRAM): in red, and asked before it is downloaded
+  const unfit = await p.$('#vlist .offer:has-text("CPCESP.0.84.1.bin")');
+  check(
+    !!(await unfit.$('.v.fit-no')) && !!(await unfit.$('.st.fit-no')),
+    'a version that does not suit the board is red',
+  );
+  await (await unfit.$('button')).click();
+  await p.waitForSelector('#dlg[open]');
+  check(/PSRAM/.test(await p.textContent('#dsub')), 'it says why before downloading it');
+  await p.click('#dyes');
   await p.waitForFunction(() => document.querySelectorAll('.toast').length > 0);
   check(offers[5].state === 'on_card' && files.has('cpcesp/CPCESP.0.84.1.bin'), 'emulator version saved to its folder');
   await (await p.$('#vlist .offer:has-text("ESPectrum.1.4.15.bin") button')).click();

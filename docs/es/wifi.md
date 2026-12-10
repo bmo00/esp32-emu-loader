@@ -90,6 +90,12 @@ la 1.0 se publican así). Cada una dice si es *nueva*, si está *en la tarjeta*,
 si es *anterior*, con un enlace a sus notas cuando las tiene. *Descargar* la guarda en la carpeta de su emulador; *Descargar las N nuevas* se las trae
 todas. La pestaña muestra cuántas hay nuevas.
 
+- **Si sirve para esta placa**, según la lista de versiones conocidas ([Huellas](technical.md#huellas)):
+  en ámbar, *sin probar*, una versión que no está en la lista (normalmente una nueva: algo puede no
+  funcionar); en rojo, *no compatible*, una que necesita PSRAM en una placa que no tiene, que no lee
+  el teclado de la ESPectrum+ en esa placa, o que tiene las particiones antiguas que este loader no
+  puede arrancar. Las dos se pueden descargar igualmente: la página y la placa dicen por qué y
+  preguntan antes. *Descargar las N nuevas* las deja fuera.
 - Necesita una red con Internet (no la red propia de la placa). Las descargas van a unos 100 KB/s y
   se comprueban con el SHA-256 que da GitHub.
 - Solo se encuentran las releases de GitHub y la versión de cada instalador web. Las versiones de

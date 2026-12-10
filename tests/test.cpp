@@ -584,7 +584,16 @@ static void testFingerprint() {
   // what it needs and its partition layout come with it: the file is not read for them
   CHECK(v.compat == COMPAT_OK && (v.features & FEATURE_NEEDS_PSRAM) && (v.features & FEATURE_MCP_KEYBOARD));
   Version w = { "mspx/copy", "copy", "", STAGE_RELEASE, -1, CHECK_PENDING, nullptr };
-  CHECK(!classify(w, cpc));  // right file, wrong folder
+  // a version found on GitHub, before it is downloaded: what the database says of it for a board
+  CHECK(versionFit("espectrum", "1.5", 0, true) == FIT_OK &&
+        versionFit("espectrum", "9.9", 4096, false) == FIT_UNKNOWN);
+  CHECK(versionFit("cpcesp", "1.0", 0, false) == FIT_NO_PSRAM && versionFit("cpcesp", "1.0", 4096, false) == FIT_OK);
+  CHECK(versionFit("espectrum", "1.4.15", 4096, true) == FIT_NO_KEYBOARD &&
+        versionFit("espectrum", "1.4.15", 4096, false) == FIT_OK);
+  CHECK(versionFit("espectrum", "1.0beta1", 4096, false) == FIT_OLD_LAYOUT &&
+        versionFit("espectrum", "1.0", 4096, false) == FIT_OK);  // 1.0 keeps the partition and does not use it
+  CHECK(versionFit("cpcesp", "0.84.1", 4096, false) == FIT_OK);  // "0.84.1 alpha" in the database
+  CHECK(!classify(w, cpc));                                      // right file, wrong folder
   CHECK(w.check == CHECK_MISMATCH && !w.dbVersion && w.compat < 0);
   Version named = { "cpcesp/CPCESP.0.85", "0.85", "", STAGE_RELEASE, -1, CHECK_PENDING, nullptr };
   classify(named, d);  // name of a known version, other contents
@@ -1257,6 +1266,11 @@ static void testTextWidths() {
     for (Str s : { S_STEP_CARD, S_STEP_LOGOS, S_STEP_FINGERPRINTS, S_STEP_BLUETOOTH })
       fits("start-up step", l, STRINGS[s][l], 42);
     for (NStr s : { N_LOADER_ASK, N_FIRST_ASK }) fits("question keys", l, NSTRINGS[s][l], 53);
+    for (NStr s : { N_FIT_UNKNOWN, N_FIT_NO }) fits("version label", l, NSTRINGS[s][l], 15);
+    for (NStr s : { N_FIT_WHY_UNKNOWN, N_FIT_WHY_PSRAM, N_FIT_WHY_KEYBOARD, N_FIT_WHY_LAYOUT, N_FIT_ASK, N_FIT_KEYS })
+      fits("version warning", l, NSTRINGS[s][l], 48);
+    for (NStr s : { N_FIT_WHY_UNKNOWN2, N_FIT_WHY_PSRAM2, N_FIT_WHY_KEYBOARD2, N_FIT_WHY_LAYOUT2 })
+      fits("version warning, second line", l, NSTRINGS[s][l], 50);
     for (NStr s : { N_SCAN_WAITING, N_SCAN_CONNECTING, N_SCAN_ERROR }) fits("search state", l, NSTRINGS[s][l], 19);
     fits("search state", l, fill(NSTRINGS[N_SCAN_RECEIVING][l], "1023 KB"), 19);
     char found[64];
