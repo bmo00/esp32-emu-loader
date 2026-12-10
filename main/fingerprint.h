@@ -22,6 +22,8 @@ struct DbEntry {
   uint8_t origin;  // Origin
   uint8_t stage;   // Stage (catalog.h): alpha, beta, prerelease, release candidate or release
   uint32_t date;   // when it was published, yyyymmdd; 0 if not known
+  int16_t needs;   // FEATURE_* of the image (catalog.h), read by tools/make_db.py; -1: not read
+  int8_t layout;   // COMPAT_OK or COMPAT_SPIFFS, its partition table; -1: not read
 };
 
 const DbEntry * dbFind(const uint8_t sha[32]);
@@ -31,8 +33,9 @@ DbEntry const & dbEntry(int i);
 // The fingerprint of one file now (a file received over WiFi), cached as the worker does
 void fingerprintFile(std::string const & emulator, std::string const & path);
 
-// Sets check, dbVersion and origin of a version from its digest
-void classify(Version const & v, const uint8_t sha[32]);
+// Sets check, dbVersion and origin of a version from its digest, and what it needs and its partition
+// layout when the database has them. True then: the image need not be read for that
+bool classify(Version const & v, const uint8_t sha[32]);
 
 // Applies the cached digests of files that did not change since
 void loadFingerprints(std::vector<Emulator> & list);

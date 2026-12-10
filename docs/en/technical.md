@@ -223,6 +223,13 @@ for keys (the selected version first), kept in `/.loader/cache/fingerprints.cach
 | `origin` | where it is published: `github`, `patreon`, `web` (the web pages of the emulators) or `private` |
 | `stage` | how the loader classes it: `alpha`, `beta`, `prerelease`, `rc` or `release` (empty: read from the name). The menu shows it and the filter F uses it, whatever the file name says |
 | `date` | when it was published, `yyyymmdd` (empty if not known): the menu shows it after the version, `(dd-mm-yyyy)` |
+| `needs` | what the image needs or has: `psram`, `zxplus` (it reads the ESPectrum+ keyboard), `bluetooth`, `btslots`, `spiffs`, `db9`, `rstbutton`, joined by `+`, or `none`. Empty: not read |
+| `layout` | `ok`, or `spiffs` when its partition table has a SPIFFS partition. Empty: not read |
+
+`needs` and `layout` are read in the images by `tools/make_db.py needs <folders>`, the way the loader
+does it. For an image the list knows, the loader takes them from the list: it knows what the image
+needs, and whether it can be flashed, without opening the file again (a zip has to be unzipped for
+that). An image the list does not know, or a line without them, is read by the loader as below.
 
 It holds 151 fingerprints: 91 versions of ESPectrum, 20 of CPCESP and 3 of MSPX, every whole image
 with the `.upg` of its app when ESPectrum publishes one (1.2 on), and the date each one was published.
@@ -240,7 +247,7 @@ The notes of each of these versions: [ESPectrum](../changelogs/espectrum.md), [C
 [MSPX](../changelogs/mspx.md).
 
 `tools/make_db.py add <folders>` adds more, as `known`, with the `.upg` of every `.bin` of ESPectrum
-1.2 or later; then `tools/make_db.py` and a new build.
+1.2 or later and what each one needs; then `tools/make_db.py` and a new build.
 
 The same read looks in the image for texts that tell what it needs or has, cached too:
 

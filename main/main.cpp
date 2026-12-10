@@ -494,9 +494,9 @@ static void bootSelected(MenuState & m, FingerprintWorker & fingerprints) {
   if (radio) LOG("Bluetooth stopped");
   // Without PSRAM the memory Bluetooth took does not come back, and unzipping an image needs 47 KB of
   // the 47 left: the menu starts again and flashes it before Bluetooth, as a version chosen on the page
-  // (the one loaded too: its file is read to see that the flash still holds it)
+  // (not the one already in the emulator slot, which starts without opening its file)
   Version const & chosen = m.selected();
-  if (radio && hostBoard.psramKB <= 0 && !chosen.entry.empty()) {
+  if (radio && hostBoard.psramKB <= 0 && !chosen.entry.empty() && !inEmulatorSlot(chosen)) {
     FILE * f = fopen(BOOT_REQUEST, "wb");
     if (f) {
       fprintf(f, "%s\tboot\n", chosen.id.c_str());

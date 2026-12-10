@@ -1978,7 +1978,9 @@
       async function database() {
         if (!db) {
           db = new Map();
-          for (const [sha, e, v, off, o] of await api('GET', '/api/db', 20000)) db.set(sha, { emu: e, v, off, o });
+          // needs: the FEATURE_* bits of the image (1: it needs PSRAM), -1 when the database has not got them
+          for (const [sha, e, v, off, o, , needs] of await api('GET', '/api/db', 20000))
+            db.set(sha, { emu: e, v, off, o, needs });
         }
         return db;
       }
@@ -2652,6 +2654,10 @@
                     i.known.off ? 'ok' : 'known',
                   ),
                   originMark(i.known.o) || '',
+                  // said before it is sent: this board cannot run it
+                  i.known.needs > 0 && i.known.needs & 1 && last && last.psram === 0
+                    ? el('span', tr('psram'), 'bad')
+                    : '',
                 );
               const other = known.find(i => i.known.emu !== target);
               if (other) {

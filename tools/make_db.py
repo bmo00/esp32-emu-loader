@@ -4,6 +4,7 @@
 Usage:
   make_db.py                                writes main/firmware_db.inc from tools/firmware_db.csv
   make_db.py add [--origin ORIGIN] PATH...  adds images to tools/firmware_db.csv
+  make_db.py needs PATH...                  reads what the images of the CSV need, from their files
 
 add: the images found (.bin, .upg, also inside .zip; folders searched) go to the CSV as "known". The
 emulator is the name of a folder of the path (espectrum, cpcesp, mspx) and the version comes from the
@@ -12,9 +13,16 @@ file name. For a whole flash image (.bin) of ESPectrum 1.2 or later (the only em
 An app of an image already in the CSV takes its version, source and origin. Mark an entry "official"
 only after comparing it with the official download; then run make_db.py again and rebuild.
 
+needs: the images found (the same way as add, and the apps of the whole images) get the columns needs
+and layout of their line, read in them as the loader would (main/fingerprint.cpp, main/catalog.cpp).
+With them the loader knows what an image needs from its fingerprint, without opening it again; a
+line without them is read by the loader itself.
+
 Columns of the CSV: sha256, emulator, version, source (official, known), origin (github, patreon,
 web, private or empty), stage (alpha, beta, prerelease, rc, release or empty: read from the name), date
-(when it was published, yyyymmdd, or empty).
+(when it was published, yyyymmdd, or empty), needs (names of NEEDS joined by "+", "none", or empty:
+not read), layout (ok, spiffs: its partition table has a SPIFFS partition, or empty: not read; ok for
+an app alone).
 """
 
 import argparse
@@ -38,6 +46,18 @@ PARTITION_TABLE = 0x8000
 PARTITION_MAGIC = b"\xaa\x50"
 APP_MAGIC = 0xE9
 EXTENSIONS = (".bin", ".upg", ".zip")
+# What an image needs or has, by the texts in it: the names of the CSV, the FEATURE_* of the loader
+# (main/catalog.h) and the texts of MARKS (main/fingerprint.cpp). Keep the three alike.
+NEEDS = (
+    ("psram", 1, b"Failed to init external RAM!"),
+    ("zxplus", 2, b"MCP23017"),
+    ("bluetooth", 4, b"Bluepad32"),
+    ("btslots", 8, b"btGP1MAC"),
+    ("spiffs", 16, b"spiffs partition could not be found"),
+    ("db9", 32, b"Kbd / DB9 adapter"),
+    ("rstbutton", 64, b"rst_button"),
+)
+LAYOUTS = ("spiffs", "ok")  # values of COMPAT_SPIFFS, COMPAT_OK (main/catalog.h)
 
 
 @dataclass(frozen=True)
@@ -51,6 +71,8 @@ class Entry:
     origin: str
     stage: str
     date: str = ""  # when it was published, yyyymmdd; empty if not known
+    needs: str = ""  # names of NEEDS joined by "+", "none", or empty: not read
+    layout: str = ""  # ok, spiffs, or empty: not read
 
     def c_line(self) -> str:
         """The entry as a line of the C table of firmware_db.inc."""
@@ -58,7 +80,43 @@ class Entry:
         official = "true" if self.source == "official" else "false"
         version = self.version.replace('"', "")
         origin, stage = ORIGINS.index(self.origin), STAGES.index(self.stage)
-        return f'  {{ {{ {digest} }}, "{self.emulator}", "{version}", {official}, {origin}, {stage}, {self.date or 0} }},'
+        needs = needs_bits(self.needs)
+        layout = LAYOUTS.index(self.layout) if self.layout else -1
+        return (
+            f'  {{ {{ {digest} }}, "{self.emulator}", "{version}", {official}, {origin}, {stage}, '
+            f"{self.date or 0}, {needs}, {layout} }},"
+        )
+
+
+def needs_bits(needs: str) -> int:
+    """Returns the FEATURE_* bits of a needs column, or -1 when it was not read."""
+    if not needs:
+        return -1
+    bits = {name: bit for name, bit, _ in NEEDS}
+    return sum(bits[name] for name in needs.split("+") if name != "none")
+
+
+def needs_of(data: bytes, emulator: str) -> str:
+    """Returns the needs column of an image: the texts found in it.
+
+    CPCESP needs PSRAM, every version up to 1.0 as its author says, but goes on without it instead of
+    stopping with the text the others print.
+    """
+    names = [name for name, _, text in NEEDS if text in data]
+    if emulator == "cpcesp" and "psram" not in names:
+        names.insert(0, "psram")
+    return "+".join(names) or "none"
+
+
+def layout_of(data: bytes) -> str:
+    """Returns the layout column of an image: whether its partition table has a SPIFFS partition."""
+    for offset in range(PARTITION_TABLE, len(data) - 31, 32):
+        entry = data[offset : offset + 32]
+        if entry[:2] != PARTITION_MAGIC:
+            break
+        if entry[2] == 0x01 and entry[3] == 0x82:
+            return "spiffs"
+    return "ok"
 
 
 def stage_of(version: str) -> str:
@@ -83,7 +141,8 @@ def read_csv() -> list[Entry]:
         line = raw.strip()
         if not line or line.startswith("#"):
             continue
-        sha, emulator, version, source, origin, stage, date = ([*line.split(",", 6), "", "", ""])[:7]
+        fields = [*line.split(","), "", "", "", "", ""][:9]
+        sha, emulator, version, source, origin, stage, date, needs, layout = fields
         stage = stage or stage_of(version)
         if origin not in ORIGINS:
             sys.exit(f"unknown origin {origin!r} for {emulator} {version}")
@@ -91,7 +150,12 @@ def read_csv() -> list[Entry]:
             sys.exit(f"unknown stage {stage!r} for {emulator} {version}")
         if date and not re.fullmatch(r"20\d\d(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])", date):
             sys.exit(f"date {date!r} of {emulator} {version} is not yyyymmdd")
-        entries.append(Entry(sha.lower(), emulator, version, source, origin, stage, date))
+        known = {name for name, _, _ in NEEDS} | {"none"}
+        if needs and not set(needs.split("+")) <= known:
+            sys.exit(f"unknown needs {needs!r} for {emulator} {version}")
+        if layout and layout not in LAYOUTS:
+            sys.exit(f"unknown layout {layout!r} for {emulator} {version}")
+        entries.append(Entry(sha.lower(), emulator, version, source, origin, stage, date, needs, layout))
     return entries
 
 
@@ -181,18 +245,63 @@ def add(paths: list[str], origin: str) -> None:
             sha = hashlib.sha256(data).hexdigest()
             if sha not in known:
                 version = version_of_name(Path(name).name[:-4], emulator)
-                known[sha] = Entry(sha, emulator, version, "known", origin, stage_of(version))
+                known[sha] = Entry(
+                    sha,
+                    emulator,
+                    version,
+                    "known",
+                    origin,
+                    stage_of(version),
+                    "",
+                    needs_of(data, emulator),
+                    layout_of(data),
+                )
                 new.append(known[sha])
             app = app_of(data) if has_upg(known[sha]) else None
             if app:
                 app_sha = hashlib.sha256(app).hexdigest()
                 if app_sha not in known:
-                    known[app_sha] = replace(known[sha], sha256=app_sha)
+                    known[app_sha] = replace(
+                        known[sha], sha256=app_sha, needs=needs_of(app, emulator), layout="ok"
+                    )
                     new.append(known[app_sha])
     with CSV.open("a", encoding="utf-8") as out:
         for entry in new:
             out.write(",".join(astuple(entry)) + "\n")
     print(f"{len(new)} new entries added to {CSV.name}")
+
+
+def needs(paths: list[str]) -> None:
+    """Fills the columns needs and layout of the lines of the CSV whose image is found in `paths`."""
+    entries = {entry.sha256: entry for entry in read_csv()}
+    read: dict[str, tuple[str, str]] = {}
+    for file in firmware_files(paths):
+        try:
+            found = list(images(file))
+        except (OSError, zipfile.BadZipFile) as error:
+            print("skipped:", file, error)
+            continue
+        for _, data in found:
+            for image, whole in ((data, True), (app_of(data), False)):
+                sha = hashlib.sha256(image).hexdigest() if image else ""
+                if sha in entries and sha not in read:
+                    # an app alone has no table: ok, as the loader takes it (Version::app)
+                    table = whole and image[PARTITION_TABLE : PARTITION_TABLE + 2] == PARTITION_MAGIC
+                    read[sha] = (needs_of(image, entries[sha].emulator), layout_of(image) if table else "ok")
+    lines = []
+    for raw in CSV.read_text(encoding="utf-8").splitlines():
+        sha = raw.split(",", 1)[0].strip().lower()
+        if raw.startswith("#") or sha not in read:
+            lines.append(raw)
+            continue
+        fields = [*raw.strip().split(","), "", "", "", "", ""][:9]
+        fields[7], fields[8] = read[sha]
+        lines.append(",".join(fields))
+    CSV.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    missing = [entry for sha, entry in entries.items() if sha not in read and not entry.needs]
+    print(f"{len(read)} lines read; {len(missing)} without their image:")
+    for entry in missing:
+        print(f"  {entry.emulator} {entry.version} ({entry.origin or 'no origin'})")
 
 
 def main() -> None:
@@ -206,9 +315,13 @@ def main() -> None:
         "--origin", default="", choices=[o for o in ORIGINS if o], help="where they are published"
     )
     adding.add_argument("paths", nargs="+", help="images (.bin, .upg, .zip) or folders")
+    reading = commands.add_parser("needs", help="read what the images of the CSV need")
+    reading.add_argument("paths", nargs="+", help="images (.bin, .upg, .zip) or folders")
     args = parser.parse_args()
     if args.command == "add":
         add(args.paths, args.origin)
+    elif args.command == "needs":
+        needs(args.paths)
     else:
         build()
 

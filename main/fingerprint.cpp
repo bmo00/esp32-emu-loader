@@ -37,7 +37,7 @@ static bool sameVersionName(std::string const & name, const char * known) {
   return rest == " alpha" || rest == ".alpha" || rest == " beta" || rest == ".beta";
 }
 
-void classify(Version const & v, const uint8_t sha[32]) {
+bool classify(Version const & v, const uint8_t sha[32]) {
   std::string emulator = emulatorKey(v.id);
   const DbEntry * e = dbFind(sha);
   v.dbVersion = nullptr;
@@ -50,13 +50,18 @@ void classify(Version const & v, const uint8_t sha[32]) {
     v.origin = e->origin;
     v.date = e->date;
     v.stage = e->stage;
-    return;
+    // read once from the image itself by tools/make_db.py: not looked for again in the file (a zip
+    // has to be unzipped for it, which does not fit next to Bluetooth without PSRAM)
+    if (e->layout >= 0) v.compat = e->layout;
+    if (e->needs >= 0) v.features = e->needs;
+    return e->needs >= 0;
   }
   // a file in the wrong folder, or one whose name gives a version the database knows otherwise
   bool named = e != nullptr;
   for (auto const & d : DB)
     if (emulator == d.emulator && sameVersionName(v.version, d.version)) named = true;
   v.check = named ? CHECK_MISMATCH : CHECK_UNKNOWN;
+  return false;
 }
 
 // ---- cache: one line per file, "<size> <mtime> <sha256> <path>"; later lines win
@@ -111,8 +116,7 @@ void loadFingerprints(std::vector<Emulator> & list) {
       for (auto & v : m.versions) {
         unsigned long s, t;
         if (v.key() == path && stamp(v.path, s, t) && s == size && t == mtime) {
-          classify(v, sha);
-          v.features = features >> 8 == MARKS_VERSION ? features & 0xFF : -1;
+          if (!classify(v, sha)) v.features = features >> 8 == MARKS_VERSION ? features & 0xFF : -1;
         }
       }
   }
@@ -236,8 +240,7 @@ Version const * FingerprintWorker::step(std::vector<Emulator> const & list, Vers
   LOG("fingerprint %s: %u KB in %u ms (%u KB/s)", v->id.c_str(), (unsigned)(offset / 1024), (unsigned)ms,
       (unsigned)(ms ? offset / ms * 1000 / 1024 : 0));
 #endif
-  classify(*v, digest);
-  v->features = found;
+  if (!classify(*v, digest)) v->features = found;
   remember(*v, digest, found);
   return v;
 }

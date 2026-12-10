@@ -54,7 +54,7 @@ struct Version {
   mutable signed char check;       // Check
   mutable const char * dbVersion;  // version name from the fingerprint database, or nullptr
   std::string entry;               // name of the .bin inside the zip; empty for a plain .bin
-  mutable signed char features;    // FEATURE_* found in the image; -1 not read yet (fingerprint.h)
+  mutable short features;          // FEATURE_* of the image, from the database or found in it; -1 not read yet
   mutable signed char origin;      // Origin (fingerprint.h): where the database says it is published
   mutable uint32_t date;           // when the database says it was published, yyyymmdd; 0 if not known
   // An app alone (.upg, the update file of the emulators), without bootloader nor partition table:
