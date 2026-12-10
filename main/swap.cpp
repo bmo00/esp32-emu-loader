@@ -702,7 +702,10 @@ Failure launch(Version const & version, SwapUi & ui, LaunchSettings const & sett
   // first run of this version: offer the settings of the last one used of the same emulator
   std::string last = readText(lastPath(name)), from;
   Sum fromSum;
-  if (found == FOUND_NONE && !last.empty() && last != name && sameReleaseLine(versionOfId(last), version.version)) {
+  // of an older one only: an emulator reads the settings of the versions before it, not those of a
+  // later one (ESPectrum 1.5 pr1 with the settings of 1.5 rc5 started without a picture)
+  if (found == FOUND_NONE && !last.empty() && last != name && sameReleaseLine(versionOfId(last), version.version) &&
+      compareVersions(versionOfId(last), version.version) <= 0) {
     Found other = storeFind(dataDir(last) + "/nvs.bin", nvsSize, from, fromSum);
     if ((other == FOUND_CURRENT || other == FOUND_PREVIOUS) && ui.confirmCopy(last)) {
       makeDataDir(name);
@@ -901,6 +904,8 @@ Failure updateLoader(SwapUi & ui) {
   LOG("update: starting %s from esp0", file.version);
   startFirmware(LOADER_UPDATE_MAGIC);
 }
+
+bool restoreAfterUpdatePending() { return !readText(UPDATE_RESTORE).empty(); }
 
 Failure restoreAfterUpdate(SwapUi & ui, LaunchSettings const & settings) {
   std::string id = readText(UPDATE_RESTORE);

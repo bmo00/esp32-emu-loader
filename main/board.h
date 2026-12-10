@@ -34,9 +34,6 @@ struct BoardInfo {
 
 // Looks for the ZX keyboard and reads the chip; call before PS/2 starts (GPIO 26 and 27)
 BoardInfo detectBoard();
-// The audio output (GPIO 25 on every board the emulators run on) held low: the loader makes no sound,
-// and a pin left as an input picks up the radio (Bluetooth, WiFi) into the speaker
-void silenceAudio();
 // Decides the board once the card was tried (sdMiso set)
 void classifyBoard(BoardInfo & b);
 const char * boardName(BoardInfo const & b);    // as ESPectrum names it; nullptr if unknown

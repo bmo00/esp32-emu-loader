@@ -10,7 +10,9 @@ cuida para que cada versión vuelva a encontrar la suya, y puede escribir alguna
   `/.loader/settings/<emulador>/<versión>/`, y se **restaura** cuando se vuelve a arrancar esa
   versión.
 - A **una versión nueva** se le ofrece la configuración de la última versión usada del mismo
-  emulador, cuando las dos comparten sus dos primeros números (1.5.rc5 y 1.5.rc6).
+  emulador, cuando las dos comparten sus dos primeros números y la última es más antigua (de 1.5.rc5
+  a 1.5.rc6, no al revés): un emulador lee la configuración de las versiones anteriores, no la de
+  una posterior.
 - **Supr** en el menú (*Borrar configuración*) borra la configuración guardada de la versión
   seleccionada.
 - Cada copia se vuelve a leer y se comprueba antes de sustituir a la anterior, que se conserva. Si

@@ -13,13 +13,6 @@
 #include "sdkconfig.h"
 #include "zxkeyboard.h"
 
-void silenceAudio() {
-  gpio_reset_pin(GPIO_NUM_25);
-  gpio_set_pull_mode(GPIO_NUM_25, GPIO_FLOATING);
-  gpio_set_direction(GPIO_NUM_25, GPIO_MODE_OUTPUT);
-  gpio_set_level(GPIO_NUM_25, 0);
-}
-
 BoardInfo detectBoard() {
   BoardInfo b;
   esp_chip_info_t chip;
