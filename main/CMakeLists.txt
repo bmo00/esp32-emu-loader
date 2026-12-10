@@ -4,7 +4,7 @@
 # the ROM one.
 set(miniz_dir ${IDF_PATH}/components/esptool_py/esptool/flasher_stub)
 
-idf_component_register(SRCS "${miniz_dir}/miniz.c" "main.cpp" "catalog.cpp" "emulators.cpp" "text.cpp" "nvsread.cpp" "logos.cpp" "versions.cpp" "config.cpp" "logger.cpp" "menu.cpp" "store.cpp" "flashsync.cpp" "video.cpp" "fingerprint.cpp" "sha256.cpp" "demo.cpp" "sdcard.cpp" "board.cpp" "zxkeyboard.cpp" "input.cpp" "capture.cpp" "layout.cpp" "pad.cpp" "hid.cpp" "bt.cpp" "btshare.cpp" "netmem.cpp" "binfile.cpp" "swap.cpp" "screen.cpp" "ui.cpp" "vddsdio.cpp" "nvsedit.cpp" "stats.cpp"
+idf_component_register(SRCS "${miniz_dir}/miniz.c" "main.cpp" "catalog.cpp" "emulators.cpp" "text.cpp" "nvsread.cpp" "logos.cpp" "versions.cpp" "config.cpp" "logger.cpp" "menu.cpp" "store.cpp" "flashsync.cpp" "video.cpp" "fingerprint.cpp" "sha256.cpp" "demo.cpp" "sdcard.cpp" "board.cpp" "zxkeyboard.cpp" "input.cpp" "capture.cpp" "layout.cpp" "pad.cpp" "hid.cpp" "bt.cpp" "btshare.cpp" "netmem.cpp" "binfile.cpp" "swap.cpp" "screen.cpp" "ui.cpp" "vddsdio.cpp" "nvsedit.cpp" "stats.cpp" "fault.c"
                        "net/net_main.cpp" "net/netui.cpp" "net/wifi.cpp" "net/web.cpp" "net/files.cpp" "net/update.cpp" "net/zipedit.cpp" "net/releases.cpp" "net/github.cpp" "net/offers.cpp" "net/manifest.cpp" "net/updates.cpp" INCLUDE_DIRS "." "net" "${miniz_dir}/include"
                        LDFRAGMENTS "linker.lf"
                        REQUIRES ulp esp_wifi esp_netif esp_http_server esp_http_client esp-tls mbedtls mdns driver nvs_flash sdmmc fatfs arduino fabgl app_update bootloader_support spi_flash fatfs bt btstack bluepad32)
@@ -32,3 +32,6 @@ endif()
 if(LOADER_TEST_BLUETOOTH)
   target_compile_definitions(${COMPONENT_LIB} PRIVATE LOADER_TEST_BLUETOOTH=1)
 endif()
+
+# The panic handler of ESP-IDF, with fault.c before it: where a fault happened goes to the log
+target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=esp_panic_handler")

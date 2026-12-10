@@ -9,7 +9,7 @@ saves the settings of the emulator that was running, flashes the one chosen, giv
 settings it had and starts it. The reset button, or switching the board on, comes back here.
 
 There is a card for each emulator with at least one image on the card, so the menu shows one, two
-or three of them (more scroll, with arrows at the sides). With no images at all, the place of the
+or three of them (more scroll, with arrows at the sides, and stop at the first and the last one). With no images at all, the place of the
 cards says where to copy them and there is no version box; W still opens the
 [WiFi mode](wifi.md) to upload them.
 

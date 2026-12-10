@@ -19,6 +19,7 @@
 #include "bt.h"
 #include "catalog.h"
 #include "config.h"
+#include "fault.h"
 #include "fingerprint.h"
 #include "input.h"
 #include "logger.h"
@@ -140,6 +141,7 @@ static void mountCardOrWait() {
 // netFreed: the static memory of the WiFi code given to the heap (the menu does not use it).
 static int64_t startBoard(BoardInfo & board, size_t & netFreed) {
   netFreed = netMemoryRelease();
+  silenceAudio();
   board = detectBoard();   // before PS/2: it uses GPIO 26 and 27 for a moment
   inputBegin(PS2, board);  // keyboard and joysticks (DB9 adapter)
   if (board.zxKeyboard || board.mcpKeyboard)
@@ -159,8 +161,15 @@ static void applySettings(BoardInfo & board, size_t netFreed) {
   logToCard(config.log);
   if (config.ps2Port2) inputStartPort1();  // the second PS/2 port, unless ps2_port2=off
   setCardClock(config.sdKHz);
-  LOG("version %s, autoboot %d s, video %d, try %d", esp_ota_get_app_description()->version, config.autoboot,
-      config.video, config.videoTry);
+  // reset reason (esp_system.h): 1 power on, 3 software, 4 panic, 5-7 watchdogs, 9 brownout
+  esp_reset_reason_t reason = esp_reset_reason();
+  LOG("version %s, autoboot %d s, video %d, try %d, reset reason %d", esp_ota_get_app_description()->version,
+      config.autoboot, config.video, config.videoTry, (int)reason);
+  if (reason == ESP_RST_PANIC || reason == ESP_RST_INT_WDT || reason == ESP_RST_TASK_WDT || reason == ESP_RST_WDT ||
+      reason == ESP_RST_BROWNOUT)
+    LOG("the loader was restarted by a fault (reason %d)", (int)reason);
+  char fault[160];
+  if (faultReport(fault, sizeof(fault))) LOG("fault: %s", fault);
   LOG("memory: %u bytes of the WiFi code given to the heap, %u free", (unsigned)netFreed,
       (unsigned)esp_get_free_heap_size());
   board.sdMiso = sdMisoPin();
@@ -571,6 +580,7 @@ struct Watch {
       LOG("Bluetooth status %d%s, %d paired, %d connected, %u bytes free, largest block %u", (int)status,
           mark == 2 ? " (pairing)" : "", count, connected, (unsigned)esp_get_free_heap_size(),
           (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT));
+      logMemory("Bluetooth changed");
     }
     bool keyboard = false;
     for (int i = 0; i < count; ++i) keyboard = keyboard || (pads[i].keyboard && pads[i].seat >= 0);
@@ -670,11 +680,14 @@ static bool handleKey(MenuState & m, fabgl::VirtualKey k, FingerprintWorker & fi
   };
   partial = true;
   switch (k) {
+  // up to three cards, all on the screen, go round; a longer row that scrolls stops at its ends
   case fabgl::VK_LEFT:
+    if (count > 3 && m.sel == 0) break;
     if (count > 0) m.sel = (m.sel + count - 1) % count;
     applyFilter(m);
     break;
   case fabgl::VK_RIGHT:
+    if (count > 3 && m.sel == count - 1) break;
     if (count > 0) m.sel = (m.sel + 1) % count;
     applyFilter(m);
     break;
@@ -906,6 +919,8 @@ extern "C" void app_main() {
   }
   if (config.bluetooth) ui.splashStep(S_STEP_BLUETOOTH);
   bluetoothBegin(config.bluetooth, config.bluetoothShare ? emulatorSpace(m.loaded) : nullptr, m.loaded);
+  // the start-up screen says so until it is on (half a second; 3 at most), then the menu
+  for (int i = 0; i < 60 && bluetoothStatus() == BT_STARTING; ++i) vTaskDelay(pdMS_TO_TICKS(50));
 #endif
 
   if (trying) {
@@ -919,5 +934,6 @@ extern "C" void app_main() {
   m.draw();
   PS2.keyboard()->emptyVirtualKeyQueue();  // keys pressed while the screen was busy do nothing
   logMemory("menu");
+  restartsComeBack();
   runMenu(m);
 }

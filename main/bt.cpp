@@ -583,7 +583,7 @@ void bluetoothBegin(bool wanted, const char * emulator, std::string const & load
   platform.on_controller_data = onData;
   platform.get_property = onProperty;
   platform.on_oob_event = onOob;
-  xTaskCreate(task, "bt", 6144, nullptr, 5, nullptr);  // 2.1 KB used with a pad paired and connected (logMemory)
+  xTaskCreate(task, "bt", 8192, nullptr, 5, nullptr);
 }
 
 BtStatus bluetoothStatus() { return (BtStatus)status.load(); }
