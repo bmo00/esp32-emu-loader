@@ -26,6 +26,7 @@
 #include "netmem.h"
 #include "restart.h"
 #include "sdcard.h"
+#include "stats.h"
 #include "swap.h"
 #include "ui.h"
 #include "vddsdio.h"
@@ -689,6 +690,7 @@ static bool handleKey(MenuState & m, fabgl::VirtualKey k, FingerprintWorker & fi
     fingerprints.stop();
     ui.step(S_NET_START);
     LOG("WiFi mode");
+    logMemory("leaving the menu");
     restartToNetwork();  // the same app, started again with all the memory for WiFi
   case fabgl::VK_x:
   case fabgl::VK_X:
@@ -850,6 +852,7 @@ extern "C" void app_main() {
 
   MenuState m;
   readCard(m, mode);
+  logMemory("card read");
   installLoaderUpdate(m);
   webRequest(m);
 
@@ -869,5 +872,6 @@ extern "C" void app_main() {
   m.countdown = m.preselected && !trying ? config.autoboot : 0;
   m.draw();
   PS2.keyboard()->emptyVirtualKeyQueue();  // keys pressed while the screen was busy do nothing
+  logMemory("menu");
   runMenu(m);
 }

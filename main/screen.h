@@ -35,7 +35,7 @@ class Screen {
 public:
   void begin(fabgl::PS2Controller * ps2, VideoMode mode, int centerX = 0, int centerY = 0);
   void setMode(VideoMode m, int centerX = 0, int centerY = 0);  // changes the video mode
-  void setOrigin(int centerX, int centerY);                     // moves the layout inside the CRT area
+  void setOrigin(int centerX, int centerY);                     // moves the layout over the CRT picture
   Lang lang = LANG_EN;
   // A ZX Spectrum membrane is the keyboard: texts name its keys (BREAK, EDIT, EXT for ESC, F1, TAB)
   bool membrane = false;
@@ -66,6 +66,7 @@ protected:
   const char * tr(Str s);
   // Text with the key names of the keyboard in use (see membrane)
   std::string keys(const char * text);
+  const char * keyed(const char * text);  // text with the key names of the keyboard in use (see tr)
   // Centred small text over up to 'lines' lines of 'chars' characters, cut between words, folders
   // or parts of a file name; returns the lines used
   int wrapped(int y, std::string const & utf8, RGB888 color, int lines = 2, int chars = 44);
@@ -93,7 +94,8 @@ protected:
   // under the board and the site on the right. The screens keep above y 214.
   void foot();
   VideoMode mode = VIDEO_VGA;
-  int ox = 0, oy = 0;        // origin of the 320x240 layout
+  int ox = 0, oy = 0;  // origin of the 320x240 layout
+  void place(int centerX, int centerY, int & col, int & row);
   fabgl::VGAController vga;  // 64 colours
   fabgl::PS2Controller * ps2 = nullptr;
   Image logo;

@@ -1081,7 +1081,10 @@ static esp_err_t nvsApi(httpd_req_t * r) {
 }
 
 // The figures of the diagnosis panel (stats.h): memory, load of the cores, stacks
-static esp_err_t statsApi(httpd_req_t * r) { return json(r, sysStatsJson(sysStats())); }
+static esp_err_t statsApi(httpd_req_t * r) {
+  if (query(r, "log") == "1") logMemory("asked from the page");  // with the stack left of every task
+  return json(r, sysStatsJson(sysStats()));
+}
 
 // NVS editor. op=save writes the changes in the body (nvsedit.h, one per line): from=flash into the
 // settings of the emulator loaded, now (op=undo puts back the partition as it was before the last

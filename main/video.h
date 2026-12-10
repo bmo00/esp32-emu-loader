@@ -65,6 +65,7 @@ bool emulatorHasCompositeSync(const char * emulator, std::string const & version
 
 // Whether a mode of the menu is one of the CRT ones (15 kHz)
 inline bool isCrtMode(int mode) { return mode >= V_CRT384 && mode <= V_CRT768; }
+enum { CRT_WIDTH = 384, CRT_HEIGHT = 288 };  // the points of the picture in the CRT modes (their modeline)
 
 // Value of "videomode" for a version of an emulator, -1 if the loader does not know how it
 // stores it (see the table in docs/en/emulator-settings.md)

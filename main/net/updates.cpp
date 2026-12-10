@@ -20,6 +20,7 @@
 #include "logger.h"
 #include "manifest.h"
 #include "sha256.h"
+#include "stats.h"
 #include "text.h"
 #include "update.h"
 #include "web.h"
@@ -204,7 +205,9 @@ static void scan() {
 }
 
 static void scanTask(void *) {
-  runWithTlsStack([] { scan(); });
+  scan();
+  LOG("versions: %u bytes of stack left", (unsigned)uxTaskGetStackHighWaterMark(nullptr));
+  logMemory("versions looked for");
   state = SCAN_DONE;
   vTaskDelete(nullptr);
 }
@@ -233,7 +236,8 @@ void updatesScan(bool loaderOnly) {
   if (state == SCAN_RUNNING) return;
   loaderOnlyScan = loaderOnly;
   state = SCAN_RUNNING;
-  if (xTaskCreatePinnedToCore(scanTask, "versions", 3072, nullptr, 4, nullptr, 0) != pdPASS) state = SCAN_DONE;
+  // its own stack is the one of TLS (core 0, with WiFi: see runWithTlsStack)
+  if (xTaskCreatePinnedToCore(scanTask, "versions", TLS_STACK, nullptr, 5, nullptr, 0) != pdPASS) state = SCAN_DONE;
 }
 
 GetResult updatesGet(size_t index, std::function<void(uint32_t, uint32_t)> const & progress, std::string & error) {

@@ -19,6 +19,8 @@ PIECE(github_bss);
 PIECE(github_common);
 PIECE(pp_bss);
 PIECE(pp_common);
+PIECE(crtbundle_bss);
+PIECE(crtbundle_common);
 #undef PIECE
 #define PIECE(name) extern "C" uint32_t _loaderbt_##name##_start, _loaderbt_##name##_end
 PIECE(btstack_bss);
@@ -60,9 +62,10 @@ static size_t release(Area * areas, int n) {
 
 size_t netMemoryRelease() {
 #define AREA(name) { (intptr_t)&_loader_##name##_start, (intptr_t)&_loader_##name##_end }
-  Area areas[] = { AREA(lwip_bss),   AREA(lwip_common),   AREA(net80211_bss), AREA(net80211_common),
-                   AREA(mdns_bss),   AREA(mdns_common),   AREA(wpa_bss),      AREA(wpa_common),
-                   AREA(github_bss), AREA(github_common), AREA(pp_bss),       AREA(pp_common) };
+  Area areas[] = { AREA(lwip_bss),      AREA(lwip_common),     AREA(net80211_bss), AREA(net80211_common),
+                   AREA(mdns_bss),      AREA(mdns_common),     AREA(wpa_bss),      AREA(wpa_common),
+                   AREA(github_bss),    AREA(github_common),   AREA(pp_bss),       AREA(pp_common),
+                   AREA(crtbundle_bss), AREA(crtbundle_common) };
 #undef AREA
   return release(areas, sizeof(areas) / sizeof(areas[0]));
 }

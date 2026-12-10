@@ -43,10 +43,21 @@ static void rawIndex(uint8_t * index) {
   for (int i = 0; i < 64; ++i) index[screen->createRawPixel(RGB222(i & 3, i >> 2 & 3, i >> 4 & 3))] = i;
 }
 
+static int firstColumn = 0, columns = 0;  // 0: the whole view port
+
+void captureColumns(int first, int count) {
+  firstColumn = first;
+  columns = count;
+}
+
 // The area drawn (the view port): FabGL only keeps the lines of that area, smaller than the screen in
-// most modes (320x240 or 352x272 in a 384x288 signal)
+// most modes (320x240 in a 384x288 signal)
 static bool save(std::string const & path, uint8_t const * index) {
-  int w = screen->getViewPortWidth(), h = screen->getViewPortHeight();
+  int x0 = firstColumn, w = screen->getViewPortWidth(), h = screen->getViewPortHeight();
+  if (columns > 0 && x0 + columns <= w)
+    w = columns;
+  else
+    x0 = 0;
   int stride = (w + 3) & ~3;
   uint8_t head[54 + 256] = {};  // file header, info header, 64 colours of 4 bytes
   uint32_t offset = 54 + 64 * 4;
@@ -72,7 +83,7 @@ static bool save(std::string const & path, uint8_t const * index) {
   bool ok = f && fwrite(head, 1, offset, f) == offset;
   for (int y = h - 1; ok && y >= 0; --y) {
     const uint8_t * line = screen->getScanline(y);
-    for (int x = 0; x < w; ++x) row[x] = index[line[x ^ 2]];  // pixels go in pairs swapped
+    for (int x = 0; x < w; ++x) row[x] = index[line[(x0 + x) ^ 2]];  // pixels go in pairs swapped
     ok = fwrite(row, 1, stride, f) == (size_t)stride;
   }
   if (f) ok = fclose(f) == 0 && ok;

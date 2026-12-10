@@ -291,16 +291,32 @@ ESP32 chips before revision 3) and with the Bluetooth controller.
 |---|---|
 | Boards with PSRAM | allocations of 16 KB or more go there by themselves (TLS buffers, the zip window, the buffers of BTstack and Bluepad32), and those of WiFi and lwIP when they can |
 | Where Bluetooth does not start (no PSRAM, turned off, WiFi mode) | the 56 KB kept for its controller and the static memory of its libraries, BTstack and Bluepad32 go back to the heap |
-| The menu, which never starts WiFi | the static memory of the WiFi code (lwIP, the WiFi driver, mDNS, WPA, the GitHub download buffer, 17 KB) goes to the heap (`main/linker.lf`, `main/netmem.cpp`) |
+| The menu, which never starts WiFi | the static memory of the WiFi code (lwIP, the WiFi driver, mDNS, WPA, the dummy certificate of TLS, 15 KB) goes to the heap (`main/linker.lf`, `main/netmem.cpp`) |
 
 Static RAM left in the menu: about 38 KB with Bluetooth, 25 KB without (`tools/check_sizes.py`
 reports it for every build). The 64 colour frame buffer takes 77 KB (320x240) in the VGA modes and
-96 KB (352x272, room to move the picture) in the CRT modes.
+78 KB (324x240) in the CRT modes: `center_x` / `center_y` move the view port of FabGL over the
+384x288 points of the signal (`patches/fabgl-viewport-position.patch`), not the layout inside a
+bigger buffer.
 
-HTTPS needs about 50 KB next to the frame buffer. To leave it, the WiFi mode keeps its buffers small
-and reserves them only while they are used, draws the artwork straight from flash, keeps the TLS
-buffers for the whole connection (so a long download does not fragment the memory) and only builds
-the TLS features GitHub needs; the web page is stored compressed.
+HTTPS needs about 60 KB of internal RAM without PSRAM (the 16 KB input buffer of TLS, the handshake,
+a 10 KB stack), next to the frame buffer. To leave it, the WiFi mode keeps its buffers small (4
+static TX buffers, and without PSRAM a TX queue of 4, 6 dynamic RX buffers and no A-MPDU) and
+reserves them only while they are used, draws the artwork straight from flash, keeps the TLS
+buffers for the whole connection (so a long download does not fragment the memory; all the memory of
+TLS is PSRAM where there is one, and without it the 17 KB input buffer is kept in one piece from the
+start of the WiFi mode), frees the certificates of the server once checked and only builds the TLS features GitHub needs; the web page
+is stored compressed.
+
+Measured on an ESPectrum+ in a CRT mode (internal RAM free; `logMemory()` writes it in the log with
+the stack left of every task, and `tools/build_nopsram.sh` builds the loader with the PSRAM chip not
+found, to measure on a board that has it):
+
+| | With PSRAM | Without PSRAM |
+|---|---|---|
+| WiFi mode, waiting | 103 KB | 51 KB, and 17 KB kept for TLS |
+| Lowest while looking for versions (HTTPS) | 78 to 84 KB | 6 to 13 KB |
+| Menu, Bluetooth off | | 121 KB |
 
 ## Web API
 What the page asks the board. Errors answer with JSON, `{"error": "<code>"}`.

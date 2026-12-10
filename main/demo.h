@@ -33,4 +33,8 @@ private:
   int scrollLen = 0;
   static const int FW = W / 2, FH = H / 2;  // the fire runs at half resolution
   uint8_t heat[FW * (FH + 2)];
+  // in the object, not static: they only take memory while the demo runs
+  uint8_t RAINBOW[64];  // 64 entry loop through the RGB222 cube, for plasma and colour cycling
+  uint8_t SINE[256];    // 0..255
+  void tables();
 };

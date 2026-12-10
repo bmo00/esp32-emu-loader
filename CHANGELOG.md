@@ -1,5 +1,23 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- Boards without PSRAM could not join a WiFi network with a password (the WPA handshake timed out):
+  the WiFi was started without its queue of packets to send.
+- Boards without PSRAM could not look for versions on GitHub in the CRT modes: no memory left for
+  HTTPS.
+
+### Changed
+
+- Less internal RAM used: 45 KB more free in the WiFi mode with PSRAM (58 to 103 KB) and about 20 KB
+  more without it; while looking for versions the lowest goes from 31 to 78 KB with PSRAM. The memory
+  of TLS is PSRAM where there is one (the functions for it were never set in mbedTLS). The frame buffer of the CRT modes is 18 KB smaller (the picture is centred by
+  moving it in the signal), the WiFi keeps 4 static TX buffers instead of 16, with the same transfer
+  speed, and several buffers and stacks are sized by what was measured.
+- The log has the internal memory, the PSRAM and the stack left of every task at the main moments.
+
 ## [1.0.0] - 2026-12-10
 
 First release of ESP32 Emu Loader: a boot menu for ESP32 boards with VGA and an SD card slot. It is
@@ -10,6 +28,7 @@ esptool; later versions install themselves.
 ### Features
 
 **Emulator images**
+
 - Several versions of each emulator on the SD card, in subfolders, under any name: each image is
   recognised by its fingerprint.
 - `.bin` images, `.upg` update files and `.zip` files with one or several images.
@@ -21,6 +40,7 @@ esptool; later versions install themselves.
   settings kept, though the loader writes none of them.
 
 **Fingerprints**
+
 - Every image recognised by its SHA-256 (computed by the SHA accelerator) against a list of more than
   150 known images of ESPectrum, CPCESP and MSPX: real version, kind, date, where it is published and
   whether it is a confirmed copy.
@@ -29,6 +49,7 @@ esptool; later versions install themselves.
 - Images that cannot run on the board are marked and not flashed (old partitions, PSRAM, size).
 
 **Settings of the emulators**
+
 - The settings of each version saved to the card and restored when it runs again, checked, with a
   previous copy.
 - The settings of the last version of the same emulator offered to a new one.
@@ -39,6 +60,7 @@ esptool; later versions install themselves.
   of a ZX keyboard that is not there and go back to VGA.
 
 **Menu**
+
 - 320x240 menu in English, Spanish, Portuguese, Italian and French; the language is chosen by its
   flag on the first start.
 - A card for each emulator with images on the card; with none, the menu says where to copy them
@@ -58,6 +80,7 @@ esptool; later versions install themselves.
   folders, on an empty card.
 
 **Controllers**
+
 - PS/2 keyboard and the ZX Spectrum membrane.
 - Bluetooth pads and keyboards on boards with PSRAM: pairing, battery, rumble, and pairings shared
   with the emulators that have Bluetooth (ESPectrum 1.5, MSPX 0.1), with their Bluetooth turned on;
@@ -68,6 +91,7 @@ esptool; later versions install themselves.
 - A mark at the foot of the menu for each keyboard and joystick found.
 
 **WiFi mode and web page**
+
 - A web page for phones and computers at `http://esp32loader.local`, on a network or on the own
   network of the board.
 - Emulator images: upload (recognised before they are sent), download, rename, move, delete and zip
@@ -87,11 +111,13 @@ esptool; later versions install themselves.
 - Size and speed of each transfer on the screen of the board.
 
 **Reliability**
+
 - The flash and the PSRAM set to 3.3 V again when the board started at 1.8 V (the reset button with
   the SD card in), by the bootloader and the loader: the PSRAM is found, by the loader and by the
   emulators.
 
 **Web installer**
+
 - A page on GitHub Pages that installs the loader from Chrome, Edge or Opera with a USB cable:
   backup of the board, install of any published version, restore of a backup.
 - It asks for the microSD card to be out of the board first, and says so when the flash did not take
@@ -99,6 +125,7 @@ esptool; later versions install themselves.
 - In English, Spanish, Portuguese, Italian and French.
 
 **Tools**
+
 - `check_firmware.py`, `video_modes.py` and `make_db.py` to inspect images and keep the fingerprint
   list; `make_logo.py` for the logos.
 - Version histories of the emulators in `docs/changelogs/`.

@@ -15,7 +15,8 @@ const VideoInfo VIDEO_INFO[VIDEO_COUNT] = {
 // Signal of each mode: the timing table of CPCESP 1.0 (tools/video_modes.py), as FabGL modelines.
 // Doublescanned modes count lines in pairs, so odd porches are rounded by one line. The 720 and
 // 768 wide modes are drawn with half the pixels at half the clock: the monitor gets the same
-// signal. The menu is drawn in a 320x240 area (352x272 in CRT, room for centering) in the middle.
+// signal. The menu is drawn in a 320x240 area in the middle; in CRT the area itself is moved for
+// centering (screen.cpp), 4 points wider because it moves in steps of 4.
 #define CRT_384 "\"384x288@50 15kHz\" 8 384 412 460 512 288 298 301 312 +HSync +VSync"
 
 const VideoSignal VIDEO_SIGNAL[VIDEO_COUNT] = {
@@ -25,9 +26,9 @@ const VideoSignal VIDEO_SIGNAL[VIDEO_COUNT] = {
   { "\"384x288@50\" 14.7736 384 416 440 472 288 290 293 312 +HSync +VSync DoubleScan", 320, 240 },
   { "\"400x300@50\" 16.5264 400 420 484 528 300 300 302 312 +HSync +VSync DoubleScan", 320, 240 },
   { "\"720x288@50\" 14.2729 360 372 408 456 288 299 301 312 +HSync +VSync DoubleScan", 320, 240 },
-  { CRT_384, 352, 272 },
-  { CRT_384, 352, 272 },
-  { CRT_384, 352, 272 },  // 768 wide
+  { CRT_384, 324, 240 },
+  { CRT_384, 324, 240 },
+  { CRT_384, 324, 240 },  // 768 wide
   { "\"720x576@50\" 13.5217 360 366 398 432 288 290 293 312 -HSync -VSync DoubleScan", 320, 240 },
 };
 
