@@ -279,12 +279,7 @@ void networkMain() {
   }
 
   githubReserve();
-  bool started = wifiBegin(net->config.hostname);
-  LOG("WiFi mode: %u bytes of internal RAM free with the WiFi and mDNS",
-      (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
-  started = started && webStart(net->config.lang, CARD_KHZ);
-  LOG("WiFi mode: %u with the web server", (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
-  if (!started) {
+  if (!wifiBegin(net->config.hostname) || !webStart(net->config.lang, CARD_KHZ)) {
     LOG("WiFi mode: wifi or web server failed, %u bytes free, internal %u", (unsigned)esp_get_free_heap_size(),
         (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
     net->ui.message(N_NO_MEMORY, RED);

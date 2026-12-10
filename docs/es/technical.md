@@ -83,7 +83,7 @@ flowchart TD
   start(["Arranque del chip"]) --> v{"¿Flash a 1,8 V y es de 3,3 V?"}
   v -- sí --> fix["Pone 3,3 V (registros del RTC)"] --> m
   v -- no --> m{"Marca en la memoria del RTC"}
-  m -- "el loader pidió el menú" --> L["partición loader"]
+  m -- "el loader pidió el menú, o estaba en marcha" --> L["partición loader"]
   m -- "instalando un loader nuevo" --> c{"¿Más de 3 arranques?"}
   c -- sí --> L
   c -- no --> E["esp0: el loader nuevo, paso 2"]
@@ -91,6 +91,10 @@ flowchart TD
   p -- sí --> L
   p -- "no: reinicio del emulador" --> O["otadata: el emulador de esp0"]
 ```
+
+El loader mantiene su marca mientras el menú o el modo WiFi están en marcha, así que un fallo ahí
+(un cuelgue, un watchdog) vuelve a arrancar el loader, que escribe en su log por qué arrancó y dónde
+fue el fallo (`main/fault.c`); la borra antes de arrancar un emulador.
 
 ### Tablas de particiones de las imágenes oficiales
 Cada imagen oficial lleva su propia tabla de particiones en 0x8000; el loader solo flashea su

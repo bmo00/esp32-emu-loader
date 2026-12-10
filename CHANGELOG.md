@@ -1,67 +1,67 @@
 # Changelog
 
-## [1.1.0] - Unreleased
+## [1.1.0] - 2026-12-11
+
+Less memory, more boards: Bluetooth in the menu without PSRAM, the WiFi mode working on those boards,
+and the loader knowing what each emulator image needs before it is downloaded or booted.
 
 ### Added
 
-- Bluetooth in the menu on boards without PSRAM too: pads and keyboards as on the others. With it on,
+- **Bluetooth in the menu on boards without PSRAM**: pads and keyboards as on the others. With it on,
   an image inside a `.zip` is flashed after a short restart of the menu, as unzipping needs the
   memory Bluetooth took.
-
-- What each known image needs (PSRAM, the ESPectrum+ keyboard, Bluetooth, the DB9 adapter, the reset
-  button) and its partition layout are in the fingerprint list, read from the images by
-  `tools/make_db.py needs`: the loader no longer opens a known image to find them out, and the web
-  page says that an image needs PSRAM before it is sent to a board without it.
-- The version already loaded starts without opening its file.
-- _Scan on boot_ is turned on in the emulators that have it (ESPectrum 1.5 pr4 to rc5, MSPX) when
-  they get a pad from the loader: without it the pad did not connect when they started.
-
-- The versions found on GitHub and in the web installers say whether they suit the board, on the
+- **What each known image needs** (PSRAM, the ESPectrum+ keyboard, Bluetooth, the DB9 adapter, the
+  reset button) and its partition layout are in the fingerprint list, read from the images by
+  `tools/make_db.py needs`: the loader no longer opens a known image to find them out.
+- **The versions found on GitHub and in the web installers say whether they suit the board**, on the
   screen and on the web page: in amber those the fingerprint list does not know (untested), in red
   those that need PSRAM the board has not, do not read the ESPectrum+ keyboard or have the old
   partitions. They can still be downloaded, after a question that says why; a card without emulators
-  is only offered versions that suit the board.
+  is only offered versions that suit the board. The web page also says that an image needs PSRAM
+  before it is sent to a board without it.
+- _Scan on boot_ is turned on in the emulators that have it (ESPectrum 1.5 pr4 to rc5, MSPX) when
+  they get a pad from the loader: without it the pad did not connect when they started.
+- A fault of the loader (a crash, a watchdog) restarts the loader, not the emulator loaded, and the
+  place of the fault goes to the log.
+- [Roadmap](ROADMAP.md): ideas for later versions.
 
 ### Fixed
 
-- The menu was drawn again at every key, also those that do nothing (the screen blinked), and
-  "Starting Bluetooth" was written over the menu, not on the start-up screen.
-- The settings of a later version were offered to an older one (ESPectrum 1.5 pr1 with those of
-  1.5 rc5 started without a picture): only those of an older version are offered now.
-- ESPectrum+: with Bluetooth pads in use the menu restarted by itself now and then (interrupt
+- **ESPectrum+**: with Bluetooth pads in use the menu restarted by itself now and then (interrupt
   watchdog). The keyboard chip is read on its I2C bus pin by pin now, not by the I2C driver, whose
   interrupt handler could run without end after a transfer that ran out of time.
+- **Boards without PSRAM** could not join a WiFi network with a password (the WPA handshake timed
+  out): the WiFi was started without its queue of packets to send.
+- **Boards without PSRAM** could not look for versions on GitHub in the CRT modes: no memory left for
+  HTTPS.
+- **Boards without PSRAM** could not open an image inside a `.zip` ("Firmware file not found"):
+  unzipping asked for 47 KB in one piece, more than the largest free block next to the picture.
 - A question asked before booting (copy the settings, damaged settings) could not be answered with
   a Bluetooth pad: Bluetooth was stopped before asking, not after.
-- Boards without PSRAM could not join a WiFi network with a password (the WPA handshake timed out):
-  the WiFi was started without its queue of packets to send.
-- Boards without PSRAM could not look for versions on GitHub in the CRT modes: no memory left for
-  HTTPS.
-- Boards without PSRAM could not open an image inside a `.zip` ("Firmware file not found"): unzipping
-  asked for 47 KB in one piece, more than the largest free block next to the picture.
+- The settings of a later version were offered to an older one (ESPectrum 1.5 pr1 with those of
+  1.5 rc5 started without a picture): only those of an older version are offered now.
 - A version booted from the web page lost the joystick slots of its Bluetooth pads: the list of pads
   was only read when Bluetooth started.
 - An image that could not be read for lack of memory was shown as not reading the ESPectrum+
   keyboard; it is now left as not looked at yet.
 - The memory of TLS was not PSRAM where there is one: the functions for it were never set in mbedTLS.
+- The menu was drawn again at every key, also those that do nothing (the screen blinked), and
+  "Starting Bluetooth" was written over the menu, not on the start-up screen.
 
 ### Changed
 
-- The lists of images of the web page come three to six times faster (3.5 s to 0.5-1 s each), and
-  the menu reads the card faster: the caches of fingerprints and partitions were compared with
-  every version at each of their lines.
-- A fault of the loader (a crash, a watchdog) restarts the loader, which notes it in its log, instead
-  of starting the emulator loaded as if it had been chosen, with the place of the fault.
-- The start-up screen stays until Bluetooth is on, and a row of more than three emulators stops at
-  its first and last card instead of going round.
-- Less internal RAM used in the WiFi mode: 45 KB more free with PSRAM (58 to 103 KB) and about 20 KB
+- **Less internal RAM in the WiFi mode**: 45 KB more free with PSRAM (58 to 103 KB) and about 20 KB
   more without it; while looking for versions the lowest goes from 31 to 78 KB with PSRAM.
 - The frame buffer of the CRT modes is 18 KB smaller: the picture is centred by moving it in the
   signal, not inside a bigger buffer.
 - The WiFi keeps 4 static TX buffers instead of 16, with the same transfer speed.
-- Bluetooth takes 1 KB less: shorter scan lists in the controller.
-- Several buffers and stacks are sized by what was measured, and the log has the internal memory,
-  the PSRAM and the stack left of every task at the main moments.
+- The lists of images of the web page come three to six times faster (3.5 s to 0.5-1 s each): the
+  caches of fingerprints and partitions were compared with every version at each of their lines.
+- The version already loaded starts without opening its file.
+- The start-up screen stays until Bluetooth is on, and a row of more than three emulators stops at
+  its first and last card instead of going round.
+- The log has the internal memory, the PSRAM and the stack left of every task at the main moments,
+  and why the loader started (reset reason).
 
 ## [1.0.0] - 2026-12-10
 

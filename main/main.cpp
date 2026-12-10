@@ -582,7 +582,6 @@ struct Watch {
       LOG("Bluetooth status %d%s, %d paired, %d connected, %u bytes free, largest block %u", (int)status,
           mark == 2 ? " (pairing)" : "", count, connected, (unsigned)esp_get_free_heap_size(),
           (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT));
-      logMemory("Bluetooth changed");
     }
     bool keyboard = false;
     for (int i = 0; i < count; ++i) keyboard = keyboard || (pads[i].keyboard && pads[i].seat >= 0);

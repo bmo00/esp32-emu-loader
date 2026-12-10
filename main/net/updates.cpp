@@ -213,7 +213,6 @@ static void scan() {
 
 static void scanTask(void *) {
   scan();
-  LOG("versions: %u bytes of stack left", (unsigned)uxTaskGetStackHighWaterMark(nullptr));
   logMemory("versions looked for");
   state = SCAN_DONE;
   vTaskDelete(nullptr);
