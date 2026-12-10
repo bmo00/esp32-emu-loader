@@ -296,16 +296,32 @@ con el arreglo para los ESP32 anteriores a la revisión 3) y con el controlador 
 |---|---|
 | Placas con PSRAM | las reservas de 16 KB o más van ahí solas (buffers de TLS, la ventana del zip, los buffers de BTstack y Bluepad32), y las de WiFi y lwIP cuando pueden |
 | Donde el Bluetooth no arranca (sin PSRAM, apagado, modo WiFi) | los 56 KB reservados para su controlador y la memoria estática de sus bibliotecas, BTstack y Bluepad32, vuelven al heap |
-| El menú, que nunca arranca el WiFi | la memoria estática del código de WiFi (lwIP, el driver de WiFi, mDNS, WPA, el buffer de descarga de GitHub, 17 KB) va al heap (`main/linker.lf`, `main/netmem.cpp`) |
+| El menú, que nunca arranca el WiFi | la memoria estática del código de WiFi (lwIP, el driver de WiFi, mDNS, WPA, el certificado ficticio de TLS, 15 KB) va al heap (`main/linker.lf`, `main/netmem.cpp`) |
 
 RAM estática libre en el menú: unos 38 KB con Bluetooth, 25 KB sin él (`tools/check_sizes.py` lo
 dice en cada compilación). El framebuffer de 64 colores ocupa 77 KB (320x240) en los modos VGA y
-96 KB (352x272, sitio para mover la imagen) en los modos CRT.
+78 KB (324x240) en los modos CRT: `center_x` / `center_y` mueven el área de imagen de FabGL sobre
+los 384x288 puntos de la señal (`patches/fabgl-viewport-position.patch`), no el dibujo dentro de un
+buffer más grande.
 
-HTTPS necesita unos 50 KB junto al framebuffer. Para dejarlos libres, el modo WiFi tiene buffers
-pequeños y los reserva solo mientras se usan, dibuja los gráficos directamente desde la flash,
-mantiene los buffers de TLS toda la conexión (para que una descarga larga no fragmente la memoria) y
-solo compila las funciones de TLS que necesita GitHub; la página web se guarda comprimida.
+HTTPS necesita unos 60 KB de RAM interna sin PSRAM (el buffer de entrada de TLS de 16 KB, el
+intercambio de claves, una pila de 10 KB), junto al framebuffer. Para dejarlos libres, el modo WiFi
+tiene buffers pequeños (4 buffers de envío estáticos, y sin PSRAM una cola de envío de 4, 6 buffers
+de recepción dinámicos y sin A-MPDU) y los reserva solo mientras se usan, dibuja los gráficos
+directamente desde la flash, mantiene los buffers de TLS toda la conexión (para que una descarga
+larga no fragmente la memoria; toda la memoria de TLS es PSRAM donde la hay, y sin ella el buffer de
+entrada de 17 KB se guarda de una pieza desde el arranque del modo WiFi), libera los certificados del servidor nada más comprobarlos y solo
+compila las funciones de TLS que necesita GitHub; la página web se guarda comprimida.
+
+Medido en una ESPectrum+ en un modo CRT (RAM interna libre; `logMemory()` lo escribe en el log con
+la pila libre de cada tarea, y `tools/build_nopsram.sh` compila el loader con el chip de PSRAM no
+encontrado, para medir en una placa que la tiene):
+
+| | Con PSRAM | Sin PSRAM |
+|---|---|---|
+| Modo WiFi, en espera | 103 KB | 51 KB, y 17 KB guardados para TLS |
+| Mínimo al buscar versiones (HTTPS) | 78 a 84 KB | 6 a 13 KB |
+| Menú, Bluetooth apagado | | 121 KB |
 
 ## API web
 Lo que la página le pide a la placa. Los errores responden con JSON, `{"error": "<código>"}`.

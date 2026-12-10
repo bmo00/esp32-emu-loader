@@ -59,6 +59,14 @@ entries:
         loader_net_bss -> dram0_bss ALIGN(4) ALIGN(4, post) SURROUND(loader_github_bss),
         loader_net_common -> dram0_bss ALIGN(4) ALIGN(4, post) SURROUND(loader_github_common)
 
+# The dummy certificate of the certificate bundle (TLS): only the WiFi mode makes HTTPS requests
+[mapping:loader_crt_bundle]
+archive: libmbedtls.a
+entries:
+    esp_crt_bundle (loader_net);
+        loader_net_bss -> dram0_bss ALIGN(4) ALIGN(4, post) SURROUND(loader_crtbundle_bss),
+        loader_net_common -> dram0_bss ALIGN(4) ALIGN(4, post) SURROUND(loader_crtbundle_common)
+
 # Bluetooth host (BTstack, Bluepad32): given to the heap where Bluetooth does not start (bt.cpp)
 
 [mapping:loader_btstack]

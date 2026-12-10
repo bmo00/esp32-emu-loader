@@ -18,11 +18,13 @@
 #include "config.h"
 #include "emulators.h"
 #include "files.h"
+#include "github.h"
 #include "input.h"
 #include "logger.h"
 #include "netui.h"
 #include "restart.h"
 #include "sdcard.h"
+#include "stats.h"
 #include "swap.h"
 #include "update.h"
 #include "updates.h"
@@ -270,7 +272,13 @@ void networkMain() {
     }
   }
 
-  if (!wifiBegin(net->config.hostname) || !webStart(net->config.lang, CARD_KHZ)) {
+  githubReserve();
+  bool started = wifiBegin(net->config.hostname);
+  LOG("WiFi mode: %u bytes of internal RAM free with the WiFi and mDNS",
+      (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
+  started = started && webStart(net->config.lang, CARD_KHZ);
+  LOG("WiFi mode: %u with the web server", (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
+  if (!started) {
     LOG("WiFi mode: wifi or web server failed, %u bytes free, internal %u", (unsigned)esp_get_free_heap_size(),
         (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
     net->ui.message(N_NO_MEMORY, RED);
@@ -284,6 +292,7 @@ void networkMain() {
   else
     chooseNetwork();
   LOG("WiFi mode ready, %u bytes free", (unsigned)esp_get_free_heap_size());
+  logMemory("WiFi mode");
 
   bool full = true;
   uint32_t serial = ~0u;

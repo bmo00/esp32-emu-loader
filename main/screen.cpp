@@ -132,15 +132,33 @@ void Screen::begin(fabgl::PS2Controller * p, VideoMode m, int centerX, int cente
 void Screen::setMode(VideoMode m, int centerX, int centerY) {
   mode = m;
   fabgl::VGABaseController::compositeSync = compositeSync && isCrtMode(m);  // patches/fabgl-composite-sync.patch
-  // in the CRT modes the 320x240 layout moves inside a bigger area with center_x / center_y
+  int col, row;
+  place(centerX, centerY, col, row);
+  fabgl::VGABaseController::viewPortCol = col;  // patches/fabgl-viewport-position.patch
+  fabgl::VGABaseController::viewPortRow = row;
   vga.setResolution(VIDEO_SIGNAL[m].modeline, VIDEO_SIGNAL[m].w, VIDEO_SIGNAL[m].h);
-  setOrigin(centerX, centerY);
   clear();
 }
 
+// In the CRT modes center_x / center_y move the 320x240 layout over the 384x288 points of the signal.
+// The frame buffer is not bigger for that (it was 352x272, 18 KB more): it is the view port of FabGL
+// that moves, to any row and in steps of 4 columns, and the layout the 0 to 3 columns left inside it.
+void Screen::place(int centerX, int centerY, int & col, int & row) {
+  ox = oy = 0;
+  col = row = -1;  // the other modes: in the middle
+  captureColumns(0, 0);
+  if (!isCrtMode(mode)) return;
+  int left = (CRT_WIDTH - 320) / 2 + centerX, top = (CRT_HEIGHT - 240) / 2 + centerY;
+  col = left & ~3;
+  ox = left - col;
+  row = top;
+  captureColumns(ox, 320);  // a screenshot is the layout, without those columns
+}
+
 void Screen::setOrigin(int centerX, int centerY) {
-  ox = (VIDEO_SIGNAL[mode].w - 320) / 2 + centerX * (VIDEO_SIGNAL[mode].w > 320);
-  oy = (VIDEO_SIGNAL[mode].h - 240) / 2 + centerY * (VIDEO_SIGNAL[mode].h > 240);
+  int col, row;
+  place(centerX, centerY, col, row);
+  if (col >= 0) vga.moveViewPort(col, row);
 }
 
 void Screen::clear() {
@@ -258,22 +276,23 @@ void Screen::checkbox(int x, int y, bool on) {
 
 std::string Screen::keys(const char * text) { return keyNames(text, membrane, pad); }
 
-const char * Screen::tr(Str s) {
-  if (!membrane && !pad) return STRINGS[s][lang];
-  // with other key names: built once per string, language and keyboard; the table only exists
-  // with the membrane or a joystick (the WiFi mode needs its memory for HTTPS)
-  struct Entry {
-    std::string text;
-    int key = 0;
-  };
-  static Entry * cache = new Entry[S_COUNT];
-  Entry & e = cache[s];
-  int key = lang * 4 + membrane * 2 + pad + 1;
-  if (e.key != key) {
-    e.text = keys(STRINGS[s][lang]);
-    e.key = key;
-  }
-  return e.text.c_str();
+const char * Screen::tr(Str s) { return keyed(STRINGS[s][lang]); }
+
+// A text with the key names of the membrane or of a joystick. Most have none and are returned as
+// they are; the others are made when asked for and kept in a few slots, the oldest one reused: enough
+// for the texts a screen puts together at a time, without a table of every string (some KB with the
+// membrane, where the WiFi mode needs them for HTTPS).
+const char * Screen::keyed(const char * text) {
+  if (!membrane && !pad) return text;
+  std::string named = keys(text);
+  if (named == text) return text;
+  static const int SLOTS = 16;
+  static std::string * slot = new std::string[SLOTS];
+  static int next = 0;
+  std::string & s = slot[next];
+  next = (next + 1) % SLOTS;
+  s.swap(named);
+  return s.c_str();
 }
 
 int Screen::wrapped(int y, std::string const & s, RGB888 color, int lines, int chars) {

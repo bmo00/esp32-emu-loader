@@ -29,22 +29,7 @@ bool NetUi::nextKey(fabgl::VirtualKeyItem & item) {
   }
 }
 
-const char * NetUi::t(NStr s) {
-  if (!membrane && !pad) return NSTRINGS[s][lang];
-  // the texts with the key names of the membrane or the joystick, made once: only when needed
-  struct Entry {
-    std::string text;
-    int key = 0;
-  };
-  static Entry * cache = new Entry[N_COUNT];
-  Entry & e = cache[s];
-  int key = lang * 4 + membrane * 2 + pad + 1;
-  if (e.key != key) {
-    e.text = keys(NSTRINGS[s][lang]);
-    e.key = key;
-  }
-  return e.text.c_str();
-}
+const char * NetUi::t(NStr s) { return keyed(NSTRINGS[s][lang]); }
 
 void NetUi::frame(std::string const & title) {
   clear();

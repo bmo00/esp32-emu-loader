@@ -1,5 +1,7 @@
 #include "github.h"
 
+#include <atomic>
+#include <string.h>
 #include <time.h>
 
 #include "esp_crt_bundle.h"
@@ -10,21 +12,48 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
+#include "mbedtls/platform.h"
 
 #include "logger.h"
 
 #define USER_AGENT "esp32-emu-loader"
 
-// Memory of mbedTLS (CONFIG_MBEDTLS_CUSTOM_MEM_ALLOC): PSRAM first, internal RAM only without it. In the
+// Memory of mbedTLS (CONFIG_MBEDTLS_CUSTOM_MEM_ALLOC, set by githubReserve): PSRAM first, internal RAM only without it. In the
 // WiFi mode the internal RAM left (video, WiFi, the web server) is fragmented after a few connections,
 // and a TLS handshake that cannot get its buffers fails to connect.
-extern "C" void * esp_mbedtls_mem_calloc(size_t n, size_t size) {
+//
+// Without PSRAM the input buffer of TLS (16.7 KB in one piece) is kept from the start of the WiFi mode
+// (githubReserve): after the first connections there were 60 KB free and no block that long, and a
+// connection failed now and then. One connection at a time uses it; another one gets its own.
+static void * inputBuffer = nullptr;
+static std::atomic<bool> inputBufferUsed(false);
+// what mbedTLS asks for: the 16384 bytes of a record and its header, MAC and padding
+static constexpr size_t INPUT_LEAST = 16384, INPUT_MOST = 17 * 1024;
+
+static void * tlsCalloc(size_t n, size_t size) {
+  size_t bytes = n * size;
+  if (inputBuffer && bytes >= INPUT_LEAST && bytes <= INPUT_MOST && !inputBufferUsed.exchange(true)) {
+    memset(inputBuffer, 0, bytes);
+    return inputBuffer;
+  }
+
   return heap_caps_calloc_prefer(n, size, 2, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT,
                                  MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
 }
 
-extern "C" void esp_mbedtls_mem_free(void * ptr) { heap_caps_free(ptr); }
-static constexpr uint32_t TLS_STACK = 12288;
+static void tlsFree(void * ptr) {
+  if (ptr && ptr == inputBuffer)
+    inputBufferUsed = false;
+  else
+    heap_caps_free(ptr);
+}
+
+void githubReserve() {
+  // CONFIG_MBEDTLS_CUSTOM_MEM_ALLOC: mbedTLS uses these once they are set (it used calloc and free)
+  mbedtls_platform_set_calloc_free(tlsCalloc, tlsFree);
+  if (!inputBuffer && !heap_caps_get_total_size(MALLOC_CAP_SPIRAM))
+    inputBuffer = heap_caps_malloc(INPUT_MOST, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+}
 
 static bool clockSet() { return time(nullptr) > 1700000000; }  // after November 2023
 
@@ -73,7 +102,15 @@ bool httpsGet(std::string const & url, const char * accept, std::function<bool(c
   }
   if (accept) esp_http_client_set_header(h, "Accept", accept);
   bool ok = false;
-  static uint8_t piece[2048];
+  // only while it runs, and in PSRAM where there is one: not 2 KB of static RAM for the whole WiFi mode
+  const size_t PIECE = 2048;
+  uint8_t * piece = (uint8_t *)heap_caps_malloc_prefer(PIECE, 2, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT,
+                                                       MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+  if (!piece) {
+    esp_http_client_cleanup(h);
+    error = "no memory for the buffer";
+    return false;
+  }
   for (int hops = 0; hops < 5; ++hops) {
     esp_err_t e = esp_http_client_open(h, 0);
     sample(stats);
@@ -87,7 +124,7 @@ bool httpsGet(std::string const & url, const char * accept, std::function<bool(c
     if (stats.status == 301 || stats.status == 302 || stats.status == 303 || stats.status == 307 ||
         stats.status == 308) {
       // the body of a redirection is read and dropped, then the new address is opened
-      while (esp_http_client_read(h, (char *)piece, sizeof(piece)) > 0) {}
+      while (esp_http_client_read(h, (char *)piece, PIECE) > 0) {}
       esp_http_client_set_redirection(h);
       continue;
     }
@@ -97,7 +134,7 @@ bool httpsGet(std::string const & url, const char * accept, std::function<bool(c
     }
     ok = true;
     for (;;) {
-      int n = esp_http_client_read(h, (char *)piece, sizeof(piece));
+      int n = esp_http_client_read(h, (char *)piece, PIECE);
       if (n < 0) {
         error = "read";
         ok = false;
@@ -116,6 +153,7 @@ bool httpsGet(std::string const & url, const char * accept, std::function<bool(c
   }
   esp_http_client_close(h);
   esp_http_client_cleanup(h);
+  heap_caps_free(piece);
   stats.ms = (esp_timer_get_time() - start) / 1000;
   return ok;
 }
@@ -147,6 +185,7 @@ struct Job {
 static void jobTask(void * arg) {
   Job * j = (Job *)arg;
   (*j->work)();
+  LOG("github: %u bytes of stack left", (unsigned)uxTaskGetStackHighWaterMark(nullptr));
   xSemaphoreGive(j->done);
   vTaskDelete(nullptr);
 }

@@ -1,0 +1,55 @@
+--- a/src/dispdrivers/vgabasecontroller.cpp
++++ b/src/dispdrivers/vgabasecontroller.cpp
+@@ -401,6 +401,12 @@
+   m_viewPortCol = m_viewPortCol & ~3;
+   m_viewPortRow = m_viewPortRow & ~3;
+ 
++  // Loader: the place asked for (any row: only the columns are counted in 32 bit words)
++  if (viewPortCol >= 0 && viewPortCol + m_viewPortWidth <= m_timings.HVisibleArea)
++    m_viewPortCol = viewPortCol & ~3;
++  if (viewPortRow >= 0 && viewPortRow + m_viewPortHeight <= m_timings.VVisibleArea)
++    m_viewPortRow = viewPortRow;
++
+   m_rawFrameHeight = m_timings.VVisibleArea + m_timings.VFrontPorch + m_timings.VSyncPulse + m_timings.VBackPorch;
+ 
+   // allocate DMA descriptors
+@@ -477,6 +483,23 @@
+ 
+ 
+ bool VGABaseController::compositeSync = false;
++int16_t VGABaseController::viewPortCol = -1;
++int16_t VGABaseController::viewPortRow = -1;
++
++
++// Loader: as moveScreen(), which moves the sync pulses; this moves the view port between them. The
++// DMA buffers are the same ones (a view port with blank columns at both sides before and after).
++void VGABaseController::moveViewPort(int col, int row)
++{
++  col &= ~3;
++  if (col <= 0 || col + m_viewPortWidth >= m_timings.HVisibleArea || row < 0 || row + m_viewPortHeight > m_timings.VVisibleArea)
++    return;
++  suspendBackgroundPrimitiveExecution();
++  m_viewPortCol = col;
++  m_viewPortRow = row;
++  fillVertBuffers(0);
++  resumeBackgroundPrimitiveExecution();
++}
+ 
+ 
+ uint8_t IRAM_ATTR VGABaseController::packHVSync(bool HSync, bool VSync)
+--- a/src/dispdrivers/vgabasecontroller.h
++++ b/src/dispdrivers/vgabasecontroller.h
+@@ -123,6 +123,13 @@
+   // Loader: composite sync on the HSync pin (H xor V), for SCART; read when the resolution is set
+   static bool compositeSync;
+ 
++  // Loader: where the view port goes in the visible area (-1: in its middle), so a picture is moved
++  // without a frame buffer bigger than it; read when the resolution is set
++  static int16_t viewPortCol, viewPortRow;
++
++  // Loader: moves the view port afterwards, the signal running (col: a multiple of 4)
++  void moveViewPort(int col, int row);
++
+ 
+   VGABaseController();
+ 

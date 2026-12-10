@@ -26,5 +26,8 @@ int ramLevel(SysStats const & s);
 int cpuLevel(SysStats const & s);
 int stackLevel(SysStats const & s);
 
+// A line in the log with the memory now and the stack left of every task: `where` says when
+void logMemory(const char * where);
+
 // The figures as JSON, for the web page
 std::string sysStatsJson(SysStats const & s);

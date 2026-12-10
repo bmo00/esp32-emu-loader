@@ -74,11 +74,17 @@ bool wifiBegin(std::string const & hostname) {
   esp_netif_set_hostname(sta, hostname.c_str());
   wifi_init_config_t cfg = WIFI_INIT_CONFIG_DEFAULT();
   cfg.nvs_enable = 0;  // the NVS partition belongs to the emulator
-  // Without PSRAM every buffer of the WiFi is internal RAM, where the picture already takes 77 to
-  // 96 KB: fewer of them (slower transfers, but the WiFi mode starts)
+  // The static TX buffers are internal RAM with PSRAM too, 1.6 KB each: 4 instead of 16, which gave
+  // the same transfer speed (measured with 16, 8 and 4: about 125 KB/s down and 60 to 90 up)
+  cfg.static_tx_buf_num = 4;
+  // Without PSRAM every other buffer of the WiFi is internal RAM as well, where the picture already
+  // takes 77 KB: fewer of them
   if (!heap_caps_get_total_size(MALLOC_CAP_SPIRAM)) {
-    cfg.static_tx_buf_num = 6;
-    cfg.cache_tx_buf_num = 0;
+    // not 0: with static TX buffers every packet of lwIP and of the WPA handshake waits in this queue,
+    // and without it the board never joined a network with a password (reason 15, handshake timeout).
+    // Each one takes 1.7 KB when the WiFi starts: the 16 that menuconfig has as the least left too
+    // little for HTTPS
+    cfg.cache_tx_buf_num = 4;
     cfg.dynamic_rx_buf_num = 6;
     cfg.ampdu_rx_enable = 0;
     cfg.mgmt_sbuf_num = 10;

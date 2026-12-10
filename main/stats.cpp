@@ -10,6 +10,7 @@
 #include "freertos/task.h"
 
 #include "esp32/clk.h"
+#include "logger.h"
 
 std::string shortSize(uint32_t bytes) {
   char t[16];
@@ -116,4 +117,28 @@ std::string sysStatsJson(SysStats const & s) {
     out += "{\"name\":" + jsonText(s.stackName[k]) + ",\"free\":" + std::to_string((unsigned)s.stackFree[k]) + "}";
   }
   return out + "]}";
+}
+
+void logMemory(const char * where) {
+  const uint32_t INTERNAL = MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT;
+  LOG("memory, %s: internal %u free, largest %u, lowest %u; PSRAM %u free of %u", where,
+      (unsigned)heap_caps_get_free_size(INTERNAL), (unsigned)heap_caps_get_largest_free_block(INTERNAL),
+      (unsigned)heap_caps_get_minimum_free_size(INTERNAL), (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM),
+      (unsigned)heap_caps_get_total_size(MALLOC_CAP_SPIRAM));
+  UBaseType_t n = uxTaskGetNumberOfTasks() + 2;
+  TaskStatus_t * tasks = (TaskStatus_t *)malloc(n * sizeof(TaskStatus_t));
+  if (!tasks) return;
+  n = uxTaskGetSystemState(tasks, n, nullptr);
+  std::string stacks;  // a line of the log holds some 8 tasks
+  for (UBaseType_t i = 0; i < n; ++i) {
+    char one[40];
+    snprintf(one, sizeof(one), " %s=%u", tasks[i].pcTaskName[0] ? tasks[i].pcTaskName : "?",
+             (unsigned)tasks[i].usStackHighWaterMark);
+    stacks += one;
+    if (stacks.size() > 130 || i == n - 1) {
+      LOG("stack left:%s", stacks.c_str());
+      stacks.clear();
+    }
+  }
+  free(tasks);
 }

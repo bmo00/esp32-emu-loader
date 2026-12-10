@@ -21,3 +21,9 @@ add_custom_command(OUTPUT ${page_gz}
 add_custom_target(page_gz DEPENDS ${page_gz})
 add_dependencies(${COMPONENT_LIB} page_gz)
 target_add_binary_data(${COMPONENT_LIB} ${page_gz} BINARY)
+
+# Test build (tools/build_nopsram.sh): the same loader, with the PSRAM chip not found
+if(LOADER_TEST_NO_PSRAM)
+  target_sources(${COMPONENT_LIB} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../tools/test_nopsram.c")
+  target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=esp_spiram_init")
+endif()

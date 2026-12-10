@@ -273,6 +273,6 @@ void zxStart(fabgl::Keyboard * keyboard, ZxKind k) {
   stopping = false;
   stopped = false;
   zxSetup(k);
-  if (k == ZX_MCP23017) zxMcpFound();  // directions and pull-ups
-  xTaskCreatePinnedToCore(task, "zxkeyb", 3072, nullptr, 5, nullptr, 1);
+  if (k == ZX_MCP23017) zxMcpFound();                                     // directions and pull-ups
+  xTaskCreatePinnedToCore(task, "zxkeyb", 2304, nullptr, 5, nullptr, 1);  // it uses 1.3 KB (logMemory)
 }

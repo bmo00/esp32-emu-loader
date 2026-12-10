@@ -4,6 +4,6 @@
     "bin": 1600000,
     "dram": 57000,
     "iram": 108500,
-    "net_given_back": 16000
+    "net_given_back": 15000
   }
 }

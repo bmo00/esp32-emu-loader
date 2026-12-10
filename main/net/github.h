@@ -33,5 +33,13 @@ bool httpsGet(std::string const & url, const char * accept,
 bool githubReleases(std::string const & repo, int count, std::vector<Release> & out, HttpsStats & stats,
                     std::string & error);
 
+// The memory of TLS, before the first connection (once, when the WiFi mode starts): PSRAM where there
+// is one; without it, its input buffer is kept now, in one piece, before the rest of the WiFi mode
+// uses the memory
+void githubReserve();
+
+// Stack of a task that makes HTTPS requests (the TLS handshake)
+static constexpr uint32_t TLS_STACK = 10240;  // 5.9 KB used in a search of versions (logMemory)
+
 // Runs job in a task with a stack big enough for TLS and waits for it
 void runWithTlsStack(std::function<void()> const & job);

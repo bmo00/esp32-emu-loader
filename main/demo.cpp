@@ -48,14 +48,7 @@ static const char * const SCROLL[LANG_COUNT] = {
   "LA COMMUNAUTÉ RETROESPMACHINE ... WWW.RETROESPMACHINE.COM ... UNE TOUCHE POUR REVENIR ...",
 };
 
-// 64 entry loop through the RGB222 cube, for plasma and colour cycling
-static uint8_t RAINBOW[64];
-static uint8_t SINE[256];  // 0..255
-
-static void tables() {
-  static bool done = false;
-  if (done) return;
-  done = true;
+void Demo::tables() {
   for (int i = 0; i < 256; ++i) SINE[i] = (uint8_t)(127.5f + 127.5f * sinf(i * 6.2831853f / 256));
   // hue wheel: six ramps of the two dominant channels, plus a dark dip for depth
   static const uint8_t KEYS[][3] = { { 3, 0, 0 }, { 3, 2, 0 }, { 3, 3, 0 }, { 1, 3, 0 }, { 0, 3, 1 },
