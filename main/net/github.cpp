@@ -185,7 +185,6 @@ struct Job {
 static void jobTask(void * arg) {
   Job * j = (Job *)arg;
   (*j->work)();
-  LOG("github: %u bytes of stack left", (unsigned)uxTaskGetStackHighWaterMark(nullptr));
   xSemaphoreGive(j->done);
   vTaskDelete(nullptr);
 }

@@ -23,11 +23,11 @@ const VERSIONS = [
     sha256: crypto.createHash('sha256').update(image).digest('hex'),
   },
   {
-    version: '1.0.0',
-    tag: 'v1.0.0',
+    version: '1.1.0',
+    tag: 'v1.1.0',
     prerelease: false,
-    date: '2026-12-10',
-    file: 'firmware/v1.0.0/loader-full-1.0.0.bin',
+    date: '2026-12-11',
+    file: 'firmware/v1.1.0/loader-full-1.1.0.bin',
     size: image.length,
     sha256: crypto.createHash('sha256').update(image).digest('hex'),
   },
@@ -72,7 +72,7 @@ server.listen(0, async () => {
       [...document.querySelectorAll('#version option')].some(o => o.value.startsWith('v')),
     );
     const stable = await page.$$eval('#version option', o => o.map(x => x.value));
-    check(stable.length === 1 && stable[0] === 'v1.0.0', `${lang}: only the release by default`);
+    check(stable.length === 1 && stable[0] === 'v1.1.0', `${lang}: only the release by default`);
     await page.check('#tests');
     const all = await page.$$eval('#version option', o => o.map(x => x.value));
     check(all.length === 2 && all[0] === 'v1.1.0-beta1', `${lang}: test versions with the checkbox, newest first`);
@@ -90,7 +90,7 @@ server.listen(0, async () => {
     const serial = await page.evaluate(() => 'serial' in navigator);
     check((await page.isDisabled('#connect')) === !serial, `${lang}: Connect once the card is out`);
     const notes = await page.getAttribute('#notes a', 'href');
-    check(notes && notes.endsWith('/releases/tag/v1.0.0'), `${lang}: link to the notes`);
+    check(notes && notes.endsWith('/releases/tag/v1.1.0'), `${lang}: link to the notes`);
     for (const n of [0, 63, 64, 1000, 65537]) {
       const data = crypto.randomBytes(n);
       const got = await page.evaluate(d => window.md5hex(new Uint8Array(d)), [...data]);

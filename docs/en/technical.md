@@ -83,7 +83,7 @@ flowchart TD
   start(["Start of the chip"]) --> v{"Flash at 1.8 V and a 3.3 V part?"}
   v -- yes --> fix["Set 3.3 V (RTC registers)"] --> m
   v -- no --> m{"Mark in RTC memory"}
-  m -- "loader asked for the menu" --> L["loader partition"]
+  m -- "the loader asked for the menu, or it was running" --> L["loader partition"]
   m -- "new loader being installed" --> c{"More than 3 starts?"}
   c -- yes --> L
   c -- no --> E["esp0: the new loader, step 2"]
@@ -91,6 +91,10 @@ flowchart TD
   p -- yes --> L
   p -- "no: a restart of the emulator" --> O["otadata: the emulator in esp0"]
 ```
+
+The loader keeps its mark while the menu or the WiFi mode run, so a fault there (a crash, a watchdog)
+starts the loader again, which writes in its log why it started and where the fault was
+(`main/fault.c`); it clears the mark before it starts an emulator.
 
 ### Layouts of the official images
 Each official image carries its own partition table at 0x8000; the loader only flashes its program
