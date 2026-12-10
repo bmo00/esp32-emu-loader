@@ -209,8 +209,9 @@ static esp_err_t list(httpd_req_t * r) {
   cardLock();
   cardCheck();
   std::vector<FileInfo> files = listFirmwares(emu);
-  // the catalogue of the menu, with the fingerprints it cached
-  std::vector<Emulator> catalog = scanCatalog();
+  // the catalogue of the menu, with the fingerprints it cached: of that emulator alone (the whole card
+  // took 3.5 s for each list of the page)
+  std::vector<Emulator> catalog = scanCatalog(emu);
   loadFingerprints(catalog);
   std::string loaded = loadedId();
   cardUnlock();
@@ -916,7 +917,7 @@ static esp_err_t bootRequest(httpd_req_t * r) {
   if (path.empty()) return error(r, "400 Bad Request", "path");
   std::lock_guard<std::recursive_mutex> g(card);
   cardCheck();
-  std::vector<Emulator> catalog = scanCatalog();
+  std::vector<Emulator> catalog = scanCatalog(rel.substr(0, rel.find('/')));  // its emulator alone
   loadFingerprints(catalog);
   Version const * found = nullptr;
   for (auto const & e : catalog)

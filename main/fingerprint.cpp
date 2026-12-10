@@ -119,23 +119,51 @@ static constexpr int MARKS_VERSION = 7;
 void loadFingerprints(std::vector<Emulator> & list) {
   FILE * f = fopen(CACHE, "rb");
   if (!f) return;
+  // Each version once: its key in the cache and the size and time of its file (one file for every
+  // entry of a zip). Asked for at each line of the cache, with some 200 lines and 60 versions, they
+  // were most of the time the card took to be read (1.7 s of 2.6 for the list of the web page).
+  struct Ref {
+    Version * version;
+    std::string key;
+    unsigned long size, mtime;
+  };
+  std::vector<Ref> refs;
+  std::string file;
+  unsigned long fileSize = 0, fileTime = 0;
+  bool there = false;
+  for (auto & m : list)
+    for (auto & v : m.versions) {
+      if (v.path != file) {
+        file = v.path;
+        there = stamp(file, fileSize, fileTime);
+      }
+      if (there) refs.push_back({ &v, v.key(), fileSize, fileTime });
+    }
+  setvbuf(f, nullptr, _IOFBF, 4096);  // whole sectors of the card, not the 128 bytes of the default
   char line[400];
   while (fgets(line, sizeof(line), f)) {
-    unsigned long size, mtime;
-    char hex[65];
-    int used = 0, features = 0;
-    if (sscanf(line, "%lu %lu %64s %d %n", &size, &mtime, hex, &features, &used) != 4 || !used) continue;
-    std::string path = line + used;
-    while (!path.empty() && (path.back() == '\n' || path.back() == '\r')) path.pop_back();
+    // "<size> <mtime> <sha256> <features> <path>", read by hand: sscanf took a millisecond a line
+    char *p = line, *end;
+    unsigned long size = strtoul(p, &end, 10);
+    if (end == p || *end != ' ') continue;
+    unsigned long mtime = strtoul(p = end + 1, &end, 10);
+    if (end == p || *end != ' ') continue;
+    const char * hex = end + 1;
+    if (strlen(hex) < 66 || hex[64] != ' ') continue;
+    int features = (int)strtol(p = (char *)hex + 65, &end, 10);
+    if (end == p || *end != ' ') continue;
+    char * path = end + 1;
+    size_t length = strlen(path);
+    while (length && (path[length - 1] == '\n' || path[length - 1] == '\r')) path[--length] = 0;
     uint8_t sha[32];
-    if (!fromHex(hex, sha)) continue;
-    for (auto & m : list)
-      for (auto & v : m.versions) {
-        unsigned long s, t;
-        if (v.key() == path && stamp(v.path, s, t) && s == size && t == mtime) {
-          if (!classify(v, sha)) v.features = features >> 8 == MARKS_VERSION ? features & 0xFF : -1;
-        }
-      }
+    bool parsed = false;
+    for (auto & r : refs) {
+      if (r.size != size || r.mtime != mtime || r.key.size() != length || r.key != path) continue;
+      if (!parsed && !fromHex(hex, sha)) break;
+      parsed = true;
+      Version & v = *r.version;
+      if (!classify(v, sha)) v.features = features >> 8 == MARKS_VERSION ? features & 0xFF : -1;
+    }
   }
   fclose(f);
   for (auto & m : list) sortByDate(m.versions);  // as published, now that the dates are known
