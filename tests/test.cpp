@@ -208,6 +208,21 @@ static void testConfig() {
   d.load();
   CHECK(d.autoboot == 8 && d.video == V_CRT384 && !d.videoAuto && d.lang == LANG_ES && d.log);
 
+  // saved line by line: lines longer than the piece read at a time, and a last one without its end
+  {
+    std::string longLine = "; " + std::string(300, 'x');
+    write(SD_ROOT "/loader.ini", longLine + "\nautoboot=8\n; untouched =\nlanguage=es");
+    Config s;
+    s.load();
+    s.autoboot = 5;
+    CHECK(s.save());
+    std::string saved = read(SD_ROOT "/loader.ini");
+    CHECK(saved.compare(0, longLine.size() + 1, longLine + "\n") == 0);
+    CHECK(saved.find("\nautoboot=5\n; untouched =\nlanguage=es\n") != std::string::npos);
+    CHECK(!exists(SD_ROOT "/loader.tmp"));
+    write(SD_ROOT "/loader.ini",
+          "; my note\r\n[loader]\r\n autoboot = 8 ; slow TV\r\nVIDEO=CRT384\r\nlanguage=es\r\nlog=1\r\n");
+  }
   d.videoTry = VIDEO_VGA;
   CHECK(d.save());
   Config e;

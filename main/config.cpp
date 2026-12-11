@@ -252,31 +252,45 @@ bool Config::save() const {
                                 updateCheck ? "1" : "0" };
   bool done[KEYS] = {};
 
-  std::string text = readAll(INI), out, key, value;
-  for (size_t p = 0; p < text.size();) {
-    size_t e = text.find('\n', p);
-    if (e == std::string::npos) e = text.size();
-    std::string line = text.substr(p, e - p);
-    p = e + 1;
+  // line by line from loader.ini to loader.tmp: a copy of the whole file (13 KB, and more while it
+  // grows) did not fit next to Bluetooth on a board without PSRAM, and the loader stopped there
+  FILE * f = fopen(TMP, "wb");
+  if (!f) return false;
+  FILE * in = fopen(INI, "rb");
+  bool ok = true;
+  std::string line, key, value;
+  auto put = [&](std::string const & text) { ok = ok && fwrite(text.data(), 1, text.size(), f) == text.size(); };
+  auto copy = [&]() {
     int found = -1;
     if (parse(line, key, value))
       for (int i = 0; i < KEYS; ++i)
         if (key == keys[i]) found = i;
     if (found < 0)
-      out += line + "\n";
+      put(line + "\n");
     else if (!done[found]) {
       done[found] = true;
-      if (values[found]) out += std::string(keys[found]) + "=" + values[found] + "\n";
+      if (values[found]) put(std::string(keys[found]) + "=" + values[found] + "\n");
     }
+    line.clear();
+  };
+  if (in) {
+    char b[128];
+    while (fgets(b, sizeof(b), in)) {
+      size_t n = strlen(b);
+      bool end = n && b[n - 1] == '\n';
+      line.append(b, end ? n - 1 : n);
+      if (end) copy();
+    }
+    if (!line.empty()) copy();
+    fclose(in);
   }
   for (int i = 0; i < KEYS; ++i)
-    if (!done[i] && values[i]) out += std::string(keys[i]) + "=" + values[i] + "\n";
-
-  FILE * f = fopen(TMP, "wb");
-  if (!f) return false;
-  bool ok = fwrite(out.data(), 1, out.size(), f) == out.size();
+    if (!done[i] && values[i]) put(std::string(keys[i]) + "=" + values[i] + "\n");
   ok = (fclose(f) == 0) && ok;
-  if (!ok) return false;
+  if (!ok) {
+    remove(TMP);
+    return false;
+  }
   remove(INI);
   return rename(TMP, INI) == 0;
 }
