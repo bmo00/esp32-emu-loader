@@ -108,6 +108,7 @@ void videoCompositeSync(bool on) { compositeSync = on; }  // the picture on the 
 // (those of vga.begin()) driven low: a black screen until the next app starts its picture.
 void videoStop() {
   if (!running) return;
+  captureEnd();  // it draws on the picture: a restart in the middle of a screenshot stopped the loader
   running->end();
   running = nullptr;
   for (gpio_num_t pin :

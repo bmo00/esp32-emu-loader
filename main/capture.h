@@ -12,3 +12,5 @@ void captureColumns(int first, int count);
 // Around the card access, for the WiFi mode (it shares the card with its web server)
 void captureLock(std::function<void()> lock, std::function<void()> unlock);
 void captureRequest();  // from any task; one at a time
+// Waits for a screenshot being taken to end, and takes no more: before the picture stops (a restart)
+void captureEnd();
