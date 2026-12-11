@@ -529,37 +529,60 @@ static void syncEasterEgg(Version const & version) {
   syncU8(version, "egg", 1, emulatorHasEasterEgg(emulatorKey(version.id).c_str(), version.shown()));
 }
 
-// Writes the string setting `key` = value of an emulator, as syncU8 does with a number
-static void syncStr(Version const & version, const char * key, const char * value, bool known) {
+// The start message of the emulators (logo, Patreon link and a countdown of some seconds), shown until
+// it is seen once: StartMsg off. ESPectrum has it from 1.2, CPCESP and MSPX in all their versions. Each
+// version keeps it its own way: ESPectrum 1.2 to 1.5.pr3 as the text "true"/"false" (in "storage" up
+// to 1.4, in "espectrum" from 1.5), 1.5 as a number. Where between 1.5.pr4 and 1.5 that changed is not
+// known, nor the type of CPCESP and MSPX: the type is the one the emulator wrote (it writes all its
+// settings at its first start), and only one is left. With none written yet, ESPectrum by its version;
+// CPCESP and MSPX are left until they have written theirs.
+static void syncStartMsg(Version const & version) {
   std::string emulator = emulatorKey(version.id);
+  bool espectrum = emulator == "espectrum";
+  if (espectrum && versionBefore(version.shown(), "1.2")) return;
   const char * space = videoSpace(emulator, version.shown());
   if (!space || nvs_flash_init_partition("nvs") != ESP_OK) return;
+  int texts = 0, numbers = 0;
+  bool off = true;  // what is written already says off
+  for (nvs_iterator_t it = nvs_entry_find("nvs", space, NVS_TYPE_ANY); it; it = nvs_entry_next(it)) {
+    nvs_entry_info_t info;
+    nvs_entry_info(it, &info);
+    if (strcmp(info.key, "StartMsg") != 0) continue;
+    if (info.type == NVS_TYPE_STR) ++texts;
+    if (info.type == NVS_TYPE_U8) ++numbers;
+  }
+  bool text;
+  if (texts && !numbers)
+    text = true;
+  else if (numbers && !texts)
+    text = false;
+  else if (espectrum)  // none written, or both (as earlier loaders left 1.5.pr3)
+    text = versionBefore(version.shown(), "1.5.pr4");
+  else {
+    nvs_flash_deinit_partition("nvs");
+    return;
+  }
   nvs_handle_t h;
   if (nvs_open_from_partition("nvs", space, NVS_READWRITE, &h) == ESP_OK) {
-    char old[16] = "";
-    size_t len = sizeof(old);
-    esp_err_t r = nvs_get_str(h, key, old, &len);
-    if (r == ESP_OK ? strcmp(old, value) != 0 : r == ESP_ERR_NVS_NOT_FOUND && known) {
-      esp_err_t e = nvs_set_str(h, key, value);
+    if (texts + numbers == 1) {
+      char value[8] = "";
+      size_t len = sizeof(value);
+      uint8_t number = 1;
+      off = text ? nvs_get_str(h, "StartMsg", value, &len) == ESP_OK && strcmp(value, "false") == 0
+                 : nvs_get_u8(h, "StartMsg", &number) == ESP_OK && number == 0;
+    } else
+      off = false;
+    if (!off) {
+      // every copy goes (nvs_erase_key takes one of any type each time), then the one of its type
+      for (int i = 0; i < 8 && nvs_erase_key(h, "StartMsg") == ESP_OK; ++i) continue;
+      esp_err_t e = text ? nvs_set_str(h, "StartMsg", "false") : nvs_set_u8(h, "StartMsg", 0);
       if (e == ESP_OK) e = nvs_commit(h);
-      LOG("%s %s: %s -> %s, %s", emulator.c_str(), key, r == ESP_OK ? old : "-", value, errName(e).c_str());
+      LOG("%s StartMsg: %d as text and %d as number before, now %s, %s", emulator.c_str(), texts, numbers,
+          text ? "\"false\"" : "0", errName(e).c_str());
     }
     nvs_close(h);
   }
   nvs_flash_deinit_partition("nvs");
-}
-
-// The start message of ESPectrum (logo, Patreon link and a countdown of some seconds), shown until it
-// is seen once: StartMsg off. 1.5 keeps it as a number in its namespace "espectrum"; 1.2 to 1.4 as the
-// text "true"/"false" in "storage" (written there from 1.2 on, or wherever the key is already)
-static void syncStartMsg(Version const & version) {
-  if (emulatorKey(version.id) != "espectrum") return;
-  const char * space = videoSpace("espectrum", version.shown());
-  if (!space) return;
-  if (strcmp(space, "espectrum") == 0)
-    syncU8(version, "StartMsg", 0, true);
-  else
-    syncStr(version, "StartMsg", "false", !versionBefore(version.shown(), "1.2"));
 }
 
 // csync: the sync of the emulator in its CRT modes, both pulses on the HSync pin (SCART)
