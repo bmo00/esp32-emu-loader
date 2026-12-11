@@ -828,6 +828,51 @@ function networks(s, list, sel, current) {
   foot(s, { keyboard: true });
 }
 
+// NetUi::input: a line of text and the keyboard on the screen under it (osk.h, NetUi::drawOsk)
+const OSK_PAGES = [
+  ['1234567890', 'qwertyuiop', 'asdfghjkl-', 'zxcvbnm._@'],
+  ['1234567890', 'QWERTYUIOP', 'ASDFGHJKL-', 'ZXCVBNM._@'],
+  ['!"#$%&\'()*', '+,/:;<=>?[', '\\]^`{|}~-_', '1234567890'],
+];
+function textInput(s, { title, value, secret = false, shown = !secret, page = 0, row = 0, col = 0, pad = true }) {
+  s.fill(0, 0, 320, 240, BLACK);
+  s.centered(160, 8, title, AMBER, title.length > 38);
+  const v = shown ? value : '*'.repeat(value.length);
+  s.box(10, 26, 300, 22, BLACK, CYAN, 2);
+  s.text(16, 31, v.slice(-35) + '_', WHITE);
+  const X = 20,
+    Y = 56,
+    W = 28,
+    H = 20;
+  for (let r = 0; r < 4; r++)
+    for (let c = 0; c < 10; c++) {
+      const x = X + c * W,
+        y = Y + r * H,
+        on = row === r && col === c;
+      s.box(x, y, W - 2, H - 2, on ? DARK : BLACK, on ? CYAN : DIM);
+      s.text(x + (W - 2 - 8) / 2, y + 3, OSK_PAGES[page][r][c], on ? WHITE : GREY);
+    }
+  const first = [0, 2, 4, 7, 8, 9, 10],
+    labels = [
+      page === 1 ? 'abc' : 'ABC',
+      page === 2 ? 'abc' : '#+=',
+      s.tr('N_OSK_SPACE'),
+      '<-',
+      shown ? '***' : 'abc',
+      'OK',
+    ];
+  labels.forEach((label, key) => {
+    const x = X + first[key] * W,
+      w = (first[key + 1] - first[key]) * W - 2,
+      on = row === 4 && col === key;
+    s.box(x, Y + 4 * H, w, H - 2, on ? DARK : BLACK, on ? CYAN : key === 5 ? GREEN : DIM);
+    s.centered(x + Math.floor(w / 2), Y + 4 * H + 5, label, on ? WHITE : key === 5 ? GREEN : CYAN, true);
+  });
+  s.centered(160, 164, s.tr(pad ? 'N_OSK_HELP' : 'N_INPUT_HELP'), GREY, true);
+  if (!pad) s.centered(160, 178, s.tr('N_LAYOUT').replace('%s', 'US'), GREY, true);
+  foot(s, { keyboard: !pad, pads: pad ? 1 : 0 });
+}
+
 // a step of the swap with its detail line and progress (Ui::step, Ui::progress)
 function step(s, title, detail, percent) {
   panel(s);
@@ -1126,6 +1171,36 @@ const shots = [
       menu(s, { sel: 1, ver: index(1, '0.90.pr9'), loaded: 'espectrum-1.4.11' });
       step(s, 'S_FLASHING', 'CPCESP.0.90.pr4, desde all.zip', 47);
     },
+  ],
+  [
+    'readme-osk',
+    'en',
+    s =>
+      textInput(s, {
+        title: s.tr('N_PASS_PROMPT').replace('%s', 'Home'),
+        value: 'my-wifi',
+        secret: true,
+        row: 2,
+        col: 4,
+      }),
+  ],
+  [
+    'osk-es',
+    'es',
+    s =>
+      textInput(s, {
+        title: s.tr('N_PASS_PROMPT').replace('%s', 'Pacman_v11'),
+        value: 'Contra#2026',
+        shown: true,
+        page: 2,
+        row: 4,
+        col: 5,
+      }),
+  ],
+  [
+    'osk-es-keyboard',
+    'es',
+    s => textInput(s, { title: s.tr('N_NAME_PROMPT'), value: 'Pacman_v', pad: false, row: 1, col: 3 }),
   ],
   [
     'readme-wifi',

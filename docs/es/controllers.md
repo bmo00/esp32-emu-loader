@@ -24,7 +24,8 @@ iris) y Bluetooth (marco azul, mientras hay uno conectado).
 | Z | CAPTURE | captura de pantalla |
 
 Mientras lo último usado sea un joystick o un mando, los textos de las pantallas nombran sus
-botones (A, B, START, MODE) en vez de las teclas, y la ayuda (F1) añade una columna con ellos.
+botones (A, B, START, MODE) en vez de las teclas, y la ayuda (F1) añade una columna con ellos. En el modo WiFi,
+el nombre y la contraseña de una red se escriben con ellos en un teclado en pantalla ([WiFi](wifi.md#red)).
 
 ## Teclado ZX Spectrum
 El teclado integrado de las placas ESPectrum y ESPectrum+. Funciona a la vez que un teclado PS/2 en

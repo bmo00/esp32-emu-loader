@@ -24,7 +24,8 @@ rainbow) and Bluetooth (blue frame, while one is connected).
 | Z | CAPTURE | screenshot |
 
 While a joystick or pad is the last thing used, the texts of the screens name its buttons (A, B,
-START, MODE) instead of the keys, and the help (F1) adds a column with them.
+START, MODE) instead of the keys, and the help (F1) adds a column with them. In the WiFi mode, the name and
+the password of a network are written with them on a keyboard on the screen ([WiFi](wifi.md#network)).
 
 ## ZX Spectrum keyboard
 The membrane of ESPectrum and ESPectrum+ boards. It works at the same time as a PS/2 keyboard on

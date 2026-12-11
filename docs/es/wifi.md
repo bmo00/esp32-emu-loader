@@ -144,6 +144,12 @@ La primera vez, y con **N**, la placa muestra las redes que hay alrededor:
 
 - **Una red**: Enter, y luego su contraseña (Tab la muestra u oculta, F2 cambia la distribución del
   teclado).
+  Sin teclado se escribe con un joystick o un mando en el teclado de la pantalla: la cruceta se mueve
+  por él, A escribe el carácter (o hace la tecla: `ABC` mayúsculas, `#+=` símbolos, el espacio, `<-`
+  borrar, `***` mostrar u ocultar, `OK`), B borra el último (sin nada escrito, vuelve atrás), START
+  acepta y MODE muestra u oculta la contraseña. Las flechas de un teclado también se mueven por él.
+
+  <img src="../images/osk.png" width="480" alt="Teclado en pantalla">
 - **Otra red (oculta)**: para redes ocultas; también se escribe el nombre.
 - **Red propia (punto de acceso)**: para sitios sin WiFi. La placa crea `esp32loader-XXXX`, muestra
   su contraseña, y la página está en `http://192.168.4.1`.

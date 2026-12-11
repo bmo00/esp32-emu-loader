@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "net_i18n.h"
+#include "osk.h"
 #include "screen.h"
 #include "updates.h"
 #include "web.h"
@@ -44,8 +45,11 @@ public:
   void searching(std::vector<ScanStep> const & steps, bool full);
   // List of networks: index of the chosen one, CHOOSE_HIDDEN, CHOOSE_OWN, CHOOSE_SCAN or -1 (ESC)
   int chooseNetwork(std::vector<Network> const & list, std::string const & current);
-  // One line of text, typed with the keyboard layout chosen with F2 (it may change here)
+  // One line of text, typed with the keyboard layout chosen with F2 (it may change here), or written with
+  // a joystick on the keyboard of the screen (osk.h)
   bool input(std::string const & title, std::string & value, size_t maxLength, bool secret, int & keyboard);
+  void drawOsk(Osk const & k, bool shown);
+  void drawOskPlace(Osk const & k, int row, int col, bool shown);
   enum { CHOOSE_HIDDEN = 1000, CHOOSE_OWN, CHOOSE_SCAN };
 
 private:
