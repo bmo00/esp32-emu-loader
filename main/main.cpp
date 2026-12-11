@@ -38,10 +38,8 @@ static constexpr int BOOT_KEYS_MS = 1500;       // how long the keys held at pow
 static constexpr int SCAN_VIDEO = -2;           // bootKeys(): V alone, look for a mode
 static constexpr int SCROLL_STEP_MS = 20;       // the computers scrolling on the selected card
 static constexpr int STATS_MS = 500;            // the diagnosis panel (X) is updated twice a second
-static constexpr int PORT_LOG_MS = 5000;        // how often the activity of the PS/2 ports is logged
 static constexpr int ARROW_LIT_MS = 150;        // an arrow of the version box lit after a key
 static constexpr int MAX_WAIT_MS = 5000;        // longest wait for a key in the menu loop
-static constexpr int KEYS_LOGGED = 12;          // the first keys are logged, to check keyboards
 static constexpr int BOOT_ERROR_MS = 10000;     // a failure of a boot asked by the web page stays on screen
 static constexpr int RADIO_RESTART_MS = 20000;  // after a failed boot that stopped Bluetooth
 
@@ -546,23 +544,7 @@ static void bootSelected(MenuState & m, FingerprintWorker & fingerprints) {
 
 // What changes by itself while the menu waits for keys, logged and shown at the foot of the menu.
 struct Watch {
-  int64_t portLogAt = 0;  // next log of the PS/2 ports
-  int portKeys[2] = { -1, -1 };
   int btRevision = -1, btState = -1;
-  int keysLogged = 0;
-
-  // What reached each PS/2 port, even when no key gets to the menu (diagnosis of adapters).
-  void ports() {
-    if (nowMs() < portLogAt) return;
-    portLogAt = nowMs() + PORT_LOG_MS;
-    for (int p = 0; p < 2; ++p) {
-      int keys, pads, last;
-      inputActivity(p, keys, pads, last);
-      if (keys == portKeys[p]) continue;
-      portKeys[p] = keys;
-      LOG("PS/2 port %d: %d keys since start-up, %d from a joystick, last %d", p, keys, pads, last);
-    }
-  }
 
   // Bluetooth pads connected or paired: logged, and the mark at the foot of the menu.
   void bluetooth(MenuState const & m) {
@@ -606,12 +588,6 @@ struct Watch {
     if (inputKeyboard() && !ui.keyboard) LOG("PS/2 keyboard found");
     ui.keyboard = inputKeyboard();
     m.draw();
-  }
-
-  void key(fabgl::VirtualKey k, bool down) {
-    if (k == fabgl::VK_NONE || keysLogged >= KEYS_LOGGED) return;
-    ++keysLogged;
-    LOG("key %d %s", (int)k, down ? "down" : "up");
   }
 };
 
@@ -777,7 +753,6 @@ static void runMenu(MenuState & m) {
   int64_t deadline = nowMs() + m.countdown * 1000;
   FingerprintWorker fingerprints;
   Watch watch;
-  watch.portLogAt = nowMs() + PORT_LOG_MS;
   int64_t arrowUntil = 0;     // an arrow of the version box is lit until then
   int64_t lastKey = nowMs();  // for the screen saver
   int64_t scrollAt = nowMs();
@@ -800,7 +775,6 @@ static void runMenu(MenuState & m) {
       ui.scrollModels();
       scrollAt = nowMs() + SCROLL_STEP_MS;
     }
-    watch.ports();
     watch.bluetooth(m);
     if (arrowUntil && nowMs() >= arrowUntil) {
       arrowUntil = 0;
@@ -826,7 +800,6 @@ static void runMenu(MenuState & m) {
       }
     }
     watch.inputs(m);
-    watch.key(k, down);
     if (ui.statsShown && nowMs() >= statsAt) {
       ui.statsPanel();
       statsAt = nowMs() + STATS_MS;
