@@ -844,6 +844,12 @@
             <p class="hint" id="t_syshint"></p>
             <button class="btn" id="sysbtn"></button><input type="file" id="syspick" accept=".bin" hidden />
           </div>
+          <div class="box">
+            <div id="t_known"></div>
+            <p class="hint" id="knowninfo"></p>
+            <button class="btn" id="knownbtn"></button><button class="btn" id="knownbuiltin" hidden></button
+            ><input type="file" id="knownpick" accept=".db" hidden />
+          </div>
           <div id="sysstate" class="steps3"></div>
         </div>
       </section>
@@ -1206,6 +1212,44 @@
           'È stata trovata una nuova versione del loader: %1',
           'Une nouvelle version du loader a été trouvée : %1',
         ],
+        known: [
+          'List of known versions (fingerprints)',
+          'Lista de versiones conocidas (huellas)',
+          'Lista de versões conhecidas (impressões)',
+          'Elenco delle versioni note (impronte)',
+          'Liste des versions connues (empreintes)',
+        ],
+        knowninfo: [
+          'Revision %1, %2 images, %3. It is updated with each search of versions; a firmware.db sent here is used if it is newer.',
+          'Revisión %1, %2 imágenes, %3. Se actualiza con cada búsqueda de versiones; un firmware.db enviado aquí se usa si es más nuevo.',
+          'Revisão %1, %2 imagens, %3. Atualiza-se em cada procura de versões; um firmware.db enviado aqui é usado se for mais recente.',
+          'Revisione %1, %2 immagini, %3. Si aggiorna a ogni ricerca di versioni; un firmware.db inviato qui si usa se è più recente.',
+          'Révision %1, %2 images, %3. Elle se met à jour à chaque recherche de versions ; un firmware.db envoyé ici sert s’il est plus récent.',
+        ],
+        knowncard: ['from the card', 'de la tarjeta', 'do cartão', 'dalla scheda SD', 'de la carte'],
+        knownbuilt: [
+          'built into the loader',
+          'la que lleva el loader',
+          'a que traz o loader',
+          'quella del loader',
+          'celle du loader',
+        ],
+        knownuse: [
+          'Use the list of the loader',
+          'Usar la lista del loader',
+          'Usar a lista do loader',
+          'Usa l’elenco del loader',
+          'Utiliser la liste du loader',
+        ],
+        knownok: ['List %1 in use', 'Lista %1 en uso', 'Lista %1 em uso', 'Elenco %1 in uso', 'Liste %1 utilisée'],
+        e_older: [
+          'not newer than the list in use',
+          'no es más nueva que la lista en uso',
+          'não é mais recente do que a lista em uso',
+          'non è più recente dell’elenco in uso',
+          'pas plus récente que la liste utilisée',
+        ],
+        vlist: ['Fingerprints', 'Huellas', 'Impressões', 'Impronte', 'Empreintes'],
         fromfile: [
           'Update from a file',
           'Actualizar desde un fichero',
@@ -1390,6 +1434,13 @@
           'Incluir versões de teste (do loader e dos emuladores)',
           'Includi versioni di prova (del loader e degli emulatori)',
           'Inclure les versions de test (du loader et des émulateurs)',
+        ],
+        s_db_update: [
+          'Update the list of known versions (fingerprints) with each search',
+          'Actualizar la lista de versiones conocidas (huellas) con cada búsqueda',
+          'Atualizar a lista de versões conhecidas (impressões) em cada procura',
+          'Aggiornare l’elenco delle versioni note (impronte) a ogni ricerca',
+          'Mettre à jour la liste des versions connues (empreintes) à chaque recherche',
         ],
         s_update_check: [
           'Look for new versions of the emulators too when the WiFi mode starts',
@@ -3067,7 +3118,8 @@
         const table = el('table', null, 'steps');
         for (const s of v.steps) {
           const r = el('tr');
-          r.append(el('td', s.what === 'clock' ? tr('vclock') : titleOf(s.what)), el('td', sourceName(s.repo), 'dim'));
+          const what = s.what === 'clock' ? tr('vclock') : s.what === 'list' ? tr('vlist') : titleOf(s.what);
+          r.append(el('td', what), el('td', sourceName(s.repo), 'dim'));
           const text =
             s.state === 'waiting'
               ? tr('vwaiting')
@@ -3239,6 +3291,47 @@
         steps(1, version, true);
       }
       $('sysbtn').onclick = () => $('syspick').click();
+      // ---- the list of known images: what is in use, and a firmware.db sent by hand
+      async function knownInfo() {
+        try {
+          const k = await api('GET', '/api/known');
+          $('knowninfo').textContent = tr('knowninfo', k.revision, k.lines, tr(k.card ? 'knowncard' : 'knownbuilt'));
+          $('knownbuiltin').hidden = !k.card;
+        } catch (e) {
+          $('knowninfo').textContent = '';
+        }
+      }
+      $('knownbtn').onclick = () => $('knownpick').click();
+      $('knownbuiltin').onclick = async () => {
+        try {
+          const k = await api('POST', '/api/known?op=builtin');
+          db = null;
+          toast(tr('knownok', k.revision));
+        } catch (e) {
+          toast(tr('error') + ': ' + e.message, true);
+        }
+        knownInfo();
+      };
+      $('knownpick').onchange = async () => {
+        const f = $('knownpick').files[0];
+        $('knownpick').value = '';
+        if (!f) return;
+        const bytes = new Uint8Array(await f.arrayBuffer());
+        try {
+          const r = await fetch('/api/known?crc=' + hex8(crc32(bytes)), {
+            method: 'POST',
+            body: bytes,
+            signal: AbortSignal.timeout(60000),
+          });
+          const j = await r.json().catch(() => null);
+          if (!r.ok) throw new Error(j && j.error ? (T['e_' + j.error] ? tr('e_' + j.error) : j.error) : r.status);
+          db = null; // what each file is: asked again with the new list
+          toast(tr('knownok', j.revision));
+        } catch (e) {
+          toast(tr('error') + ': ' + e.message, true);
+        }
+        knownInfo();
+      };
       $('logclear').onclick = async () => {
         if (!(await ask(tr('q_logclear'), '', tr('del'), null, true))) return;
         try {
@@ -3273,7 +3366,7 @@
         ],
         ['sec_emulators', [['verify'], ['joystick_sync'], ['reset_button_off'], ['easter_eggs'], ['start_msg_off']]],
         ['sec_bluetooth', [['bluetooth'], ['bluetooth_share']]],
-        ['sec_updates', [['loader_offer'], ['update_check'], ['prereleases']]],
+        ['sec_updates', [['loader_offer'], ['update_check'], ['prereleases'], ['db_update']]],
       ];
       // ---- settings of the emulators (/api/nvs): one source, or the differences between two
       async function nvsSources() {
@@ -3641,6 +3734,7 @@
           statsLive();
         }
         if (loaderPart === 'nvs') nvsSources();
+        if (loaderPart === 'update') knownInfo();
         if (loaderPart !== 'settings') return;
         try {
           settings = await api('GET', '/api/settings');
@@ -3759,6 +3853,9 @@
         $('t_fromfile').textContent = tr('fromfile');
         $('t_syshint').textContent = tr('syshint');
         $('sysbtn').textContent = tr('sysbtn');
+        $('t_known').textContent = tr('known');
+        $('knownbtn').textContent = tr('sysbtn');
+        $('knownbuiltin').textContent = tr('knownuse');
         $('t_setnote').textContent = tr('setnote');
         $('logload').textContent = tr('logload');
         $('logdown').textContent = tr('logdown');

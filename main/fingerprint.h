@@ -1,5 +1,6 @@
 // Firmware fingerprints: SHA-256 of each .bin compared with a database built into the loader
-// (tools/firmware_db.csv), and what each image needs (FEATURE_*, catalog.h), found in its text in
+// (tools/firmware.db), or a newer one on the card (/.loader/firmware.db, from the WiFi mode), and what
+// each image needs (FEATURE_*, catalog.h), found in its text in
 // the same read. The results are cached on the card, and the work is done in small steps while
 // the menu waits for keys. Plain C++, tested on the PC (tests/).
 #pragma once
@@ -11,7 +12,7 @@
 #include "catalog.h"
 #include "sha256.h"
 
-// Where an image is published (the origin column of tools/firmware_db.csv)
+// Where an image is published (the origin column of tools/firmware.db)
 enum Origin { ORIGIN_NONE, ORIGIN_GITHUB, ORIGIN_PATREON, ORIGIN_WEB, ORIGIN_PRIVATE, ORIGIN_COUNT };
 
 struct DbEntry {
@@ -27,6 +28,43 @@ struct DbEntry {
 };
 
 const DbEntry * dbFind(const uint8_t sha[32]);
+
+// The list of known images. Built in, and on the card (DB_CARD) when its revision is newer: the WiFi
+// mode gets it from the web installer (updates.h), or it is sent from the web page.
+#define DB_CARD LOADER_DIR "/firmware.db"
+static constexpr int DB_FORMAT = 1;  // what this loader reads: tools/make_db.py FORMAT
+// What a list file holds: its format and revision, how many lines, and how many the built-in list
+// does not have or has otherwise; error: why it cannot be used
+struct DbFileInfo {
+  int format = 0;
+  uint32_t revision = 0;
+  int lines = 0, differ = 0;
+  std::string error;
+};
+// Reads a list file and checks every line of it; false (and error) if it cannot be used
+bool dbCheckFile(std::string const & path, DbFileInfo & info);
+// Uses the list of the card (path) when it is good and newer than the one in use; true if it is used now.
+// The list used before stays in memory (a few KB), as versions found before point into it.
+bool dbUseFile(std::string const & path, DbFileInfo & info);
+// Back to the list built in (the file of the card is the caller's to delete)
+void dbUseBuiltIn();
+// The list in use: its revision, lines, and whether it is the one of the card
+uint32_t dbRevision();
+uint32_t dbBuiltInRevision();
+int dbLines();
+bool dbFromCard();
+// At start-up: the list of the card if it is newer, and a line of the log about it
+void dbStart();
+// What the web installer says of the list it publishes (firmware.json): format, revision, lines, size,
+// SHA-256 in hex; false if the text is not that
+struct DbRemote {
+  int format = 0;
+  uint32_t revision = 0;
+  int lines = 0;
+  uint32_t size = 0;
+  std::string sha256;
+};
+bool dbRemoteInfo(std::string const & json, DbRemote & out);
 
 // Whether a version suits a board, before its image is on the card (a version found on GitHub or in a
 // web installer): what the database says of that version of the emulator. FIT_UNKNOWN: not in it.

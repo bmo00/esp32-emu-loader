@@ -19,6 +19,7 @@
 #include "emulators.h"
 #include "fault.h"
 #include "files.h"
+#include "fingerprint.h"
 #include "github.h"
 #include "input.h"
 #include "logger.h"
@@ -246,6 +247,7 @@ void networkMain() {
   webSetBoard(boardName(board) ? boardName(board) : "");
   webSetPsram(board.psramKB);
   hostBoard.psramKB = board.psramKB;  // for the versions found: whether each one suits this board
+  dbStart();                          // the list of known images of the card, when newer
   hostBoard.espectrumPlus = board.board == BOARD_ESPECTRUM_PLUS;
   hostBoard.zxBoard = board.zxKeyboard || board.mcpKeyboard;
   webSetConfig(&net->config);
@@ -258,6 +260,13 @@ void networkMain() {
     us.emulatorWeb.push_back(extra ? emulators()[i].web : net->config.emulatorWeb[i]);
   }
   us.prereleases = net->config.updatePrereleases;
+  us.dbUpdate = net->config.dbUpdate;
+  {
+    std::string const & repo = net->config.updateRepo;  // the web installer of the loader publishes the list
+    size_t slash = repo.find('/');
+    if (slash != std::string::npos && slash > 0 && slash + 1 < repo.size())
+      us.listUrl = "https://" + repo.substr(0, slash) + ".github.io/" + repo.substr(slash + 1) + "/";
+  }
   updatesConfigure(us);
   net->ui.lang = net->config.lang;
   net->ui.membrane = board.zxKeyboard || board.mcpKeyboard;

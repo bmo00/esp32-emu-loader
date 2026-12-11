@@ -569,6 +569,7 @@ void Ui::options(Config & c) {
     { HEAD, S_SEC_UPDATES, NONE, nullptr },
     { CHECK, S_OPT_LOADER_OFFER, NONE, &c.loaderOffer },
     { CHECK, S_OPT_UPDATE_CHECK, NONE, &c.updateCheck },
+    { CHECK, S_OPT_DB_UPDATE, NONE, &c.dbUpdate },
     { CHECK, S_OPT_PRERELEASES, NONE, &c.updatePrereleases },
   };
   const int COUNT = sizeof(LINES) / sizeof(LINES[0]), VISIBLE = 13, TOP = 28, STEP = 14;

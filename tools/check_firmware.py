@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Reports whether firmware images can be used by the loader.
 
-For each image it also says what the fingerprint database (firmware_db.csv) knows of it: its version
+For each image it also says what the fingerprint database (firmware.db) knows of it: its version
 and where it is published. Handy for update files (.upg), whose names may not say their version.
 
 Usage: check_firmware.py FILE_OR_FOLDER [...]   (.bin, .upg and .zip; no dependencies)
@@ -16,7 +16,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
-DATABASE = Path(__file__).resolve().parent / "firmware_db.csv"
+DATABASE = Path(__file__).resolve().parent / "firmware.db"
 SLOT_SIZE = 0x1E0000  # the emulator slot of the loader (esp0)
 LOADER_NVS = (0x9000, 0x35000)  # offset and size of the NVS partition of the loader
 PARTITION_TABLE = 0x8000
@@ -64,7 +64,7 @@ def partitions(data: bytes) -> list[Partition]:
 
 
 def load_database() -> dict[str, str]:
-    """Returns "emulator version (origin)" for each SHA-256 of firmware_db.csv."""
+    """Returns "emulator version (origin)" for each SHA-256 of firmware.db."""
     known = {}
     for line in DATABASE.read_text(encoding="utf-8").splitlines():
         if not line.strip() or line.startswith("#"):

@@ -176,6 +176,7 @@ static void applySettings(BoardInfo & board, size_t netFreed) {
   ui.keyboard = inputKeyboard();  // port 0 answered its reset (port 1 may tell later)
   LOG("PS/2 keyboard %s", ui.keyboard ? "found" : "not found yet");
   hostBoard.psramKB = board.psramKB;
+  dbStart();  // the list of known images of the card, when newer than the one built in
   hostBoard.espectrumPlus = board.board == BOARD_ESPECTRUM_PLUS;
   hostBoard.zxBoard = board.zxKeyboard || board.mcpKeyboard;
   LOG("%s", boardSummary(board).c_str());

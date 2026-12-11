@@ -145,6 +145,7 @@ and `debug-<version>.zip` (the ELF and the map file, to decode the addresses of 
 |---|---|
 | `tools/check_firmware.py <files or folders>` | which emulator images (`.bin`, `.upg`, or inside `.zip`) fit the emulator slot, and their version and origin in the fingerprint database |
 | `tools/video_modes.py <files or folders>` | prints the video mode table, size and SHA-256 of each image (`.bin`, or inside `.zip`) |
+| `tools/make_db.py revision` | raises the revision of `tools/firmware.db` after an edit by hand (CI asks for it) |
 | `tools/make_db.py add [--origin github\|patreon\|web\|private] <folders>` | adds images to the fingerprint database, and the `.upg` of every `.bin` of ESPectrum 1.2 or later; `tools/make_db.py` regenerates `main/firmware_db.inc` |
 | `tools/make_ini.py` | makes `main/loader_ini.inc` from `tools/loader.ini.example`: the `loader.ini` the loader creates is that file (the PC tests check they match) |
 | `tools/nvs_dump.py <source> [<other>]` | the settings in an NVS partition (an `nvs.bin` the loader saves, or a whole flash backup), or only what differs between two |

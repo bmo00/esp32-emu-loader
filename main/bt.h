@@ -39,7 +39,7 @@ void bluetoothBegin(bool wanted, const char * emulator, std::string const & load
 void bluetoothShareToEmulator(const char * space, bool slots, bool scanOnBoot, std::string const & id);
 // On a board without PSRAM: nothing is shared, and the Bluetooth of the emulator (BTMode, and its scan
 // on boot) is turned off where the loader turned it on. Every image with Bluetooth needs PSRAM
-// (tools/firmware_db.csv): there it would not start anyway
+// (tools/firmware.db): there it would not start anyway
 void bluetoothOffInEmulator(const char * space);
 // An emulator without them is booted: nothing to take back from it
 void bluetoothShareCleared();

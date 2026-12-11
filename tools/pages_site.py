@@ -6,17 +6,23 @@ draft next to it, and their list in versions.json (version, tag, prerelease, dat
 SHA-256): the browser cannot download the files of the releases themselves, GitHub does not allow it
 from other sites. Uses the GitHub CLI (gh) with GH_TOKEN.
 
+It also holds the list of known images, tools/firmware.db, and firmware.json, which tells the WiFi
+mode of the loader its format, revision, lines, size and SHA-256: the loader gets the list when its
+revision is newer than its own (main/net/updates.cpp).
+
 Usage: pages_site.py --repo OWNER/REPO [--out _site]
 """
 
 import argparse
 import hashlib
 import json
+import re
 import shutil
 import subprocess
 from pathlib import Path
 
 WEB = Path(__file__).resolve().parent.parent / "web"
+LIST = Path(__file__).resolve().parent / "firmware.db"
 MAX_RELEASES = 100
 
 
@@ -34,6 +40,26 @@ def download(repo: str, tag: str, name: str, folder: Path) -> Path | None:
     if subprocess.run(command, check=False).returncode:
         return None
     return folder / name
+
+
+def publish_list(out: Path) -> dict:
+    """Copies the list of known images to `out` with firmware.json, which describes it; returns that."""
+    data = LIST.read_bytes()
+    match = re.match(rb"# esp32-emu-loader firmware\.db format (\d+) revision (\d+)\n", data)
+    if not match:
+        raise SystemExit(f"{LIST}: no header")
+    lines = [line for line in data.decode("utf-8").splitlines()[1:] if line and not line.startswith("#")]
+    info = {
+        "format": int(match.group(1)),
+        "revision": int(match.group(2)),
+        "lines": len(lines),
+        "size": len(data),
+        "sha256": hashlib.sha256(data).hexdigest(),
+    }
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "firmware.db").write_bytes(data)
+    (out / "firmware.json").write_text(json.dumps(info))
+    return info
 
 
 def build(repo: str, out: Path) -> list[dict]:
@@ -64,6 +90,8 @@ def build(repo: str, out: Path) -> list[dict]:
         )
         print(f"{tag}: {name}, {len(data)} bytes")
     (out / "versions.json").write_text(json.dumps(versions, indent=1))
+    info = publish_list(out)
+    print(f"firmware.db: revision {info['revision']}, {info['lines']} lines")
     return versions
 
 

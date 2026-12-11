@@ -5,8 +5,10 @@ what it does to the releases), the size table and its limits, and that the files
 others (the fingerprint table, the default loader.ini) are the ones the tools write now.
 """
 
+import hashlib
 import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -18,6 +20,7 @@ import check_sizes  # noqa: E402  (tools/ is not a package)
 import ci_plan  # noqa: E402
 import make_db  # noqa: E402
 import make_ini  # noqa: E402
+import pages_site  # noqa: E402
 import release_notes  # noqa: E402
 
 CHANGELOG = """# Changelog
@@ -123,6 +126,47 @@ class Plan(unittest.TestCase):
         self.assertIn("x.y.z", errors[0])
 
 
+class KnownImages(unittest.TestCase):
+    """The list of known images: its header, its revision, and what is published with it."""
+
+    HEAD = "# esp32-emu-loader firmware.db format 1 revision {}\n# columns\n"
+    LINE = "{},espectrum,1.4.15,official,github,release,20260301,db9+rstbutton,ok\n".format("a" * 64)
+
+    def test_header(self) -> None:
+        """The first line of the list of the repository says its format and revision."""
+        form, revision = make_db.header(make_db.LIST.read_text(encoding="utf-8"))
+        self.assertEqual(form, make_db.FORMAT)
+        self.assertRegex(str(revision), r"^20\d{8}$")
+
+    def test_next_revision(self) -> None:
+        """Today with 01, or the next one of the same day."""
+        self.assertEqual(make_db.next_revision(2026121101, "20261212"), 2026121201)
+        self.assertEqual(make_db.next_revision(2026121201, "20261212"), 2026121202)
+        self.assertEqual(make_db.next_revision(2026121309, "20261212"), 2026121310)
+
+    def test_revision_checked(self) -> None:
+        """CI: a list that changed needs a newer revision; the same lines, or a first list, need nothing."""
+        old = self.HEAD.format(2026121101) + self.LINE
+        self.assertEqual(ci_plan.list_check("", old), [])
+        self.assertEqual(ci_plan.list_check(old, old), [])
+        self.assertEqual(ci_plan.list_check(old, self.HEAD.format(2026121102) + self.LINE), [])
+        changed = self.LINE.replace("db9+", "psram+db9+")
+        self.assertEqual(len(ci_plan.list_check(old, self.HEAD.format(2026121101) + changed)), 1)
+        self.assertEqual(ci_plan.list_check(old, self.HEAD.format(2026121102) + changed), [])
+        self.assertEqual(len(ci_plan.list_check(old, changed)), 1)
+
+    def test_published(self) -> None:
+        """pages_site.py publishes the list with firmware.json: what the loader checks before using it."""
+        with tempfile.TemporaryDirectory() as folder:
+            info = pages_site.publish_list(Path(folder))
+            data = (Path(folder) / "firmware.db").read_bytes()
+            self.assertEqual(json.loads((Path(folder) / "firmware.json").read_text()), info)
+            self.assertEqual(info["size"], len(data))
+            self.assertEqual(info["sha256"], hashlib.sha256(data).hexdigest())
+            self.assertEqual(info["lines"], len(make_db.read_list()))
+            self.assertEqual(info["revision"], make_db.header(data.decode())[1])
+
+
 class Sizes(unittest.TestCase):
     """The size table and what stops a build."""
 
@@ -191,12 +235,12 @@ class Generated(unittest.TestCase):
             target.write_bytes(before)
 
     def test_fingerprints(self) -> None:
-        """main/firmware_db.inc comes from tools/firmware_db.csv (tools/make_db.py)."""
+        """main/firmware_db.inc comes from tools/firmware.db (tools/make_db.py)."""
         self.unchanged(make_db.INC, make_db.build)
 
     def test_fingerprint_lines(self) -> None:
         """Every image of the list says what it needs and its layout, and no file is there twice."""
-        entries = make_db.read_csv()
+        entries = make_db.read_list()
         self.assertGreater(len(entries), 100)
         self.assertEqual(len({e.c_line().split("}")[0] for e in entries}), len(entries))
 

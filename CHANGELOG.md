@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Added
+
+- **The list of known versions updates itself**: each search of versions of the WiFi mode gets the
+  newer list of fingerprints published with the web installer, so the versions published after the
+  loader are known, with what each one needs. The web page can also send one, and it can be turned off
+  (`db_update`).
+
 ### Changed
 
 - **MSPX and the ZX keyboard**: MSPX does not read the keyboard of ESPectrum and ESPectrum+ boards, and

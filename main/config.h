@@ -52,6 +52,7 @@ struct Config {
   std::vector<EmulatorInfo> extraEmulators;
   bool updatePrereleases = false;  // update_channel=prerelease: also offer prereleases
   bool updateCheck = false;        // look for new versions of everything when the WiFi mode starts (else when asked)
+  bool dbUpdate = true;            // the list of known images with each search of versions (fingerprint.h)
 
   void load();        // creates the file if it does not exist
   bool save() const;  // keeps the comments written by the user

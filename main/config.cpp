@@ -173,6 +173,8 @@ void Config::load() {
         updatePrereleases = strcasecmp(value.c_str(), "prerelease") == 0;
       } else if (key == "update_check") {
         updateCheck = atoi(value.c_str()) != 0;
+      } else if (key == "db_update") {
+        dbUpdate = atoi(value.c_str()) != 0;
       } else if (key == "keyboard") {
         keyboard = value;
       } else if (key == "sd_khz") {
@@ -189,7 +191,7 @@ void Config::load() {
 }
 
 bool Config::save() const {
-  const int KEYS = 27;
+  const int KEYS = 28;
   const char * keys[KEYS] = { "autoboot",
                               "video",
                               "video_try",
@@ -216,7 +218,8 @@ bool Config::save() const {
                               "csync",
                               "start_msg_off",
                               "loader_offer",
-                              "update_check" };
+                              "update_check",
+                              "db_update" };
   char number[12], scan[12], cx[12], cy[12], saver[12];
   snprintf(saver, sizeof(saver), "%d", screensaver);
   snprintf(number, sizeof(number), "%d", autoboot);
@@ -249,7 +252,8 @@ bool Config::save() const {
                                 compositeSync ? "1" : "0",
                                 startMsgOff ? "1" : "0",
                                 loaderOffer ? "1" : "0",
-                                updateCheck ? "1" : "0" };
+                                updateCheck ? "1" : "0",
+                                dbUpdate ? "1" : "0" };
   bool done[KEYS] = {};
 
   // line by line from loader.ini to loader.tmp: a copy of the whole file (13 KB, and more while it
