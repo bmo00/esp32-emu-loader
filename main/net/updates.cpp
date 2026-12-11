@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <ctype.h>
+#include <iterator>
 #include <mutex>
 #include <stdio.h>
 
@@ -64,6 +65,23 @@ ScanResult updatesResult() {
   return result;
 }
 
+void updatesVisit(std::function<void(ScanResult const &)> const & f) {
+  std::lock_guard<std::mutex> g(lock);
+  f(result);
+}
+
+bool updatesOffer(size_t index, Offer & out) {
+  std::lock_guard<std::mutex> g(lock);
+  if (index >= result.offers.size()) return false;
+  out = result.offers[index];
+  return true;
+}
+
+bool updatesPartial() {
+  std::lock_guard<std::mutex> g(lock);
+  return result.partial;
+}
+
 // What the board has: versions running and emulator files on the card (zip entries too)
 static Installed installed() {
   Installed h;
@@ -104,7 +122,12 @@ static bool readManifest(std::string const & url, WebManifest & m, HttpsStats & 
 
 static bool loaderOnlyScan = false;
 
+// Releases read from each repository: fewer without PSRAM, where every offer kept in memory is taken
+// from what TLS needs for the next connection
+static int releasesWanted = 10;
+
 static void scan() {
+  releasesWanted = hostBoard.psramKB == 0 ? 4 : 10;
   ScanResult r;
   r.partial = loaderOnlyScan;
   // a GitHub repository (owner/repo) or the manifest of a web installer (https://...)
@@ -160,7 +183,7 @@ static void scan() {
       bool extra = s.kind > 0 && s.kind <= (int)emulators().size() && emulators()[s.kind - 1].extra;
       WebManifest manifest;
       bool ok = s.web ? readManifest(s.repo, manifest, stats, err)
-                      : githubReleases(s.repo, extra ? EXTRA_RELEASES : 10, releases, stats, err);
+                      : githubReleases(s.repo, extra ? EXTRA_RELEASES : releasesWanted, releases, stats, err);
       if (!ok) {
         setStep(step, STEP_FAILED);
         {
@@ -191,7 +214,7 @@ static void scan() {
         LOG("versions: %s, %d releases, %d files, lowest free %u, internal %u, block %u", s.repo.c_str(),
             (int)releases.size(), (int)o.size(), (unsigned)stats.lowestFree, (unsigned)stats.lowestInternal,
             (unsigned)stats.lowestBlock);
-      r.offers.insert(r.offers.end(), o.begin(), o.end());
+      r.offers.insert(r.offers.end(), std::make_move_iterator(o.begin()), std::make_move_iterator(o.end()));
     }
   }
   // what the database says of each version for this board; nothing of the loader nor of the extra
@@ -208,7 +231,7 @@ static void scan() {
     if (o.state == OFFER_NEW) ++r.fresh;
   std::lock_guard<std::mutex> g(lock);
   r.serial = result.serial + 1;
-  result = r;
+  result = std::move(r);  // not a copy: without PSRAM a second list did not always fit
 }
 
 static void scanTask(void *) {
