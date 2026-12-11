@@ -139,6 +139,12 @@ Four parts:
 The first time, and with **N**, the board lists the networks around:
 
 - **A network**: Enter, then its password (Tab shows or hides it, F2 changes the keyboard layout).
+  Without a keyboard it is written with a joystick or pad on the keyboard of the screen: the D-pad
+  moves over it, A writes the character (or does the key: `ABC` capitals, `#+=` symbols, the space,
+  `<-` delete, `***` show or hide, `OK`), B deletes the last one (with nothing written, it goes
+  back), START accepts and MODE shows or hides the password. The arrows of a keyboard move on it too.
+
+  <img src="../images/osk.png" width="480" alt="Keyboard on the screen">
 - **Other network**: for hidden networks; the name is typed too.
 - **Own network**: for places without WiFi. The board creates `esp32loader-XXXX`, shows its
   password, and the page is at `http://192.168.4.1`.

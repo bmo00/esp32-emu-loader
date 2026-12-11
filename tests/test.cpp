@@ -29,6 +29,7 @@
 #include "menu.h"
 #include "net_i18n.h"
 #include "offers.h"
+#include "osk.h"
 #include "pad.h"
 #include "releases.h"
 #include "sha256.h"
@@ -1303,7 +1304,7 @@ static void testTextWidths() {
     for (int k = 0; k < 4; ++k) {
       for (Str s : { S_OPT_HELP, S_VIDEO_HELP, S_VIDEO_BOOTKEYS, S_H_CLOSE, S_BT_HELP, S_BT_HELP_FORGET })
         fits("help line", l, keyNames(STRINGS[s][l], k & 1, k & 2), 53);
-      for (NStr s : { N_HELP, N_LIST_HELP, N_VERSIONS_HELP, N_INPUT_HELP })
+      for (NStr s : { N_HELP, N_LIST_HELP, N_VERSIONS_HELP, N_INPUT_HELP, N_OSK_HELP })
         fits("network help line", l, keyNames(NSTRINGS[s][l], k & 1, k & 2), 53);
       fits("yes / no", l, keyNames(STRINGS[S_YES_NO][l], k & 1, k & 2), 40);
     }
@@ -1518,6 +1519,67 @@ static void testSortByDate() {
         zx[4].version == "1.4.15" && zx[5].version == "1.4.14");
 }
 
+// The keyboard on the screen of the WiFi mode: every printable character, the cursor, the keys
+static void testOsk() {
+  std::string all;
+  for (int p = 0; p < OSK_PAGES; ++p)
+    for (int r = 0; r < OSK_ROWS; ++r)
+      for (int c = 0; c < OSK_COLS; ++c) {
+        char ch = oskChar(p, r, c);
+        CHECK(ch >= 33 && ch < 127);  // a printable character in every place (the space has its key)
+        all += ch;
+      }
+  for (char ch = 33; ch < 127; ++ch) CHECK(all.find(ch) != std::string::npos);
+  CHECK(oskChar(OSK_LOWER, 1, 0) == 'q' && oskChar(OSK_UPPER, 1, 0) == 'Q' && oskChar(3, 0, 0) == 0);
+  // round at the edges; between the characters and the keys, the place under or over
+  Osk k;
+  oskMove(k, -1, 0);
+  CHECK(k.row == 0 && k.col == 9);
+  oskMove(k, 0, -1);
+  CHECK(k.row == OSK_KEY_ROW && k.col == OSK_OK);
+  oskMove(k, 0, 1);
+  CHECK(k.row == 0 && k.col == 9);
+  k.col = 5;
+  oskMove(k, 0, -1);
+  CHECK(k.row == OSK_KEY_ROW && k.col == OSK_SPACE);
+  oskMove(k, 1, 0);
+  CHECK(k.col == OSK_DELETE);
+  oskMove(k, -2, 0);
+  CHECK(k.col == OSK_SYMBOLS);
+  oskMove(k, 0, -1);
+  CHECK(k.row == 3 && k.col == 2);
+  // what the keys do
+  std::string text;
+  bool shown = false;
+  k = Osk();
+  k.row = 1;  // q
+  CHECK(oskPress(k, text, 3, shown) == OSK_CHANGED && text == "q");
+  k.row = OSK_KEY_ROW;
+  k.col = OSK_SHIFT;
+  CHECK(oskPress(k, text, 3, shown) == OSK_CHANGED && k.page == OSK_UPPER);
+  k.row = 1;
+  k.col = 0;
+  oskPress(k, text, 3, shown);
+  k.row = OSK_KEY_ROW;
+  k.col = OSK_SPACE;
+  oskPress(k, text, 3, shown);
+  CHECK(text == "qQ ");
+  CHECK(oskPress(k, text, 3, shown) == OSK_NOTHING && text == "qQ ");  // no more than its length
+  k.col = OSK_SYMBOLS;
+  oskPress(k, text, 3, shown);
+  CHECK(k.page == OSK_SYMBOL);
+  oskPress(k, text, 3, shown);
+  CHECK(k.page == OSK_LOWER);
+  k.col = OSK_SHOW;
+  CHECK(oskPress(k, text, 3, shown) == OSK_CHANGED && shown);
+  k.col = OSK_DELETE;
+  CHECK(oskPress(k, text, 3, shown) == OSK_CHANGED && text == "qQ");
+  k.col = OSK_OK;
+  CHECK(oskPress(k, text, 3, shown) == OSK_ACCEPT);
+  // back: a character, then out
+  CHECK(oskBack(text) == OSK_CHANGED && oskBack(text) == OSK_CHANGED && text.empty() && oskBack(text) == OSK_CANCEL);
+}
+
 // The last fault, kept on the card for the web page: its file read back, and counted
 static void testFault() {
   std::string path = std::string(SD_ROOT) + "/fault.txt";
@@ -1696,6 +1758,7 @@ int main() {
     { "sdExplorer", testSdExplorer },
     { "hid", testHid },
     { "textWidths", testTextWidths },
+    { "osk", testOsk },
     { "fault", testFault },
     { "dbFile", testDbFile },
   };
