@@ -36,7 +36,7 @@ The column *Changed from* says where else a setting can be changed:
 |---|---|---|---|---|
 | Turn on the DB9 adapter in the emulators | `joystick_sync` | 1 selects the [DB9 adapter](controllers.md#db9-joysticks) in the emulators that have it (ESPectrum, CPCESP 1.0.rc2 on, MSPX 0.1 on) when the loader found one | 1 | O, web |
 | Turn off the reset button (once) | `reset_button_off` | 1: the next emulator booted that has a [hardware reset button setting](emulator-settings.md#what-the-loader-writes-before-booting) gets it off; then back to 0 by itself | 0 | O, web |
-| ESPectrum without its start message | `start_msg_off` | 1: ESPectrum 1.2 on starts without its start message (logo, Patreon link and a countdown of some seconds), as after seeing it once ([`StartMsg`](emulator-settings.md#what-the-loader-writes-before-booting)); 0 leaves it as it is | 0 | O, web |
+| Emulators without their start message | `start_msg_off` | 1: ESPectrum 1.2 on, CPCESP and MSPX start without their start message (logo, Patreon link and a countdown of some seconds), as after seeing it once ([`StartMsg`](emulator-settings.md#what-the-loader-writes-before-booting)); 0 leaves it as it is | 0 | O, web |
 | Second PS/2 port | `ps2_port2` | `auto` listens on it where the board has it free; `off` leaves it alone | `auto` | |
 | Bluetooth | `bluetooth` | 1 starts it in the menu | 1 | B, web |
 | Share the pairings with the emulators | `bluetooth_share` | 1 shares the paired devices with the emulators that have Bluetooth; ESPectrum 1.5 on and MSPX 0.1 also get them in their slots (Joystick 1 and 2, keyboard) and their Bluetooth turned on (`BTMode`) when something is paired | 1 | B, web |

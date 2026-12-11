@@ -37,7 +37,7 @@ fichero.
 |---|---|---|---|---|
 | Activar el adaptador DB9 en emuladores | `joystick_sync` | 1 selecciona el [adaptador DB9](controllers.md#joysticks-db9) en los emuladores que lo tienen (ESPectrum, CPCESP desde la 1.0.rc2, MSPX desde la 0.1) cuando el loader ha encontrado uno | 1 | O, web |
 | Desactivar el botón de reset (una vez) | `reset_button_off` | 1: el siguiente emulador que se arranque y tenga [opción de botón de reset por hardware](emulator-settings.md#qué-escribe-el-loader-antes-de-arrancar) lo deja desactivado; luego vuelve solo a 0 | 0 | O, web |
-| ESPectrum sin mensaje de inicio | `start_msg_off` | 1: ESPectrum desde la 1.2 arranca sin su mensaje de inicio (logo, enlace a Patreon y una cuenta atrás de unos segundos), como después de verlo una vez ([`StartMsg`](emulator-settings.md#qué-escribe-el-loader-antes-de-arrancar)); 0 lo deja como esté | 0 | O, web |
+| Emuladores sin mensaje de inicio | `start_msg_off` | 1: ESPectrum desde la 1.2, CPCESP y MSPX arrancan sin su mensaje de inicio (logo, enlace a Patreon y una cuenta atrás de unos segundos), como después de verlo una vez ([`StartMsg`](emulator-settings.md#qué-escribe-el-loader-antes-de-arrancar)); 0 lo deja como esté | 0 | O, web |
 | Segundo puerto PS/2 | `ps2_port2` | `auto` lo escucha donde la placa lo tiene libre; `off` lo deja en paz | `auto` | |
 | Bluetooth | `bluetooth` | 1 lo enciende en el menú | 1 | B, web |
 | Compartir emparejamientos con emuladores | `bluetooth_share` | 1 comparte los dispositivos emparejados con los emuladores que tienen Bluetooth; ESPectrum desde la 1.5 y MSPX 0.1 además los reciben en sus huecos (Joystick 1 y 2, teclado) y con su Bluetooth activado (`BTMode`) si hay algo emparejado | 1 | B, web |

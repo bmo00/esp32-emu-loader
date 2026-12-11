@@ -138,8 +138,9 @@ joystick_sync=1
 ; Default: 0
 reset_button_off=0
 
-; ESPectrum (1.2 on) starts without its start message and its countdown, as after
-; seeing it once.
+; The emulators start without their start message and its countdown, as after
+; seeing it once: ESPectrum 1.2 on, CPCESP and MSPX (these two once they have
+; started once and saved their settings).
 ;   0 = leave it as it is, 1 = no start message
 ; Default: 0
 start_msg_off=0
