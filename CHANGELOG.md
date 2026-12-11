@@ -1,13 +1,13 @@
 # Changelog
 
-## [Unreleased]
+## [1.1.3] - 2026-12-11
 
 ### Added
 
 - **The list of known versions updates itself**: each search of versions of the WiFi mode gets the
   newer list of fingerprints published with the web installer, so the versions published after the
   loader are known, with what each one needs. The web page can also send one, and it can be turned off
-  (`db_update`).
+  (`db_update`) or set back to the list of the loader.
 
 ### Changed
 
