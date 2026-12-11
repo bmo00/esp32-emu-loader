@@ -229,7 +229,8 @@ static int bootKeys(int64_t until) {
   return letter == 'V' || kb->isVKDown(fabgl::VK_v) || kb->isVKDown(fabgl::VK_V) ? SCAN_VIDEO : -1;
 }
 
-// Tries the modes one by one, the most compatible first, until ENTER is pressed.
+// Tries the modes one by one, the most compatible first, until a key is pressed: any key or button,
+// as the fire button of a joystick of one button is not ENTER, and whoever sees the picture keeps it.
 static VideoMode scanVideo() {
   static const VideoMode ORDER[] = { V_VGA400_60, V_VGA720X576_50, V_VGA384_60, V_VGA384_50, V_VGA400_50,
                                      V_VGA720_60, V_VGA720_50,     V_CRT384,    V_CRT768 };
@@ -247,7 +248,7 @@ static VideoMode scanVideo() {
       if (left != shown) ui.scanScreen(shown = left);
       bool down = false;
       auto k = PS2.keyboard()->getNextVirtualKey(&down, 100);
-      if (down && (k == fabgl::VK_RETURN || k == fabgl::VK_KP_ENTER)) return ORDER[i];
+      if (down && k != fabgl::VK_NONE) return ORDER[i];
     }
   }
 }
