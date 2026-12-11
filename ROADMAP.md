@@ -44,27 +44,22 @@ The histories of the emulators are in the repository ([ESPectrum](docs/changelog
 [CPCESP](docs/changelogs/cpcesp.md), [MSPX](docs/changelogs/mspx.md)). What a version brought could
 be read next to it, in the menu and before downloading it.
 
-## 6. The last fault, on the web page
-
-When a fault restarts the loader, the place where it happened goes to the log as a row of addresses.
-The page could show it and say what it needs to be reported, instead of leaving it in the log.
-
-## 7. Games from the web page
+## 6. Games from the web page
 
 Tapes, disks, cartridges and ROMs sent from the page to the folder each emulator reads, dropping them
 on the page: the SD card explorer already says which emulator reads each file.
 
-## 8. Buttons of the pads, as the user wants them
+## 7. Buttons of the pads, as the user wants them
 
 The buttons of joysticks and pads are fixed in the menu (A boots, B goes back, START opens the
 options). A screen to change them.
 
-## 9. Commands over the serial port
+## 8. Commands over the serial port
 
 The loader driven from a computer through its USB port: listing and booting versions, reading the
 log and the settings, for tests without anybody at the board.
 
-## 10. The speaker of the ESPectrum+ silent in the loader
+## 9. The speaker of the ESPectrum+ silent in the loader
 
 The speaker of the ESPectrum+ plays the interference of the radio (Bluetooth, WiFi) while the loader
 runs, which makes no sound of its own. Holding the audio pin low made no difference: it needs to be

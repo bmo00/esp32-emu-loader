@@ -20,6 +20,7 @@
 #include "catalog.h"
 #include "config.h"
 #include "fault.h"
+#include "faultlog.h"
 #include "fingerprint.h"
 #include "input.h"
 #include "logger.h"
@@ -165,8 +166,7 @@ static void applySettings(BoardInfo & board, size_t netFreed) {
   if (reason == ESP_RST_PANIC || reason == ESP_RST_INT_WDT || reason == ESP_RST_TASK_WDT || reason == ESP_RST_WDT ||
       reason == ESP_RST_BROWNOUT)
     LOG("the loader was restarted by a fault (reason %d)", (int)reason);
-  char fault[160];
-  if (faultReport(fault, sizeof(fault))) LOG("fault: %s", fault);
+  faultAtStart("menu");  // the fault that restarted it, to the log and to the card (faultlog.h)
   LOG("memory: %u bytes of the WiFi code given to the heap, %u free", (unsigned)netFreed,
       (unsigned)esp_get_free_heap_size());
   board.sdMiso = sdMisoPin();

@@ -23,6 +23,7 @@
 #include "catalog.h"
 #include "config.h"
 #include "emulators.h"
+#include "faultlog.h"
 #include "files.h"
 #include "fingerprint.h"
 #include "github.h"
@@ -1001,6 +1002,21 @@ static esp_err_t knownImages(httpd_req_t * r) {
                      ",\"card\":" + (dbFromCard() ? "true" : "false") + ",\"lines\":" + decimal(dbCount()) + "}");
 }
 
+// The last fault of the loader (faultlog.h): GET says it, or null; POST op=clear deletes it
+static esp_err_t lastFault(httpd_req_t * r) {
+  std::lock_guard<std::recursive_mutex> g(card);
+  cardCheck();
+  if (r->method == HTTP_POST && query(r, "op") == "clear") {
+    remove(FAULT_FILE);
+    LOG("web: the last fault deleted");
+  }
+  FaultInfo f;
+  if (!faultLoad(f)) return json(r, "{\"fault\":null}");
+  return json(r, "{\"fault\":{\"version\":" + jsonString(f.version) + ",\"elf\":" + jsonString(f.elf) +
+                     ",\"where\":" + jsonString(f.where) + ",\"reason\":" + decimal(f.reason) +
+                     ",\"trace\":" + jsonString(f.trace) + ",\"count\":" + decimal(f.count) + "}}");
+}
+
 // Screenshots (Print Screen): the list, one of them, or deleting one
 #define SHOTS LOADER_DIR "/screenshots"
 static bool shotName(std::string const & n) {
@@ -1293,7 +1309,7 @@ bool webStart(Lang lang, int kHz) {
   httpd_config_t c = HTTPD_DEFAULT_CONFIG();
   c.stack_size = 6144;
   c.core_id = 0;            // with WiFi: core 1 generates the picture (see github.cpp)
-  c.max_uri_handlers = 30;  // the routes of uris[] below, and room for two more
+  c.max_uri_handlers = 34;  // the routes of uris[] below, and room for two more
   c.lru_purge_enable = true;
   c.recv_wait_timeout = 10;
   c.send_wait_timeout = 10;
@@ -1314,6 +1330,8 @@ bool webStart(Lang lang, int kHz) {
     { "/api/db", HTTP_GET, database, nullptr },
     { "/api/known", HTTP_GET, knownImages, nullptr },
     { "/api/known", HTTP_POST, knownImages, nullptr },
+    { "/api/fault", HTTP_GET, lastFault, nullptr },
+    { "/api/fault", HTTP_POST, lastFault, nullptr },
     { "/api/boot", HTTP_POST, bootRequest, nullptr },
     { "/api/sd", HTTP_GET, sdFiles, nullptr },
     { "/api/sd", HTTP_POST, sdFiles, nullptr },

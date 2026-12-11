@@ -18,6 +18,7 @@
 #include "config.h"
 #include "emulators.h"
 #include "fault.h"
+#include "faultlog.h"
 #include "files.h"
 #include "fingerprint.h"
 #include "github.h"
@@ -239,8 +240,7 @@ void networkMain() {
   // reset reason (esp_system.h): 1 power on, 3 software, 4 panic, 5-7 watchdogs, 9 brownout
   LOG("WiFi mode %s, %u bytes free, reset reason %d", esp_ota_get_app_description()->version,
       (unsigned)esp_get_free_heap_size(), (int)esp_reset_reason());
-  char fault[160];
-  if (faultReport(fault, sizeof(fault))) LOG("fault: %s", fault);
+  faultAtStart("wifi");  // the fault that restarted it, to the log and to the card (faultlog.h)
   board.sdMiso = sdMisoPin();
   classifyBoard(board);
   LOG("%s", boardSummary(board).c_str());

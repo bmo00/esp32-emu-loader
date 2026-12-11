@@ -68,6 +68,26 @@
         padding: 8px 14px;
         display: none;
       }
+      #faultnote {
+        padding: 6px 10px;
+        background: #400;
+        color: #fcc;
+        cursor: pointer;
+      }
+      .box.fault {
+        border-color: #a33;
+      }
+      #faulttext {
+        width: 100%;
+        height: 6.5em;
+        box-sizing: border-box;
+        background: #000;
+        color: #ccc;
+        border: 1px solid #444;
+        font: 12px/1.35 monospace;
+        white-space: pre;
+        overflow: auto;
+      }
       #banner.on {
         display: block;
       }
@@ -764,6 +784,7 @@
       <div id="status"></div>
     </header>
     <div id="banner"></div>
+    <div id="faultnote" hidden></div>
     <nav class="tabs" id="tabs"></nav>
     <div id="loadernotice" hidden></div>
     <main>
@@ -817,6 +838,18 @@
           <div id="settings"></div>
         </div>
         <div id="l_diag" hidden>
+          <div class="box fault" id="fault" hidden>
+            <h4 id="t_fault"></h4>
+            <p id="faultsay"></p>
+            <textarea id="faulttext" readonly spellcheck="false"></textarea>
+            <p class="hint" id="t_faulthint"></p>
+            <div class="row">
+              <button class="btn" id="faultcopy"></button
+              ><a class="btn" id="faultissue" target="_blank" rel="noopener"></a
+              ><a class="btn" id="faultdebug" target="_blank" rel="noopener"></a
+              ><button class="btn danger" id="faultclear"></button>
+            </div>
+          </div>
           <pre id="stats"></pre>
           <div class="row">
             <button class="btn" id="logload"></button
@@ -1211,6 +1244,70 @@
           'Foi encontrada uma nova versão do loader: %1',
           'È stata trovata una nuova versione del loader: %1',
           'Une nouvelle version du loader a été trouvée : %1',
+        ],
+        fault: ['Last fault', 'Último fallo', 'Última falha', 'Ultimo errore', 'Dernière panne'],
+        faultsay: [
+          'Loader %1 stopped in the %2 and started again (%3). Faults since this was deleted: %4.',
+          'El loader %1 se paró en %2 y volvió a arrancar (%3). Fallos desde que se borró: %4.',
+          'O loader %1 parou em %2 e voltou a arrancar (%3). Falhas desde que se apagou: %4.',
+          'Il loader %1 si è fermato in %2 ed è ripartito (%3). Errori da quando è stato cancellato: %4.',
+          'Le loader %1 s’est arrêté dans %2 et a redémarré (%3). Pannes depuis l’effacement : %4.',
+        ],
+        // reset reasons of the ESP32 (esp_reset_reason): 4 a fault of the program, 5-7 the watchdogs, 9 low power
+        faultwhy4: [
+          'a fault of the program',
+          'un fallo del programa',
+          'uma falha do programa',
+          'un errore del programma',
+          'une erreur du programme',
+        ],
+        faultwhy5: ['a watchdog', 'un watchdog', 'um watchdog', 'un watchdog', 'un watchdog'],
+        faultwhy9: [
+          'low power',
+          'una bajada de tensión',
+          'uma queda de tensão',
+          'un calo di tensione',
+          'une baisse de tension',
+        ],
+        faultmenu: ['menu', 'el menú', 'o menu', 'il menu', 'le menu'],
+        faultwifi: ['WiFi mode', 'el modo WiFi', 'o modo WiFi', 'la modalità WiFi', 'le mode WiFi'],
+        faulthint: [
+          'Copy it into the report, with what you were doing. The addresses are read with debug-<version>.zip of that version (the ELF): xtensa-esp32-elf-addr2line -pfiaC -e esp32-emu-loader.elf <addresses>.',
+          'Cópialo en el informe, con lo que estabas haciendo. Las direcciones se leen con debug-<versión>.zip de esa versión (el ELF): xtensa-esp32-elf-addr2line -pfiaC -e esp32-emu-loader.elf <direcciones>.',
+          'Copia-o para o relatório, com o que estavas a fazer. Os endereços leem-se com debug-<versão>.zip dessa versão (o ELF): xtensa-esp32-elf-addr2line -pfiaC -e esp32-emu-loader.elf <endereços>.',
+          'Copialo nella segnalazione, con ciò che stavi facendo. Gli indirizzi si leggono con debug-<versione>.zip di quella versione (l’ELF): xtensa-esp32-elf-addr2line -pfiaC -e esp32-emu-loader.elf <indirizzi>.',
+          'Copie-le dans le rapport, avec ce que tu faisais. Les adresses se lisent avec debug-<version>.zip de cette version (l’ELF) : xtensa-esp32-elf-addr2line -pfiaC -e esp32-emu-loader.elf <adresses>.',
+        ],
+        faultcopy: ['Copy', 'Copiar', 'Copiar', 'Copia', 'Copier'],
+        faultcopied: ['Copied', 'Copiado', 'Copiado', 'Copiato', 'Copié'],
+        faultselect: [
+          'Selected: copy it with the keyboard or the menu',
+          'Seleccionado: cópialo con el teclado o el menú',
+          'Selecionado: copia-o com o teclado ou o menu',
+          'Selezionato: copialo con la tastiera o il menu',
+          'Sélectionné : copie-le avec le clavier ou le menu',
+        ],
+        faultissue: [
+          'Report on GitHub',
+          'Informar en GitHub',
+          'Relatar no GitHub',
+          'Segnala su GitHub',
+          'Signaler sur GitHub',
+        ],
+        faultdebug: [
+          'Debug files (%1)',
+          'Ficheros de depuración (%1)',
+          'Ficheiros de depuração (%1)',
+          'File di debug (%1)',
+          'Fichiers de débogage (%1)',
+        ],
+        faultclear: ['Delete', 'Borrar', 'Apagar', 'Cancella', 'Effacer'],
+        faultnote: [
+          'The loader stopped after a fault and started again: see Loader → Diagnosis.',
+          'El loader se paró por un fallo y volvió a arrancar: mira Loader → Diagnóstico.',
+          'O loader parou por uma falha e voltou a arrancar: vê Loader → Diagnóstico.',
+          'Il loader si è fermato per un errore ed è ripartito: vedi Loader → Diagnostica.',
+          'Le loader s’est arrêté sur une panne et a redémarré : voir Loader → Diagnostic.',
         ],
         known: [
           'List of known versions (fingerprints)',
@@ -3301,6 +3398,91 @@
           $('knowninfo').textContent = '';
         }
       }
+      // ---- the last fault of the loader (/api/fault): what a report needs, ready to copy
+      let lastFault = null;
+      const faultReport = (f, i) =>
+        [
+          'ESP32 Emu Loader ' + f.version + ' (ELF ' + f.elf + ')',
+          'Board: ' + ((i && i.board) || '?') + ', PSRAM ' + (i && i.psram ? i.psram + ' KB' : 'none'),
+          'Where: ' +
+            (f.where === 'wifi' ? 'WiFi mode' : 'menu') +
+            ', reset reason ' +
+            f.reason +
+            ', ' +
+            f.count +
+            ' fault(s)',
+          'Trace: ' + f.trace,
+        ].join('\n');
+      async function faultCheck() {
+        try {
+          lastFault = (await api('GET', '/api/fault')).fault;
+        } catch (e) {
+          lastFault = null;
+        }
+        $('faultnote').hidden = !lastFault;
+        $('faultnote').textContent = tr('faultnote');
+        return lastFault;
+      }
+      async function faultShow() {
+        const f = await faultCheck();
+        $('fault').hidden = !f;
+        if (!f) return;
+        $('t_fault').textContent = tr('fault');
+        const why =
+          f.reason === 4
+            ? tr('faultwhy4')
+            : f.reason >= 5 && f.reason <= 7
+              ? tr('faultwhy5')
+              : f.reason === 9
+                ? tr('faultwhy9')
+                : String(f.reason);
+        $('faultsay').textContent = tr(
+          'faultsay',
+          f.version,
+          tr(f.where === 'wifi' ? 'faultwifi' : 'faultmenu'),
+          why,
+          f.count,
+        );
+        $('faulttext').value = faultReport(f, last);
+        $('t_faulthint').textContent = tr('faulthint');
+        $('faultcopy').textContent = tr('faultcopy');
+        $('faultissue').textContent = tr('faultissue');
+        $('faultissue').href =
+          'https://github.com/bmo00/esp32-emu-loader/issues/new?title=' +
+          enc('Fault in ' + f.version + ' (' + (f.where === 'wifi' ? 'WiFi mode' : 'menu') + ')') +
+          '&body=' +
+          enc('What I was doing:\n\n\n```\n' + $('faulttext').value + '\n```\n');
+        $('faultdebug').textContent = tr('faultdebug', f.version);
+        $('faultdebug').href =
+          'https://github.com/bmo00/esp32-emu-loader/releases/download/v' + f.version + '/debug-' + f.version + '.zip';
+        $('faultclear').textContent = tr('faultclear');
+      }
+      $('faultnote').onclick = () => {
+        page = 'loader';
+        loaderPart = 'diag';
+        tabs();
+        subtabs();
+        show();
+      };
+      $('faultcopy').onclick = async () => {
+        const t = $('faulttext');
+        try {
+          await navigator.clipboard.writeText(t.value); // only over HTTPS or on localhost
+          toast(tr('faultcopied'));
+        } catch (e) {
+          t.focus();
+          t.select();
+          toast(tr('faultselect'));
+        }
+      };
+      $('faultclear').onclick = async () => {
+        try {
+          await api('POST', '/api/fault?op=clear');
+        } catch (e) {
+          toast(tr('error') + ': ' + e.message, true);
+        }
+        faultShow();
+      };
       $('knownbtn').onclick = () => $('knownpick').click();
       $('knownbuiltin').onclick = async () => {
         try {
@@ -3729,6 +3911,7 @@
       async function loaderPage() {
         subtabs();
         if (loaderPart === 'diag') {
+          faultShow();
           logLoad();
           shotsList();
           statsLive();
@@ -3879,6 +4062,7 @@
         list();
         logoLoad();
         scanVersions(true); // what the board found already, if anything
+        faultCheck(); // a line at the top if the loader stopped after a fault
         watch();
       }
       start().catch(e => {
