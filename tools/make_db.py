@@ -50,6 +50,9 @@ EXTENSIONS = (".bin", ".upg", ".zip")
 # (main/catalog.h) and the texts of MARKS (main/fingerprint.cpp). Keep the three alike.
 NEEDS = (
     ("psram", 1, b"Failed to init external RAM!"),
+    # ESP-IDF stops with this one too, where the image keeps variables in PSRAM
+    # (CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY): ESPectrum 1.5 pr4 and later, MSPX, CPCESP 0.90 and later
+    ("psram", 1, b"needed for external .bss segment"),
     ("zxplus", 2, b"MCP23017"),
     ("bluetooth", 4, b"Bluepad32"),
     ("btslots", 8, b"btGP1MAC"),
@@ -103,7 +106,7 @@ def needs_of(data: bytes, emulator: str) -> str:
     CPCESP needs PSRAM, every version up to 1.0 as its author says, but goes on without it instead of
     stopping with the text the others print.
     """
-    names = [name for name, _, text in NEEDS if text in data]
+    names = list(dict.fromkeys(name for name, _, text in NEEDS if text in data))
     if emulator == "cpcesp" and "psram" not in names:
         names.insert(0, "psram")
     return "+".join(names) or "none"
