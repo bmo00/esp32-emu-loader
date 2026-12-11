@@ -40,7 +40,7 @@ fichero.
 | Emuladores sin mensaje de inicio | `start_msg_off` | 1: ESPectrum desde la 1.2, CPCESP y MSPX arrancan sin su mensaje de inicio (logo, enlace a Patreon y una cuenta atrás de unos segundos), como después de verlo una vez ([`StartMsg`](emulator-settings.md#qué-escribe-el-loader-antes-de-arrancar)); 0 lo deja como esté | 0 | O, web |
 | Segundo puerto PS/2 | `ps2_port2` | `auto` lo escucha donde la placa lo tiene libre; `off` lo deja en paz | `auto` | |
 | Bluetooth | `bluetooth` | 1 lo enciende en el menú | 1 | B, web |
-| Compartir emparejamientos con emuladores | `bluetooth_share` | 1 comparte los dispositivos emparejados con los emuladores que tienen Bluetooth; ESPectrum desde la 1.5 y MSPX 0.1 además los reciben en sus huecos (Joystick 1 y 2, teclado) y con su Bluetooth activado (`BTMode`) si hay algo emparejado | 1 | B, web |
+| Compartir emparejamientos con emuladores | `bluetooth_share` | 1 comparte los dispositivos emparejados con los emuladores que tienen Bluetooth; ESPectrum desde la 1.5 y MSPX 0.1 además los reciben en sus huecos (Joystick 1 y 2, teclado) y con su Bluetooth activado (`BTMode`) si hay algo emparejado. No en placas sin PSRAM, donde todos los emuladores con Bluetooth la necesitan: allí se les apaga el Bluetooth | 1 | B, web |
 
 ## WiFi
 | Ajuste | En `loader.ini` | Valores | Por defecto | Se cambia desde |

@@ -39,7 +39,7 @@ The column *Changed from* says where else a setting can be changed:
 | Emulators without their start message | `start_msg_off` | 1: ESPectrum 1.2 on, CPCESP and MSPX start without their start message (logo, Patreon link and a countdown of some seconds), as after seeing it once ([`StartMsg`](emulator-settings.md#what-the-loader-writes-before-booting)); 0 leaves it as it is | 0 | O, web |
 | Second PS/2 port | `ps2_port2` | `auto` listens on it where the board has it free; `off` leaves it alone | `auto` | |
 | Bluetooth | `bluetooth` | 1 starts it in the menu | 1 | B, web |
-| Share the pairings with the emulators | `bluetooth_share` | 1 shares the paired devices with the emulators that have Bluetooth; ESPectrum 1.5 on and MSPX 0.1 also get them in their slots (Joystick 1 and 2, keyboard) and their Bluetooth turned on (`BTMode`) when something is paired | 1 | B, web |
+| Share the pairings with the emulators | `bluetooth_share` | 1 shares the paired devices with the emulators that have Bluetooth; ESPectrum 1.5 on and MSPX 0.1 also get them in their slots (Joystick 1 and 2, keyboard) and their Bluetooth turned on (`BTMode`) when something is paired. Not on boards without PSRAM, where every emulator with Bluetooth needs it: there their Bluetooth is turned off | 1 | B, web |
 
 ## WiFi
 | Setting | In `loader.ini` | Values | Default | Changed from |
