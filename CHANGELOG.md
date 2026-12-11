@@ -1,5 +1,25 @@
 # Changelog
 
+## [1.1.2] - 2026-12-11
+
+Boards without PSRAM, tested on one: everything works there now, and the loader knows which emulators
+cannot.
+
+### Changed
+
+- **Which emulators need PSRAM**: ESPectrum 1.5 (from pr4), MSPX and CPCESP 0.90 on are marked so, and
+  boards without it are offered ESPectrum 1.4.15. Bluetooth is not shared with the emulators there.
+- **Start message off** for CPCESP and MSPX too, not only ESPectrum.
+- The board shows as ESPectrum (No PSRAM) where it has none.
+
+### Fixed
+
+- Without PSRAM, the options were not saved with Bluetooth on, and the WiFi mode restarted or could
+  not download while looking for versions or showing the settings of an emulator (Show NVS).
+- ESPectrum 1.5 prereleases still showed their start message with the option on.
+- The search of video modes can be answered with any button of a joystick.
+- A screenshot taken just before the WiFi mode could stop the loader.
+
 ## [1.1.1] - 2026-12-11
 
 ### Changed
