@@ -16,7 +16,7 @@
 
 static fabgl::VGAController * screen = nullptr;
 static std::function<void()> lockCard, unlockCard;
-static std::atomic<bool> busy(false);
+static std::atomic<bool> busy(false), ending(false);
 static void captureTask(void *);
 
 // The task only exists while it works: its stack is memory the WiFi mode needs for HTTPS. A
@@ -24,7 +24,7 @@ static void captureTask(void *);
 static constexpr uint32_t CAPTURE_STACK = 4096;
 
 void captureRequest() {
-  if (!screen || busy.exchange(true)) return;
+  if (!screen || ending || busy.exchange(true)) return;
   if (xTaskCreatePinnedToCore(captureTask, "capture", CAPTURE_STACK, nullptr, 2, nullptr, 0) != pdPASS) busy = false;
 }
 
@@ -122,7 +122,7 @@ static void captureTask(void *) {
     if (unlockCard) unlockCard();
     LOG("screenshot %s: %s, %dx%d, stack left %u", path + sizeof(SD_ROOT) - 1, ok ? "saved" : "FAILED",
         screen->getViewPortWidth(), screen->getViewPortHeight(), (unsigned)uxTaskGetStackHighWaterMark(nullptr));
-    if (ok) {
+    if (ok && !ending) {
       ++next;
       invertCorner(index);
       vTaskDelay(pdMS_TO_TICKS(250));
@@ -140,3 +140,10 @@ void captureLock(std::function<void()> lock, std::function<void()> unlock) {
 }
 
 void captureBegin(fabgl::VGAController * vga) { screen = vga; }
+
+void captureEnd() {
+  ending = true;
+  // a screenshot takes well under a second (77 KB to the card); a card that stops answering is not
+  // waited for longer
+  for (int waited = 0; busy && waited < 3000; waited += 10) vTaskDelay(pdMS_TO_TICKS(10));
+}
