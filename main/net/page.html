@@ -408,6 +408,9 @@
         flex: 1;
         min-width: 200px;
       }
+      .set.off label {
+        color: #777;
+      }
       .shots {
         display: flex;
         flex-wrap: wrap;
@@ -3661,6 +3664,13 @@
                   input.append(el('option', String(settings[key]), null, { value: String(settings[key]) }));
                 input.value = String(settings[key]);
               } else input = el('input', null, null, { id, type: 'checkbox', checked: settings[key] === 1 });
+              // sharing Bluetooth needs PSRAM: every emulator with Bluetooth needs it
+              const noPsram = key === 'bluetooth_share' && last && last.psram === 0;
+              if (noPsram) {
+                input.checked = false;
+                input.disabled = true;
+                r.classList.add('off');
+              }
               input.onchange = async () => {
                 const v = input.type === 'checkbox' ? (input.checked ? '1' : '0') : input.value;
                 try {
@@ -3677,6 +3687,7 @@
                 }
               };
               r.append(label, input);
+              if (noPsram) r.append(el('span', tr('psram'), 'hint'));
               box.append(r);
             }
           }

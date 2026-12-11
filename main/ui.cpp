@@ -781,7 +781,8 @@ void Ui::bluetooth(Config & c) {
       text(44, y + 1, "Bluetooth", c.bluetooth ? WHITE : GREY, true);
       if (status == BT_STARTING) text(300 - textChars(tr(S_BT_STARTING)) * 6, y + 1, tr(S_BT_STARTING), AMBER, true);
     } else if (i == SHARE) {
-      bool usable = c.bluetooth;
+      // not without PSRAM: every emulator with Bluetooth needs it (swap.cpp)
+      bool psram = hostBoard.psramKB != 0, usable = c.bluetooth && psram;
       checkbox(26, y, usable && c.bluetoothShare);
       text(44, y + 1, tr(S_BT_SHARE), usable && c.bluetoothShare ? WHITE : GREY, true);
     } else if (i == PAIR) {
@@ -816,6 +817,8 @@ void Ui::bluetooth(Config & c) {
     box(0, 188, 320, 14, BLACK, BLACK, 0);
     if (status == BT_FAILED)
       centered(160, 190, tr(S_BT_FAILED), RED, true);
+    else if (sel == SHARE && hostBoard.psramKB == 0)
+      centered(160, 190, tr(S_NEEDS_PSRAM), AMBER, true);
     else if (left > 0)
       centered(160, 190, tr(S_BT_PAIR_HINT), AMBER, true);
     box(0, 210, 320, 12, BLACK, BLACK, 0);
@@ -864,7 +867,7 @@ void Ui::bluetooth(Config & c) {
         c.save();
         step(S_WAIT);
         restartToMenu();
-      } else if (sel == SHARE && c.bluetooth) {
+      } else if (sel == SHARE && c.bluetooth && hostBoard.psramKB != 0) {
         c.bluetoothShare = !c.bluetoothShare;
         c.save();
         row(SHARE);

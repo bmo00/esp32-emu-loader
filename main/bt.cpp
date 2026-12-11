@@ -214,6 +214,23 @@ static bool espectrumSlots(const char * space, uint8_t addr[3][6], bool has[3]) 
   return any;
 }
 
+void bluetoothOffInEmulator(const char * space) {
+  if (!space || nvs_flash_init_partition("nvs") != ESP_OK) return;
+  nvs_handle_t h;
+  if (nvs_open_from_partition("nvs", space, NVS_READWRITE, &h) == ESP_OK) {
+    std::string off;
+    for (const char * key : { "BTMode", "btScanBoot" }) {
+      uint8_t v = 0;
+      if (nvs_get_u8(h, key, &v) == ESP_OK && v && nvs_set_u8(h, key, 0) == ESP_OK) off += std::string(" ") + key;
+    }
+    if (!off.empty()) nvs_commit(h);
+    nvs_close(h);
+    LOG("Bluetooth of the emulator: board without PSRAM, nothing shared%s",
+        off.empty() ? "" : (", turned off:" + off).c_str());
+  }
+  nvs_flash_deinit_partition("nvs");
+}
+
 void bluetoothShareToEmulator(const char * space, bool slots, bool scanOnBoot, std::string const & id) {
   if (nvs_flash_init_partition(BT_PARTITION) != ESP_OK || nvs_flash_init_partition("nvs") != ESP_OK) return;
   // a version flashed before Bluetooth starts (chosen on the web page, or a zip without PSRAM): the
