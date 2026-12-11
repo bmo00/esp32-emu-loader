@@ -1,6 +1,6 @@
 # SD card
 
-[README](../../README.md) · [Installation](installation.md) · **SD card** · [Menu](menu.md) · [Controllers](controllers.md) · [WiFi and web page](wifi.md) · [Settings](loader-ini.md) · [Español](../es/sd-card.md)
+[README](../../README.md) · [Installation](installation.md) · **SD card** · [Menu](menu.md) · [Controllers](controllers.md) · [Keyboards](keyboards.md) · [WiFi and web page](wifi.md) · [Settings](loader-ini.md) · [Español](../es/sd-card.md)
 
 The card holds the emulator images, the settings saved for each one, and your games. It must be
 FAT32 (a microSD works through an adapter). Without a card the loader waits and starts as soon as one

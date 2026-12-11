@@ -1,6 +1,6 @@
 # Instalación
 
-[README](../../README.es.md) · **Instalación** · [Tarjeta SD](sd-card.md) · [Menú](menu.md) · [Mandos](controllers.md) · [WiFi y página web](wifi.md) · [Ajustes](loader-ini.md) · [English](../en/installation.md)
+[README](../../README.es.md) · **Instalación** · [Tarjeta SD](sd-card.md) · [Menú](menu.md) · [Mandos](controllers.md) · [Teclados](keyboards.md) · [WiFi y página web](wifi.md) · [Ajustes](loader-ini.md) · [English](../en/installation.md)
 
 Hace falta la placa, un cable USB y una tarjeta SD en FAT32.
 

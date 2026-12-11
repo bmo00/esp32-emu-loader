@@ -1,6 +1,6 @@
 # Ajustes
 
-[README](../../README.es.md) · [Instalación](installation.md) · [Tarjeta SD](sd-card.md) · [Menú](menu.md) · [Mandos](controllers.md) · [WiFi y página web](wifi.md) · **Ajustes** · [English](../en/loader-ini.md)
+[README](../../README.es.md) · [Instalación](installation.md) · [Tarjeta SD](sd-card.md) · [Menú](menu.md) · [Mandos](controllers.md) · [Teclados](keyboards.md) · [WiFi y página web](wifi.md) · **Ajustes** · [English](../en/loader-ini.md)
 
 Todos los ajustes están en `/loader.ini`, en la raíz de la tarjeta. El fichero se crea en el primer
 arranque; el loader escribe en él lo que se cambia desde las pantallas, y se puede editar en un

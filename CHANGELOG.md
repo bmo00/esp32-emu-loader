@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Added
+
+- **Emulator keyboards** in the docs: what each key of a Spanish PC keyboard does in ESPectrum,
+  CPCESP and MSPX, drawn key by key.
+
 ## [1.1.4] - 2026-12-11
 
 ### Added

@@ -1,6 +1,6 @@
 # Installation
 
-[README](../../README.md) · **Installation** · [SD card](sd-card.md) · [Menu](menu.md) · [Controllers](controllers.md) · [WiFi and web page](wifi.md) · [Settings](loader-ini.md) · [Español](../es/installation.md)
+[README](../../README.md) · **Installation** · [SD card](sd-card.md) · [Menu](menu.md) · [Controllers](controllers.md) · [Keyboards](keyboards.md) · [WiFi and web page](wifi.md) · [Settings](loader-ini.md) · [Español](../es/installation.md)
 
 You need the board, a USB cable and an SD card formatted as FAT32.
 

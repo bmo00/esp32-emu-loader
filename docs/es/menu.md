@@ -1,6 +1,6 @@
 # Menú y modos de vídeo
 
-[README](../../README.es.md) · [Instalación](installation.md) · [Tarjeta SD](sd-card.md) · **Menú** · [Mandos](controllers.md) · [WiFi y página web](wifi.md) · [Ajustes](loader-ini.md) · [English](../en/menu.md)
+[README](../../README.es.md) · [Instalación](installation.md) · [Tarjeta SD](sd-card.md) · **Menú** · [Mandos](controllers.md) · [Teclados](keyboards.md) · [WiFi y página web](wifi.md) · [Ajustes](loader-ini.md) · [English](../en/menu.md)
 
 <img src="../images/menu.png" width="480" alt="Menú principal">
 

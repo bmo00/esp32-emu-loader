@@ -1,6 +1,6 @@
 # Settings
 
-[README](../../README.md) · [Installation](installation.md) · [SD card](sd-card.md) · [Menu](menu.md) · [Controllers](controllers.md) · [WiFi and web page](wifi.md) · **Settings** · [Español](../es/loader-ini.md)
+[README](../../README.md) · [Installation](installation.md) · [SD card](sd-card.md) · [Menu](menu.md) · [Controllers](controllers.md) · [Keyboards](keyboards.md) · [WiFi and web page](wifi.md) · **Settings** · [Español](../es/loader-ini.md)
 
 Every setting lives in `/loader.ini`, at the root of the card. The file is created on the first
 start; the loader writes into it what is changed from the screens, and it can be edited on a

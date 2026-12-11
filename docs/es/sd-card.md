@@ -1,6 +1,6 @@
 # Tarjeta SD
 
-[README](../../README.es.md) · [Instalación](installation.md) · **Tarjeta SD** · [Menú](menu.md) · [Mandos](controllers.md) · [WiFi y página web](wifi.md) · [Ajustes](loader-ini.md) · [English](../en/sd-card.md)
+[README](../../README.es.md) · [Instalación](installation.md) · **Tarjeta SD** · [Menú](menu.md) · [Mandos](controllers.md) · [Teclados](keyboards.md) · [WiFi y página web](wifi.md) · [Ajustes](loader-ini.md) · [English](../en/sd-card.md)
 
 La tarjeta guarda las imágenes de los emuladores, la configuración guardada de cada una y tus juegos.
 Tiene que estar en FAT32 (una microSD sirve con un adaptador). Sin tarjeta el loader espera y

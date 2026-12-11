@@ -1,6 +1,6 @@
 # WiFi mode and web page
 
-[README](../../README.md) · [Installation](installation.md) · [SD card](sd-card.md) · [Menu](menu.md) · [Controllers](controllers.md) · **WiFi and web page** · [Settings](loader-ini.md) · [Español](../es/wifi.md)
+[README](../../README.md) · [Installation](installation.md) · [SD card](sd-card.md) · [Menu](menu.md) · [Controllers](controllers.md) · [Keyboards](keyboards.md) · **WiFi and web page** · [Settings](loader-ini.md) · [Español](../es/wifi.md)
 
 With W the loader restarts in its WiFi mode and serves a web page to manage the card from a phone or
 a computer: emulator images, games, updates and settings, without taking the card out.

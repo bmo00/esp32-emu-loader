@@ -1,6 +1,6 @@
 # Keyboards, controllers and boards
 
-[README](../../README.md) · [Installation](installation.md) · [SD card](sd-card.md) · [Menu](menu.md) · **Controllers** · [WiFi and web page](wifi.md) · [Settings](loader-ini.md) · [Español](../es/controllers.md)
+[README](../../README.md) · [Installation](installation.md) · [SD card](sd-card.md) · [Menu](menu.md) · **Controllers** · [Keyboards](keyboards.md) · [WiFi and web page](wifi.md) · [Settings](loader-ini.md) · [Español](../es/controllers.md)
 
 | What | Where it works | Needs |
 |---|---|---|
@@ -52,7 +52,9 @@ their USB-A socket, and the screens name its keys (BREAK, EDIT, EXT):
 | SYMBOL SHIFT + key | the red symbol of the 48K (`! @ # $ % & ' ( ) _ < > ; " = + - ^ : ? / * , .`) |
 
 MSPX does not read the ZX Spectrum keyboard, on ESPectrum nor ESPectrum+ boards: use a PS/2 keyboard
-or a Bluetooth one shared with it (the menu warns when there is none). Its menu opens with F5.
+or a Bluetooth one shared with it (the menu warns when there is none).
+
+What each PC key does in each emulator: [Emulator keyboards](keyboards.md).
 
 ## USB keyboards
 The board only speaks PS/2. A USB keyboard that does not also speak PS/2 works through a USB to PS/2

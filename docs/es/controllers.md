@@ -1,6 +1,6 @@
 # Teclados, mandos y placas
 
-[README](../../README.es.md) · [Instalación](installation.md) · [Tarjeta SD](sd-card.md) · [Menú](menu.md) · **Mandos** · [WiFi y página web](wifi.md) · [Ajustes](loader-ini.md) · [English](../en/controllers.md)
+[README](../../README.es.md) · [Instalación](installation.md) · [Tarjeta SD](sd-card.md) · [Menú](menu.md) · **Mandos** · [Teclados](keyboards.md) · [WiFi y página web](wifi.md) · [Ajustes](loader-ini.md) · [English](../en/controllers.md)
 
 | Qué | Dónde funciona | Necesita |
 |---|---|---|
@@ -52,7 +52,9 @@ su conector USB-A, y las pantallas nombran sus teclas (BREAK, EDIT, EXT):
 | SYMBOL SHIFT + tecla | el símbolo rojo del 48K (`! @ # $ % & ' ( ) _ < > ; " = + - ^ : ? / * , .`) |
 
 MSPX no lee el teclado ZX Spectrum, ni en las placas ESPectrum ni en las ESPectrum+: usa un teclado
-PS/2 o uno Bluetooth compartido con él (el menú avisa si no hay ninguno). Su menú se abre con F5.
+PS/2 o uno Bluetooth compartido con él (el menú avisa si no hay ninguno).
+
+Qué hace cada tecla del PC en cada emulador: [Teclados de los emuladores](keyboards.md).
 
 ## Teclados USB
 La placa solo entiende PS/2. Un teclado USB que no hable también PS/2 funciona con un adaptador de
