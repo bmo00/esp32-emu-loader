@@ -166,8 +166,10 @@ void Ui::splashRow(int row, Str label, std::string const & value, RGB888 color) 
   // "label ........ value": the value at the right, dots between them
   const int X0 = 40, X1 = 280, y = 82 + row * 22;
   std::string name = latin1(tr(label)), shown = latin1(value.empty() ? "..." : value);
-  if (shown.size() > 18) shown.resize(18);
-  int vx = X1 - (int)shown.size() * 8, dx = X0 + (int)name.size() * 8 + 8;
+  int dx = X0 + (int)name.size() * 8 + 8;
+  size_t room = (X1 - 8 - dx) / 8;  // what fits after the label and a dot: "ESPectrum (No PSRAM)" whole
+  if (shown.size() > room) shown.resize(room);
+  int vx = X1 - (int)shown.size() * 8;
   box(X0, y, X1 - X0, 13, BLACK, BLACK, 0);
   text(X0, y, tr(label), WHITE);
   if (vx - 8 > dx) text(dx, y, std::string((vx - 8 - dx) / 8, '.'), RGB888(85, 85, 85));
