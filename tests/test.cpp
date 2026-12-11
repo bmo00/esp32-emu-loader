@@ -18,6 +18,7 @@
 #include "catalog.h"
 #include "config.h"
 #include "emulators.h"
+#include "faultlog.h"
 #include "files.h"
 #include "fingerprint.h"
 #include "flashsync.h"
@@ -1517,6 +1518,28 @@ static void testSortByDate() {
         zx[4].version == "1.4.15" && zx[5].version == "1.4.14");
 }
 
+// The last fault, kept on the card for the web page: its file read back, and counted
+static void testFault() {
+  std::string path = std::string(SD_ROOT) + "/fault.txt";
+  remove(path.c_str());
+  FaultInfo f, back;
+  CHECK(!faultLoad(back, path));
+  f.version = "1.1.3";
+  f.elf = "0123456789abcdef";
+  f.where = "wifi";
+  f.reason = 4;
+  f.trace = "core 0, exception 4, at 40081c65 40093739";
+  CHECK(faultParse(faultText(f), back) && back.version == "1.1.3" && back.elf == f.elf && back.where == "wifi" &&
+        back.reason == 4 && back.trace == f.trace);
+  CHECK(faultSave(f, path) && faultLoad(back, path) && back.count == 1);
+  f.where = "menu";
+  CHECK(faultSave(f, path) && faultLoad(back, path) && back.count == 2 && back.where == "menu");
+  CHECK(!faultParse("version=1.1.3\r\nwhere=menu\r\n", back));  // no trace: not a fault
+  CHECK(faultParse("# a note\r\ntrace=core 1, exception 2, at 400d1234\r\ncount=7\r\n", back) && back.count == 7 &&
+        back.trace == "core 1, exception 2, at 400d1234");
+  remove(path.c_str());
+}
+
 // The list of known images of the card (/.loader/firmware.db): used when newer than the one built in,
 // with only its lines that differ kept. Last of the tests: the list in use stays that of the card.
 static void testDbFile() {
@@ -1673,6 +1696,7 @@ int main() {
     { "sdExplorer", testSdExplorer },
     { "hid", testHid },
     { "textWidths", testTextWidths },
+    { "fault", testFault },
     { "dbFile", testDbFile },
   };
   FILE * report = getenv("TEST_REPORT") ? fopen(getenv("TEST_REPORT"), "a") : nullptr;

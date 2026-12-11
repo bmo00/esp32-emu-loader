@@ -114,7 +114,7 @@ En la placa, **U** muestra la misma lista: Enter descarga una versión y R vuelv
 Cuatro partes:
 - **Ajustes**: los [ajustes](loader-ini.md) marcados *web*, que se aplican al volver a arrancar el
   menú.
-- **Diagnóstico**: el panel de diagnóstico de la pantalla (X), en vivo (cada segundo), y el log en una caja de la página (*Actualizar*, descargarlo o borrarlo; se escribe
+- **Diagnóstico**: si un fallo reinició el loader, una línea arriba de la página y un recuadro al principio: dónde estaba, listo para copiar en un informe, un enlace para abrir uno en GitHub con él, los ficheros de depuración de esa versión (su ELF, para leer las direcciones) y *Borrar*. Después, el panel de diagnóstico de la pantalla (X), en vivo (cada segundo), y el log en una caja de la página (*Actualizar*, descargarlo o borrarlo; se escribe
   con *Escribir el fichero de log* activado), y las capturas hechas con Impr Pant (un clic
   abre una ampliada encima de la página; ↓ la descarga, ✕ la borra).
 - **Explorador NVS**: lo que cada emulador guarda en su partición NVS, la de la versión cargada en

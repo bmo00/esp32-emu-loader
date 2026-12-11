@@ -363,6 +363,8 @@ What the page asks the board. Errors answer with JSON, `{"error": "<code>"}`.
 | `GET /api/settings`, `POST /api/settings?<key>=<value>...` | the settings the page changes; answers with all of them |
 | `GET /api/nvs[?from=flash\|<id>[&prev=1]]` | the settings of the emulators: where they can be read (the NVS partition of the version loaded, and the copy saved for each version), or the settings of one of them by namespace and key (blobs: size and start of their SHA-256 only) |
 | `GET /api/log`, `POST /api/log` | `/loader.old.log` and `/loader.log`; POST deletes them |
+| `GET /api/fault`, `POST /api/fault?op=clear` | the last fault of the loader (`/.loader/fault.txt`: version, the first 8 bytes of the SHA-256 of its ELF, menu or WiFi mode, reset reason, the addresses, how many since it was deleted), or `null`; POST deletes it |
+| `GET /api/known`, `POST /api/known[?op=builtin]` | the list of known images in use (revision, lines, whether it is the one of the card); POST with a `firmware.db` as body uses it if it is good and newer, `op=builtin` goes back to the list of the loader |
 | `GET /api/shots[?name=<file>]`, `POST /api/shots?name=<file>` | screenshots: the list, one of them (BMP); POST deletes it |
 | `POST /api/system?mtime=<seconds>` | the body is `loader-<version>.bin`; the board restarts to install it |
 

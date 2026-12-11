@@ -178,6 +178,14 @@ const bmp = () => {
   return b;
 };
 // the whole card, for the explorer: path -> null (folder) or contents
+let fault = {
+  version: '1.1.3',
+  elf: '0123456789abcdef',
+  where: 'wifi',
+  reason: 4,
+  trace: 'core 0, exception 4, at 40081c65 40093739 400978a5 401b3d7a',
+  count: 2,
+};
 const card = new Map([
   ['.loader', null],
   ['.loader/firmwares', null],
@@ -293,6 +301,11 @@ const server = http.createServer((req, res) => {
             : { path: p, size, time, ...what, loaded: idOf(p) === loaded },
         ),
     );
+  // the last fault of the loader (faultlog.h), deleted from the page
+  if (u.pathname === '/api/fault') {
+    if (req.method === 'POST' && q('op') === 'clear') fault = null;
+    return json(res, 200, { fault });
+  }
   if (u.pathname === '/api/stats')
     // the diagnosis panel: memory, load of the cores, the stacks closest to their end
     return json(res, 200, {
@@ -679,6 +692,8 @@ const server = http.createServer((req, res) => {
 
   await p.goto(url);
   await p.waitForSelector('#files .item');
+  await p.waitForSelector('#faultnote:not([hidden])');
+  check(true, 'a line at the top when the loader stopped after a fault');
   check((await paths()).includes('Betas/ESPectrum.1.5.rc6.bin'), 'list with folders');
   check(
     (await p.$eval('#files .item:first-child .v', e => e.textContent)) === '1.5.rc6',
@@ -1047,6 +1062,24 @@ const server = http.createServer((req, res) => {
   await new Promise(r => setTimeout(r, 300));
   check(settings.autoboot === 10, 'a value saved');
   await part(2);
+  // the last fault: what a report needs, ready to copy, and where to report it
+  await p.waitForSelector('#fault:not([hidden])');
+  const report = await p.inputValue('#faulttext');
+  check(
+    report.includes('1.1.3 (ELF 0123456789abcdef)') &&
+      report.includes('40081c65 40093739') &&
+      report.includes('WiFi mode'),
+    'the last fault, ready to copy',
+  );
+  check(
+    (await p.getAttribute('#faultissue', 'href')).startsWith('https://github.com/bmo00/esp32-emu-loader/issues/new?') &&
+      (await p.getAttribute('#faultdebug', 'href')).endsWith('/v1.1.3/debug-1.1.3.zip'),
+    'reported on GitHub, with the debug files of its version',
+  );
+  await p.screenshot({ path: path.join(ROOT, `out/preview/web-fault-${lang}.png`), fullPage: true });
+  await p.click('#faultclear');
+  await p.waitForSelector('#fault[hidden]', { state: 'attached' });
+  check(fault === null && (await p.isHidden('#faultnote')), 'the fault deleted');
   await p.waitForFunction(() => document.getElementById('logbox').value.includes('version 1.0.0'));
   await p.waitForFunction(() => document.getElementById('stats').textContent.includes('112K/64K'));
   check(

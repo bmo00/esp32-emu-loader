@@ -112,7 +112,7 @@ On the board, **U** shows the same list: Enter gets a version, R searches again.
 
 Four parts:
 - **Settings**: the [settings](loader-ini.md) marked *web*, applied when the menu starts again.
-- **Diagnosis**: the diagnosis panel of the screen (X), live (once a second), then the log in a box of the page (*Reload*, download it or clear it; it is written with
+- **Diagnosis**: when a fault restarted the loader, a line at the top of the page and a box first: where it was, ready to copy into a report, a link to open one on GitHub with it, the debug files of that version (its ELF, to read the addresses) and *Delete*. Then the diagnosis panel of the screen (X), live (once a second), then the log in a box of the page (*Reload*, download it or clear it; it is written with
   *Write the log file* on), and the screenshots taken with Print Screen (a click opens one enlarged over the page; ↓ downloads it, ✕ deletes it).
 - **NVS explorer**: what each emulator keeps in its NVS partition, the one of the version loaded on
   the board or the copy saved for each version (and its previous copy). *Show* lists them; *Compare*

@@ -369,6 +369,8 @@ Lo que la página le pide a la placa. Los errores responden con JSON, `{"error":
 | `GET /api/settings`, `POST /api/settings?<clave>=<valor>...` | los ajustes que cambia la página; responde con todos |
 | `GET /api/nvs[?from=flash\|<id>[&prev=1]]` | la configuración de los emuladores: de dónde se puede leer (la partición NVS de la versión cargada y la copia guardada de cada versión), o los ajustes de una de ellas por espacio y clave (de los blobs, solo el tamaño y el principio de su SHA-256) |
 | `GET /api/log`, `POST /api/log` | `/loader.old.log` y `/loader.log`; POST los borra |
+| `GET /api/fault`, `POST /api/fault?op=clear` | el último fallo del loader (`/.loader/fault.txt`: versión, los 8 primeros bytes del SHA-256 de su ELF, menú o modo WiFi, motivo del reinicio, las direcciones, cuántos desde que se borró), o `null`; POST lo borra |
+| `GET /api/known`, `POST /api/known[?op=builtin]` | la lista de imágenes conocidas en uso (revisión, líneas, si es la de la tarjeta); POST con un `firmware.db` como cuerpo la usa si es buena y más nueva, `op=builtin` vuelve a la lista del loader |
 | `GET /api/shots[?name=<fichero>]`, `POST /api/shots?name=<fichero>` | capturas: la lista, una de ellas (BMP); POST la borra |
 | `POST /api/system?mtime=<segundos>` | el cuerpo es `loader-<versión>.bin`; la placa se reinicia para instalarlo |
 

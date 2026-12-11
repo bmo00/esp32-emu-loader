@@ -1,5 +1,13 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- **The last fault, on the web page**: when a fault restarts the loader, the page says so at the top
+  and shows where it was under *Loader → Diagnosis*, ready to copy into a report or to open one on
+  GitHub, with the debug files of that version. The trace keeps more of what led to the fault.
+
 ## [1.1.3] - 2026-12-11
 
 ### Added

@@ -14,7 +14,7 @@
 #include "soc/cpu.h"
 
 #define FAULT_MAGIC 0x464C5431u
-#define FAULT_FRAMES 10
+#define FAULT_FRAMES 32  // 10 were too few: an abort() left out who called it
 
 static RTC_NOINIT_ATTR struct {
   uint32_t magic;
@@ -32,7 +32,9 @@ void IRAM_ATTR __wrap_esp_panic_handler(panic_info_t * info) {
   record.exception = info->exception;
   record.count = 0;
   if (f) {
-    esp_backtrace_frame_t frame = { (uint32_t)f->pc, (uint32_t)f->a1, (uint32_t)f->a0 };
+    esp_backtrace_frame_t frame = {
+      .pc = (uint32_t)f->pc, .sp = (uint32_t)f->a1, .next_pc = (uint32_t)f->a0, .exc_frame = f
+    };
     record.pc[record.count++] = esp_cpu_process_stack_pc(frame.pc);
     while (record.count < FAULT_FRAMES && frame.next_pc != 0 && esp_backtrace_get_next_frame(&frame))
       record.pc[record.count++] = esp_cpu_process_stack_pc(frame.pc);
