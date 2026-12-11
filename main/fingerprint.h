@@ -76,6 +76,12 @@ enum Fit {
   FIT_OLD_LAYOUT    // partitions with SPIFFS that it uses: this loader cannot start it
 };
 Fit versionFit(std::string const & emulator, std::string const & version, HostBoard const & board);
+// The same for a file on the card, by the fingerprint the cache has of it: a version already there is
+// known by its image, whatever its name (old releases on GitHub give no SHA-256, and their names are not
+// those of the database). FIT_UNKNOWN when the cache has not got it or the database does not know it.
+Fit fileFit(std::string const & emulator, std::string const & path, HostBoard const & board);
+// The SHA-256 the cache keeps of a file, if it is still the same file (size and time); false if none
+bool cachedDigest(std::string const & path, uint8_t sha[32]);
 // Every entry, for the web page (it recognises a file before sending it)
 int dbCount();
 DbEntry const & dbEntry(int i);

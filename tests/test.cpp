@@ -1552,6 +1552,36 @@ static void testSortByDate() {
         zx[4].version == "1.4.15" && zx[5].version == "1.4.14");
 }
 
+// A version on the card known by the fingerprint the cache has of its file, whatever its name
+static void testFileFit() {
+  std::string dir = std::string(SD_ROOT) + "/.loader", cache = dir + "/cache";
+  mkdir(dir.c_str(), 0777);
+  mkdir(cache.c_str(), 0777);
+  std::string file = std::string(SD_ROOT) + "/ESPectrum.1.0rc1.hotfix1.bin";
+  write(file, "an image");
+  struct stat st;
+  CHECK(stat(file.c_str(), &st) == 0);
+  char hex[65] = "";
+  for (int i = 0; i < dbCount(); ++i)  // 1.4.15 in the database: it does not read the ESPectrum+ keyboard
+    if (std::string(dbEntry(i).emulator) == "espectrum" && std::string(dbEntry(i).version) == "1.4.15") {
+      for (int k = 0; k < 32; ++k) snprintf(hex + k * 2, 3, "%02x", dbEntry(i).sha[k]);
+      break;
+    }
+  std::string old = read(cache + "/fingerprints.cache");
+  write(cache + "/fingerprints.cache", old + std::to_string((unsigned long)st.st_size) + " " +
+                                           std::to_string((unsigned long)st.st_mtime) + " " + hex + " 0 " + file +
+                                           "\n");
+  HostBoard plain, plus;
+  plus.zxBoard = plus.espectrumPlus = true;
+  uint8_t sha[32];
+  CHECK(cachedDigest(file, sha) && fileFit("espectrum", file, plain) == FIT_OK);
+  CHECK(fileFit("espectrum", file, plus) == FIT_NO_KEYBOARD && fileFit("cpcesp", file, plain) == FIT_UNKNOWN);
+  write(file, "another image, of another size");  // not the file the cache knows any more
+  CHECK(!cachedDigest(file, sha) && fileFit("espectrum", file, plain) == FIT_UNKNOWN);
+  write(cache + "/fingerprints.cache", old);
+  remove(file.c_str());
+}
+
 // The keyboard on the screen of the WiFi mode: every printable character, the cursor, the keys
 static void testOsk() {
   std::string all;
@@ -1791,6 +1821,7 @@ int main() {
     { "sdExplorer", testSdExplorer },
     { "hid", testHid },
     { "textWidths", testTextWidths },
+    { "fileFit", testFileFit },
     { "osk", testOsk },
     { "fault", testFault },
     { "dbFile", testDbFile },

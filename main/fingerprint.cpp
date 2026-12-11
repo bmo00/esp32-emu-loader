@@ -321,6 +321,15 @@ static bool sameVersionName(std::string const & name, const char * known) {
   return rest == " alpha" || rest == ".alpha" || rest == " beta" || rest == ".beta";
 }
 
+// What an image that needs `needs` (and whose table has SPIFFS) is on this board
+static Fit fitOf(std::string const & emulator, int needs, bool spiffs, HostBoard const & board) {
+  if (needs < 0) return FIT_UNKNOWN;
+  if (spiffs && (needs & FEATURE_USES_SPIFFS)) return FIT_OLD_LAYOUT;
+  if ((needs & FEATURE_NEEDS_PSRAM) && board.psramKB == 0) return FIT_NO_PSRAM;
+  if (board.zxBoard && !readsZxKeyboard(emulator, needs, board.espectrumPlus)) return FIT_NO_KEYBOARD;
+  return FIT_OK;
+}
+
 Fit versionFit(std::string const & emulator, std::string const & version, HostBoard const & board) {
   // every image of that version (the whole one and its app): what any of them needs
   int needs = -1;
@@ -331,11 +340,15 @@ Fit versionFit(std::string const & emulator, std::string const & version, HostBo
     needs = needs < 0 ? d.needs : needs | d.needs;
     spiffs = spiffs || d.layout == COMPAT_SPIFFS;
   }
-  if (needs < 0) return FIT_UNKNOWN;
-  if (spiffs && (needs & FEATURE_USES_SPIFFS)) return FIT_OLD_LAYOUT;
-  if ((needs & FEATURE_NEEDS_PSRAM) && board.psramKB == 0) return FIT_NO_PSRAM;
-  if (board.zxBoard && !readsZxKeyboard(emulator, needs, board.espectrumPlus)) return FIT_NO_KEYBOARD;
-  return FIT_OK;
+  return fitOf(emulator, needs, spiffs, board);
+}
+
+Fit fileFit(std::string const & emulator, std::string const & path, HostBoard const & board) {
+  uint8_t sha[32];
+  if (!cachedDigest(path, sha)) return FIT_UNKNOWN;
+  const DbEntry * d = dbFind(sha);
+  if (!d || emulator != d->emulator) return FIT_UNKNOWN;
+  return fitOf(emulator, d->needs, d->layout == COMPAT_SPIFFS, board);
 }
 
 bool classify(Version const & v, const uint8_t sha[32]) {
@@ -455,6 +468,30 @@ void loadFingerprints(std::vector<Emulator> & list) {
   }
   fclose(f);
   for (auto & m : list) sortByDate(m.versions);  // as published, now that the dates are known
+}
+
+bool cachedDigest(std::string const & path, uint8_t sha[32]) {
+  unsigned long size, mtime;
+  FILE * f = stamp(path, size, mtime) ? fopen(CACHE, "rb") : nullptr;
+  if (!f) return false;
+  bool found = false;
+  char line[400];
+  while (fgets(line, sizeof(line), f)) {
+    // "<size> <mtime> <sha256> <features> <path>": the last line of the file wins, as in loadFingerprints
+    char *p = line, *end;
+    if (strtoul(p, &end, 10) != size || *end != ' ') continue;
+    if (strtoul(p = end + 1, &end, 10) != mtime || *end != ' ') continue;
+    const char * hex = end + 1;
+    if (strlen(hex) < 66 || hex[64] != ' ') continue;
+    strtol(p = (char *)hex + 65, &end, 10);
+    if (end == p || *end != ' ') continue;
+    char * name = end + 1;
+    size_t length = strlen(name);
+    while (length && (name[length - 1] == '\n' || name[length - 1] == '\r')) name[--length] = 0;
+    if (path == name && fromHex(hex, sha)) found = true;
+  }
+  fclose(f);
+  return found;
 }
 
 static void remember(Version const & v, const uint8_t sha[32], int features) {
