@@ -2,28 +2,32 @@
 
 ## [Unreleased]
 
+## [1.1.4] - 2026-12-11
+
 ### Added
 
 - **A keyboard on the screen** for the name and the password of a network in the WiFi mode: a board
-  with a joystick or pad alone can join a network now.
-- **The last fault, on the web page**: when a fault restarts the loader, the page says so at the top
-  and shows where it was under *Loader → Diagnosis*, ready to copy into a report or to open one on
-  GitHub, with the debug files of that version. The trace keeps more of what led to the fault.
+  with a joystick or pad alone can join a network now. Its ESC key leaves without changing anything.
+- **The last fault, on the web page**: when a fault restarts the loader, the page says so and shows
+  where it was under *Loader → Diagnosis*, ready for a report, with the debug files of that version.
 
 ### Changed
 
-- **The buttons of the pads, by screen**: in the menu A boots, B chooses the video mode, Y Bluetooth, Z
-  the filter (X on a Bluetooth pad), START the options and MODE the WiFi mode; in the WiFi mode A looks
-  for versions, B goes back and MODE chooses the network; C (CAPTURE) takes a screenshot everywhere.
-  X of a DB9 joystick, over A, no longer boots. Every text that says what to press names the button
-  that does it on that screen with the device used last ("2 new versions: A to see them").
+- **The buttons of the pads, by screen**: in the menu A boots, B video mode, Y Bluetooth, Z filter (X
+  on a Bluetooth pad), START options and MODE WiFi; in the WiFi mode A looks for versions, B goes back
+  and MODE chooses the network; C (CAPTURE) takes a screenshot everywhere. X of a DB9 joystick no
+  longer boots.
+- **Every screen names the keys of the device used last** (keyboard, DB9 joystick or Bluetooth pad),
+  and changes them when another one is used.
+- The help has the screenshot, and the keys of the ZX keyboard when it is the one in use.
+- The Bluetooth screen speaks of devices: keyboards are paired there too.
 
 ### Fixed
 
 - The MODE button of a joystick wrote a W in the name or the password of a network.
-- Versions already on the card showed as untested in the WiFi mode when the name of their release on
-  GitHub was not the one of the list of known versions (1.0rc1.hotfix1): they are known by their image
-  now. The screen of the versions is called *Available versions*.
+- Versions already on the card showed as untested in the WiFi mode when their name on GitHub was not
+  the one of the list of known versions. The screen of versions is now *Available versions*.
+- The message of a filter with no versions was cut: it goes over two lines.
 
 ## [1.1.3] - 2026-12-11
 
