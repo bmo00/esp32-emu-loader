@@ -73,9 +73,11 @@ static std::string integer(uint8_t type, const uint8_t * data) {
 bool nvsSettings(NvsReader const & read, uint32_t size, std::vector<NvsSetting> & out) {
   out.clear();
   std::vector<uint8_t> page(PAGE_SIZE);
-  std::map<uint8_t, std::string> spaces;                                            // namespace index -> name
-  std::vector<std::pair<uint8_t, NvsSetting>> found;                                // namespace index, setting
-  std::map<std::pair<uint8_t, std::string>, std::map<uint8_t, std::string>> blobs;  // chunks by index
+  std::map<uint8_t, std::string> spaces;              // namespace index -> name
+  std::vector<std::pair<uint8_t, NvsSetting>> found;  // namespace index, setting
+  // where the chunks of each blob are (offset, length), by index: read again at the end for their digest,
+  // not kept (the pairings of Bluetooth and others did not fit in a board without PSRAM)
+  std::map<std::pair<uint8_t, std::string>, std::map<uint8_t, std::pair<uint32_t, uint32_t>>> blobs;
   for (uint32_t start = 0; start + PAGE_SIZE <= size; start += PAGE_SIZE) {
     if (!read(start, page.data(), PAGE_SIZE)) return false;
     if (little(page.data(), 4) == PAGE_UNUSED) continue;
@@ -98,11 +100,11 @@ bool nvsSettings(NvsReader const & read, uint32_t size, std::vector<NvsSetting> 
       } else if (type == STR || type == BLOB_DATA) {
         uint32_t length = little(data, 2);
         uint32_t room = (ENTRIES_PER_PAGE - index - 1) * ENTRY_SIZE;
-        std::string body((const char *)entry + ENTRY_SIZE, std::min(length, room));
-        if (type == STR)
+        if (type == STR) {
+          std::string body((const char *)entry + ENTRY_SIZE, std::min(length, room));
           found.push_back({ space, { "", key, "str", body.substr(0, body.find('\0')) } });
-        else
-          blobs[{ space, key }][chunk] = body;
+        } else
+          blobs[{ space, key }][chunk] = { start + FIRST_ENTRY + (index + 1) * ENTRY_SIZE, std::min(length, room) };
       } else if ((type & 0x0F) != 0 && (type & 0xE0) == 0) {
         found.push_back({ space, { "", key, typeName(type), integer(type, data) } });
       }
@@ -112,10 +114,15 @@ bool nvsSettings(NvsReader const & read, uint32_t size, std::vector<NvsSetting> 
   for (auto const & b : blobs) {
     Sha256 sha;
     size_t length = 0;
-    for (auto const & chunk : b.second) {
-      sha.update(chunk.second.data(), chunk.second.size());
-      length += chunk.second.size();
-    }
+    uint8_t piece[256];
+    for (auto const & chunk : b.second)
+      for (uint32_t done = 0; done < chunk.second.second;) {
+        uint32_t n = std::min<uint32_t>(sizeof(piece), chunk.second.second - done);
+        if (!read(chunk.second.first + done, piece, n)) return false;
+        sha.update(piece, n);
+        done += n;
+        length += n;
+      }
     uint8_t digest[32];
     sha.final(digest);
     char text[64];
@@ -123,10 +130,11 @@ bool nvsSettings(NvsReader const & read, uint32_t size, std::vector<NvsSetting> 
              digest[2], digest[3], digest[4], digest[5]);
     found.push_back({ b.first.first, { "", b.first.second, "blob", text } });
   }
+  out.reserve(found.size());
   for (auto & f : found) {
     auto name = spaces.find(f.first);
     f.second.space = name != spaces.end() ? name->second : std::to_string(f.first);
-    out.push_back(f.second);
+    out.push_back(std::move(f.second));
   }
   std::sort(out.begin(), out.end(), [](NvsSetting const & a, NvsSetting const & b) {
     return a.space != b.space ? a.space < b.space : a.key < b.key;

@@ -1083,14 +1083,20 @@ static esp_err_t nvsApi(httpd_req_t * r) {
   // a saved copy with the changes still pending from the editor, marked
   std::vector<bool> pending(settings.size(), false);
   if (from != "flash" && query(r, "prev") != "1") nvsEditsOverlay(settings, nvsEditsRead(nvsEditsPath(from)), pending);
-  std::string s =
-      "{\"undo\":" + std::string(from == "flash" && nvsUndoAvailable() ? "true" : "false") + ",\"settings\":[";
-  for (size_t i = 0; i < settings.size(); ++i) {
+  // a piece at a time: the whole answer in one text did not always fit without PSRAM
+  httpd_resp_set_type(r, "application/json");
+  httpd_resp_set_hdr(r, "Cache-Control", "no-store");
+  bool ok = true;
+  auto send = [&](std::string const & s) { ok = ok && httpd_resp_send_chunk(r, s.data(), s.size()) == ESP_OK; };
+  send("{\"undo\":" + std::string(from == "flash" && nvsUndoAvailable() ? "true" : "false") + ",\"settings\":[");
+  for (size_t i = 0; i < settings.size() && ok; ++i) {
     NvsSetting const & n = settings[i];
-    s += std::string(i ? "," : "") + "{\"s\":" + jsonString(n.space) + ",\"k\":" + jsonString(n.key) + ",\"t\":\"" +
-         n.type + "\",\"v\":" + jsonString(n.value) + (pending[i] ? ",\"p\":1" : "") + "}";
+    send(std::string(i ? "," : "") + "{\"s\":" + jsonString(n.space) + ",\"k\":" + jsonString(n.key) + ",\"t\":\"" +
+         n.type + "\",\"v\":" + jsonString(n.value) + (pending[i] ? ",\"p\":1" : "") + "}");
   }
-  return json(r, s + "]}");
+  send("]}");
+  if (!ok) return ESP_FAIL;
+  return httpd_resp_send_chunk(r, nullptr, 0);
 }
 
 // The figures of the diagnosis panel (stats.h): memory, load of the cores, stacks
