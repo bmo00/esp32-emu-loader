@@ -182,8 +182,21 @@ static void scan() {
       // fewer releases of the extra emulators: the offers of every repository stay in memory
       bool extra = s.kind > 0 && s.kind <= (int)emulators().size() && emulators()[s.kind - 1].extra;
       WebManifest manifest;
-      bool ok = s.web ? readManifest(s.repo, manifest, stats, err)
-                      : githubReleases(s.repo, extra ? EXTRA_RELEASES : releasesWanted, releases, stats, err);
+      auto read = [&]() {
+        return s.web ? readManifest(s.repo, manifest, stats, err)
+                     : githubReleases(s.repo, extra ? EXTRA_RELEASES : releasesWanted, releases, stats, err);
+      };
+      bool ok = read();
+      // a connection that did not open (connect 0x7002) is tried once more: without PSRAM, a moment
+      // without memory for TLS made one source of six fail now and then
+      if (!ok && err.compare(0, 7, "connect") == 0) {
+        LOG("versions: %s, %s, trying again", s.repo.c_str(), err.c_str());
+        vTaskDelay(pdMS_TO_TICKS(1000));
+        err.clear();
+        releases.clear();
+        manifest = WebManifest();
+        ok = read();
+      }
       if (!ok) {
         setStep(step, STEP_FAILED);
         {
