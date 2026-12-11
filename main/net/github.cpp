@@ -27,6 +27,8 @@
 // connection failed now and then. One connection at a time uses it; another one gets its own.
 static void * inputBuffer = nullptr;
 static std::atomic<bool> inputBufferUsed(false);
+// For the log: what mbedTLS asked for and did not get since the connection started
+static std::atomic<uint32_t> tlsFailures(0), tlsFailedBytes(0);
 // what mbedTLS asks for: the 16384 bytes of a record and its header, MAC and padding
 static constexpr size_t INPUT_LEAST = 16384, INPUT_MOST = 17 * 1024;
 
@@ -37,8 +39,13 @@ static void * tlsCalloc(size_t n, size_t size) {
     return inputBuffer;
   }
 
-  return heap_caps_calloc_prefer(n, size, 2, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT,
-                                 MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+  void * p =
+      heap_caps_calloc_prefer(n, size, 2, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+  if (!p && bytes) {
+    ++tlsFailures;
+    if (bytes > tlsFailedBytes) tlsFailedBytes = bytes;
+  }
+  return p;
 }
 
 static void tlsFree(void * ptr) {
@@ -88,6 +95,8 @@ bool httpsGet(std::string const & url, const char * accept, std::function<bool(c
               HttpsStats & stats, std::string & error) {
   int64_t start = esp_timer_get_time();
   sample(stats);
+  tlsFailures = 0;
+  tlsFailedBytes = 0;
   esp_http_client_config_t c = {};
   c.url = url.c_str();
   c.crt_bundle_attach = esp_crt_bundle_attach;
@@ -116,6 +125,14 @@ bool httpsGet(std::string const & url, const char * accept, std::function<bool(c
     sample(stats);
     if (e != ESP_OK) {
       error = hexError("connect", e);
+      // what failed: the memory of TLS (and whether the reserved buffer was free), or the network
+      char why[96];
+      snprintf(why, sizeof(why), " (errno %d, TLS memory not given %u times, up to %u bytes, reserve %s)",
+               esp_http_client_get_errno(h), (unsigned)tlsFailures, (unsigned)tlsFailedBytes,
+               !inputBuffer      ? "none"
+               : inputBufferUsed ? "in use"
+                                 : "free");
+      error += why;
       break;
     }
     int64_t length = esp_http_client_fetch_headers(h);
