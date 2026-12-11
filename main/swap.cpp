@@ -618,6 +618,11 @@ static void syncBluetooth(Version const & version) {
   std::string emulator = emulatorKey(version.id);
   int share = btShareWith(emulator, version.features);
   const char * space = videoSpace(emulator, version.shown());
+  if (hostBoard.psramKB == 0) {
+    if (share != BT_SHARE_NONE) bluetoothOffInEmulator(space);
+    bluetoothShareCleared();
+    return;
+  }
   LOG("bluetooth sync %s: %s", version.id.c_str(),
       share == BT_SHARE_NONE   ? "no Bluetooth in it"
       : share == BT_SHARE_KEYS ? "pairings"
@@ -640,7 +645,8 @@ static void writeSettings(Version const & version, SwapUi & ui, LaunchSettings c
   if (s.resetButtonOff) syncResetButton(version);
   if (s.easterEggs) syncEasterEgg(version);
   if (s.startMsgOff) syncStartMsg(version);
-  if (s.bluetooth)
+  // without PSRAM always: the Bluetooth of the emulator goes off there, whatever the options say
+  if (s.bluetooth || hostBoard.psramKB == 0)
     syncBluetooth(version);
   else
     bluetoothShareCleared();
