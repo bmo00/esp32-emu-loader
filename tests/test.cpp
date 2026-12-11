@@ -602,8 +602,11 @@ static void testFingerprint() {
   CHECK(v.compat == COMPAT_OK && (v.features & FEATURE_NEEDS_PSRAM) && (v.features & FEATURE_MCP_KEYBOARD));
   Version w = { "mspx/copy", "copy", "", STAGE_RELEASE, -1, CHECK_PENDING, nullptr };
   // a version found on GitHub, before it is downloaded: what the database says of it for a board
-  CHECK(versionFit("espectrum", "1.5", 0, true) == FIT_OK &&
+  CHECK(versionFit("espectrum", "1.5", 4096, true) == FIT_OK &&
         versionFit("espectrum", "9.9", 4096, false) == FIT_UNKNOWN);
+  // ESP-IDF stops 1.5 without PSRAM ("needed for external .bss segment"), not 1.4.15
+  CHECK(versionFit("espectrum", "1.5", 0, false) == FIT_NO_PSRAM &&
+        versionFit("mspx", "0.1", 0, false) == FIT_NO_PSRAM && versionFit("espectrum", "1.4.15", 0, false) == FIT_OK);
   CHECK(versionFit("cpcesp", "1.0", 0, false) == FIT_NO_PSRAM && versionFit("cpcesp", "1.0", 4096, false) == FIT_OK);
   CHECK(versionFit("espectrum", "1.4.15", 4096, true) == FIT_NO_KEYBOARD &&
         versionFit("espectrum", "1.4.15", 4096, false) == FIT_OK);

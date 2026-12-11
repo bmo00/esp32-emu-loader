@@ -104,6 +104,9 @@ static const struct {
   int feature;
 } MARKS[] = {
   { "Failed to init external RAM!", FEATURE_NEEDS_PSRAM },
+  // ESP-IDF stops with this one too, where the image keeps variables in PSRAM: ESPectrum 1.5 pr4 and
+  // later, MSPX, CPCESP 0.90 and later (a black screen on a board without it)
+  { "needed for external .bss segment", FEATURE_NEEDS_PSRAM },
   { "MCP23017", FEATURE_MCP_KEYBOARD },
   { "Bluepad32", FEATURE_BLUETOOTH },
   { "btGP1MAC", FEATURE_BT_SLOTS },
@@ -114,7 +117,7 @@ static const struct {
 };
 // Written with the features in the cache, times 256: the texts above were all looked for. Raise it
 // when a text is added or what the cache holds is wrong: the images read before are read again once
-static constexpr int MARKS_VERSION = 7;
+static constexpr int MARKS_VERSION = 8;
 
 void loadFingerprints(std::vector<Emulator> & list) {
   FILE * f = fopen(CACHE, "rb");
@@ -198,7 +201,8 @@ bool FingerprintWorker::idle(std::vector<Emulator> const & list) const {
 }
 
 // Texts looked for may span two pieces: the end of a piece stays before the next one
-static const size_t TAIL = 32, PIECE = 4096;
+// TAIL: what is kept of a piece for the next one, longer than any text of MARKS
+static const size_t TAIL = 64, PIECE = 4096;
 
 void FingerprintWorker::stop() {
   sha.reset();  // lets the SHA accelerator go
