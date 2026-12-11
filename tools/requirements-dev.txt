@@ -1,0 +1,8 @@
+# The tools of the format checks (tools/check_format.sh) and the compiler of the PC tests
+# (tests/run.sh), with the versions CI uses: pip install -r tools/requirements-dev.txt
+clang-format==23.1.5
+ruff==0.17.6
+shellcheck-py==0.11.0.1
+shfmt-py==4.3.0
+actionlint-py==1.7.12.25
+ziglang==0.17.1

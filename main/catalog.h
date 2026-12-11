@@ -9,6 +9,7 @@
 // Subfolders (Releases, Prereleases...) are read too, up to three levels; other extensions (.upg)
 // are ignored and any other folder gets its own entry.
 #pragma once
+#include <stdint.h>
 #include <string>
 #include <vector>
 

@@ -172,7 +172,9 @@ bool zipRewrite(std::string const & zip, std::string const & entry, std::string 
   put32(end + 12, central.size());
   put32(end + 16, written);
   put16(end + 20, comment.size());
-  ok = ok && fwrite(central.data(), 1, central.size(), o) == central.size() && fwrite(end, 1, 22, o) == 22 &&
+  // a zip left with no entries has no directory to write: its data() may be null
+  ok = ok && (central.empty() || fwrite(central.data(), 1, central.size(), o) == central.size()) &&
+       fwrite(end, 1, 22, o) == 22 &&
        (comment.empty() || fwrite(comment.data(), 1, comment.size(), o) == comment.size());
   ok = fclose(o) == 0 && ok;
   if (!ok) remove(out.c_str());

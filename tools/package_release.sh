@@ -4,6 +4,10 @@
 #   loader-VERSION.bin       the loader alone, for updates from the WiFi mode (the name it looks for)
 #   bootloader.bin
 #   loader.ini.example       every setting with its default (the loader.ini the loader creates)
+#   debug-VERSION.zip        the ELF and the map file of the build: what turns the addresses of a
+#                            fault in loader.log into functions and lines (xtensa-esp32-elf-addr2line
+#                            -pfiaC -e esp32-emu-loader.elf ADDRESS...)
+#   SHA256SUMS               the SHA-256 of the files above (sha256sum -c SHA256SUMS)
 # Usage: tools/package_release.sh VERSION   (with ESP-IDF in the environment)
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -22,5 +26,10 @@ python "$esptool" --chip esp32 merge_bin -o "dist/loader-full-$version.bin" \
   0x220000 build/esp32-emu-loader.bin
 cp build/esp32-emu-loader.bin "dist/loader-$version.bin"
 cp build/bootloader/bootloader.bin tools/loader.ini.example dist/
+python -c 'import sys, zipfile
+with zipfile.ZipFile(sys.argv[1], "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+    for name in sys.argv[2:]:
+        z.write("build/" + name, name)' "dist/debug-$version.zip" esp32-emu-loader.elf esp32-emu-loader.map
+(cd dist && sha256sum -- * >../SHA256SUMS && mv ../SHA256SUMS .)
 
 ls -l dist

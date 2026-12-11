@@ -8,6 +8,9 @@
   installer has its languages in a menu, the GitHub mark in its header, the supported boards named in
   its introduction, the CH340 and CP210x drivers linked to their downloads, and a clearer last
   paragraph: the emulators come from the WiFi mode, and other versions can be copied by hand.
+- Each release brings `SHA256SUMS`, to check the downloads, and `debug-<version>.zip`, which turns the
+  addresses of a fault in `loader.log` into functions and lines. A release is now published when the
+  pull request of its version is merged.
 
 ### Fixed
 

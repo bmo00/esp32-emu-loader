@@ -1,0 +1,9 @@
+{
+  "name": "esp32-emu-loader-tools",
+  "private": true,
+  "description": "Versions of the Node tools: prettier (tools/check_format.sh) and Playwright (artwork, screenshots and the checks of the web pages). Install with: npm install --prefix tools",
+  "devDependencies": {
+    "playwright": "1.65.0",
+    "prettier": "3.10.2"
+  }
+}

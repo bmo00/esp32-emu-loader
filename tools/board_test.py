@@ -16,6 +16,13 @@ Commands:
   flash    --host H --path P [--entry E]      flashes an image from the WiFi mode and waits for the
                                               board to come back with it loaded
   log      --host H                           /loader.old.log and /loader.log
+  memory   --host H [--save F] [--baseline F] the memory of the WiFi mode now (free internal RAM, its
+                                              largest block and its lowest since the start; PSRAM;
+                                              the two tightest stacks) as a Markdown table; --save
+                                              keeps the numbers, --baseline compares with a file
+                                              saved before. A board with PSRAM and one without (or
+                                              the build of tools/build_nopsram.sh) give the two
+                                              columns that no build on a PC can
 
 Every line the loader logs also goes out of the serial port at 115200 baud, with or without the log
 file. pyserial and esptool come with ESP-IDF (. .tools/env.sh), or: pip install pyserial esptool
@@ -347,6 +354,30 @@ def cmd_log(args: argparse.Namespace) -> None:
     sys.stdout.write(data.decode("utf-8", "replace") if isinstance(data, bytes) else json.dumps(data))
 
 
+def cmd_memory(args: argparse.Namespace) -> None:
+    """Prints the memory of the board as a Markdown table, next to a measure saved before."""
+    status, stats = Api(args.host).call("GET", "/api/stats")
+    if status != 200 or not isinstance(stats, dict):
+        sys.exit(f"/api/stats: HTTP {status}")
+    now = {
+        "internal RAM free": stats["ram"],
+        "largest free block": stats["ramLargest"],
+        "lowest since the start": stats["ramMin"],
+        "PSRAM free": stats["ps"] if stats["psram"] else None,
+    }
+    now.update({f"stack left, {s['name']}": s["free"] for s in stats.get("stacks", [])})
+    before = json.loads(Path(args.baseline).read_text()) if args.baseline else {}
+    print(f"| bytes ({'with' if stats['psram'] else 'without'} PSRAM) | now | before | change |")
+    print("|---|--:|--:|--:|")
+    for name, value in now.items():
+        old = before.get(name)
+        change = f"{value - old:+,d}" if value is not None and old is not None else "-"
+        shown = "-" if value is None else f"{value:,d}"
+        print(f"| {name} | {shown} | {'-' if old is None else format(old, ',d')} | {change} |")
+    if args.save:
+        Path(args.save).write_text(json.dumps(now, indent=1) + "\n")
+
+
 # ---- Command line ----
 
 COMMANDS: dict[str, Callable[[argparse.Namespace], None]] = {
@@ -358,6 +389,7 @@ COMMANDS: dict[str, Callable[[argparse.Namespace], None]] = {
     "web": cmd_web,
     "flash": cmd_flash,
     "log": cmd_log,
+    "memory": cmd_memory,
 }
 
 
@@ -394,6 +426,10 @@ def parse_arguments() -> argparse.Namespace:
     command.add_argument("--timeout", type=float, default=180, help="seconds to wait for the board")
     command = commands.add_parser("log", help="print the log files")
     command.add_argument("--host", required=True, help="address of the board")
+    command = commands.add_parser("memory", help="the memory of the WiFi mode, as a table")
+    command.add_argument("--host", required=True, help="address of the board")
+    command.add_argument("--save", help="write the numbers to this JSON file")
+    command.add_argument("--baseline", help="JSON file of an earlier --save to compare with")
     return parser.parse_args()
 
 
