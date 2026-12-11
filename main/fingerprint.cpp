@@ -37,7 +37,7 @@ static bool sameVersionName(std::string const & name, const char * known) {
   return rest == " alpha" || rest == ".alpha" || rest == " beta" || rest == ".beta";
 }
 
-Fit versionFit(std::string const & emulator, std::string const & version, int psramKB, bool espectrumPlus) {
+Fit versionFit(std::string const & emulator, std::string const & version, HostBoard const & board) {
   // every image of that version (the whole one and its app): what any of them needs
   int needs = -1;
   bool spiffs = false;
@@ -48,8 +48,8 @@ Fit versionFit(std::string const & emulator, std::string const & version, int ps
   }
   if (needs < 0) return FIT_UNKNOWN;
   if (spiffs && (needs & FEATURE_USES_SPIFFS)) return FIT_OLD_LAYOUT;
-  if ((needs & FEATURE_NEEDS_PSRAM) && psramKB == 0) return FIT_NO_PSRAM;
-  if (espectrumPlus && !(needs & FEATURE_MCP_KEYBOARD)) return FIT_NO_KEYBOARD;
+  if ((needs & FEATURE_NEEDS_PSRAM) && board.psramKB == 0) return FIT_NO_PSRAM;
+  if (board.zxBoard && !readsZxKeyboard(emulator, needs, board.espectrumPlus)) return FIT_NO_KEYBOARD;
   return FIT_OK;
 }
 

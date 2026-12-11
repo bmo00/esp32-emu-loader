@@ -41,6 +41,9 @@ su conector USB-A, y las pantallas nombran sus teclas (BREAK, EDIT, EXT):
 | letras y números, CAPS SHIFT para mayúsculas | lo mismo |
 | SYMBOL SHIFT + tecla | el símbolo rojo del 48K (`! @ # $ % & ' ( ) _ < > ; " = + - ^ : ? / * , .`) |
 
+MSPX no lee el teclado ZX Spectrum, ni en las placas ESPectrum ni en las ESPectrum+: usa un teclado
+PS/2 o uno Bluetooth compartido con él (el menú avisa si no hay ninguno). Su menú se abre con F5.
+
 ## Teclados USB
 La placa solo entiende PS/2. Un teclado USB que no hable también PS/2 funciona con un adaptador de
 USB a PS/2 como el [USB2PS2](https://github.com/destroyer-dcf/usb2ps2) de Destroyer, hecho para

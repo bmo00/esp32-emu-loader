@@ -50,9 +50,9 @@ e7ea19a075119e8c51b99f623d221dbb176a79283b8dca8599f66c186ae484ac,cpcesp,0.90.pr1
 e665124c7443837a17e89367503e360792b48e55590285622bb54407325adaa8,cpcesp,0.90.pr8,official,patreon,alpha,20251215,psram,ok
 6d9680c500fdf1f2b9fdae87292324920bdd2f801bdea022a9db2fd54b3cc887,cpcesp,0.90.pr9,official,patreon,alpha,20251220,psram,ok
 cd20f7a06d38189fc9be879b51c40712ca25e1d508fb31348deae5a5e6bda3f8,cpcesp,1.0,official,web,release,20261108,psram+zxplus+db9+rstbutton,ok
-f1c35bb97f47e1f204595048d9f7fd4a8a9fbf7945822b01837b8ad58a0c81f1,mspx,0.1.alpha,official,web,alpha,20260628,psram+zxplus+bluetooth+btslots+db9+rstbutton+btscanboot,ok
-86e9b5fdb23cce7644958240ab5a2bdfe4210a8fc16964ce1a4a4bb0c0520ac5,mspx,0.27.683.1.alpha,official,patreon,alpha,20260604,psram+zxplus+bluetooth+btslots+db9+rstbutton+btscanboot,ok
-c9b0afac1dbe256089fa72b64f4d969f4a9a4328e32701c40223e9e65acc31d5,mspx,0.27.683.alpha,official,patreon,alpha,20260602,psram+zxplus+bluetooth+btslots+db9+rstbutton+btscanboot,ok
+f1c35bb97f47e1f204595048d9f7fd4a8a9fbf7945822b01837b8ad58a0c81f1,mspx,0.1.alpha,official,web,alpha,20260628,psram+bluetooth+btslots+db9+rstbutton+btscanboot,ok
+86e9b5fdb23cce7644958240ab5a2bdfe4210a8fc16964ce1a4a4bb0c0520ac5,mspx,0.27.683.1.alpha,official,patreon,alpha,20260604,psram+bluetooth+btslots+db9+rstbutton+btscanboot,ok
+c9b0afac1dbe256089fa72b64f4d969f4a9a4328e32701c40223e9e65acc31d5,mspx,0.27.683.alpha,official,patreon,alpha,20260602,psram+bluetooth+btslots+db9+rstbutton+btscanboot,ok
 45ed3adefd299bc381d79ebd2e915286295bf2d4f3fd779279045435f60a7b7e,espectrum,1.2,official,github,release,20240525,none,ok
 fc98e6997db85dfef8b91434a26f34aae21d82b9ebac92c339bb45d7caa0d91b,espectrum,1.3.2,official,github,release,20241028,none,ok
 f02edd786cba6a3302270619f1c9bb4b0f33d0485876717bcdebd026262e31ed,espectrum,1.3,official,github,release,20241007,none,ok

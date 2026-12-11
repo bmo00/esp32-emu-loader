@@ -602,18 +602,33 @@ static void testFingerprint() {
   CHECK(v.compat == COMPAT_OK && (v.features & FEATURE_NEEDS_PSRAM) && (v.features & FEATURE_MCP_KEYBOARD));
   Version w = { "mspx/copy", "copy", "", STAGE_RELEASE, -1, CHECK_PENDING, nullptr };
   // a version found on GitHub, before it is downloaded: what the database says of it for a board
-  CHECK(versionFit("espectrum", "1.5", 4096, true) == FIT_OK &&
-        versionFit("espectrum", "9.9", 4096, false) == FIT_UNKNOWN);
+  // a board: PSRAM in KB, and an ESPectrum+ (which has a membrane)
+  auto board = [](int psramKB, bool espectrumPlus, bool zxBoard = false) {
+    HostBoard b;
+    b.psramKB = psramKB;
+    b.espectrumPlus = espectrumPlus;
+    b.zxBoard = zxBoard || espectrumPlus;
+    return b;
+  };
+  CHECK(versionFit("espectrum", "1.5", board(4096, true)) == FIT_OK &&
+        versionFit("espectrum", "9.9", board(4096, false)) == FIT_UNKNOWN);
   // ESP-IDF stops 1.5 without PSRAM ("needed for external .bss segment"), not 1.4.15
-  CHECK(versionFit("espectrum", "1.5", 0, false) == FIT_NO_PSRAM &&
-        versionFit("mspx", "0.1", 0, false) == FIT_NO_PSRAM && versionFit("espectrum", "1.4.15", 0, false) == FIT_OK);
-  CHECK(versionFit("cpcesp", "1.0", 0, false) == FIT_NO_PSRAM && versionFit("cpcesp", "1.0", 4096, false) == FIT_OK);
-  CHECK(versionFit("espectrum", "1.4.15", 4096, true) == FIT_NO_KEYBOARD &&
-        versionFit("espectrum", "1.4.15", 4096, false) == FIT_OK);
-  CHECK(versionFit("espectrum", "1.0beta1", 4096, false) == FIT_OLD_LAYOUT &&
-        versionFit("espectrum", "1.0", 4096, false) == FIT_OK);  // 1.0 keeps the partition and does not use it
-  CHECK(versionFit("cpcesp", "0.84.1", 4096, false) == FIT_OK);  // "0.84.1 alpha" in the database
-  CHECK(!classify(w, cpc));                                      // right file, wrong folder
+  CHECK(versionFit("espectrum", "1.5", board(0, false)) == FIT_NO_PSRAM &&
+        versionFit("mspx", "0.1", board(0, false)) == FIT_NO_PSRAM &&
+        versionFit("espectrum", "1.4.15", board(0, false)) == FIT_OK);
+  CHECK(versionFit("cpcesp", "1.0", board(0, false)) == FIT_NO_PSRAM &&
+        versionFit("cpcesp", "1.0", board(4096, false)) == FIT_OK);
+  CHECK(versionFit("espectrum", "1.4.15", board(4096, true)) == FIT_NO_KEYBOARD &&
+        versionFit("espectrum", "1.4.15", board(4096, false)) == FIT_OK);
+  CHECK(versionFit("espectrum", "1.0beta1", board(4096, false)) == FIT_OLD_LAYOUT &&
+        versionFit("espectrum", "1.0", board(4096, false)) == FIT_OK);  // 1.0 keeps the partition and does not use it
+  CHECK(versionFit("cpcesp", "0.84.1", board(4096, false)) == FIT_OK);
+  // MSPX does not read the ZX keyboard of any board, ESPectrum the membrane of an ESPectrum board
+  CHECK(versionFit("mspx", "0.1", board(4096, true)) == FIT_NO_KEYBOARD &&
+        versionFit("mspx", "0.1", board(4096, false, true)) == FIT_NO_KEYBOARD &&
+        versionFit("mspx", "0.1", board(4096, false)) == FIT_OK);
+  CHECK(versionFit("espectrum", "1.4.15", board(4096, false, true)) == FIT_OK);  // "0.84.1 alpha" in the database
+  CHECK(!classify(w, cpc));                                                      // right file, wrong folder
   CHECK(w.check == CHECK_MISMATCH && !w.dbVersion && w.compat < 0);
   Version named = { "cpcesp/CPCESP.0.85", "0.85", "", STAGE_RELEASE, -1, CHECK_PENDING, nullptr };
   classify(named, d);  // name of a known version, other contents
@@ -724,8 +739,19 @@ static void testFingerprint() {
   cpc84.dbVersion = "1.0";
   CHECK(problem(cpc84) == PROBLEM_PSRAM);
   hostBoard.psramKB = 4096;
-  hostBoard.espectrumPlus = true;
-  CHECK(problem(*needs) == PROBLEM_NONE && problem(*plain) == PROBLEM_KEYBOARD && bootable(*plain));
+  hostBoard.espectrumPlus = hostBoard.zxBoard = true;
+  // an ESPectrum+: the images that read its keyboard (the text of the MCP23017), as ESPectrum images
+  Version mcp = *needs, noMcp = *plain;
+  mcp.id = "espectrum/ESPectrum.9.0";
+  noMcp.id = "espectrum/ESPectrum.9.1";
+  CHECK(problem(mcp) == PROBLEM_NONE && problem(noMcp) == PROBLEM_KEYBOARD && bootable(noMcp));
+  // MSPX reads no ZX keyboard, its text of the MCP23017 included; with another keyboard, no warning
+  CHECK(problem(*needs) == PROBLEM_KEYBOARD && problem(mspx) == PROBLEM_KEYBOARD && bootable(*needs));
+  hostBoard.otherKeyboard = true;
+  CHECK(problem(*needs) == PROBLEM_NONE && problem(noMcp) == PROBLEM_NONE);
+  // an ESPectrum: the membrane is read by all but MSPX
+  hostBoard.espectrumPlus = hostBoard.otherKeyboard = false;
+  CHECK(problem(noMcp) == PROBLEM_NONE && problem(*plain) == PROBLEM_KEYBOARD);
   hostBoard = HostBoard();
   remove((dir + "/MSPX.9.0.alpha.bin").c_str());
   remove((dir + "/MSPX.9.1.alpha.bin").c_str());

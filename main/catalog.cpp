@@ -132,12 +132,22 @@ HostBoard hostBoard;
 // stopping with the text the others print, so it is known by the emulator
 static bool needsPsramByVersion(Version const & v) { return emulatorKey(v.id) == "cpcesp"; }
 
+bool readsZxKeyboard(std::string const & emulator, int features, bool espectrumPlus) {
+  if (emulator == "mspx") return false;
+  // the ESPectrum+ keyboard is read by the images that have its code; the membrane of the ESPectrum
+  // boards by every other emulator
+  return !espectrumPlus || (features & FEATURE_MCP_KEYBOARD);
+}
+
 Problem problem(Version const & v) {
   if (layoutBlocked(v)) return PROBLEM_LAYOUT;
   if (needsPsramByVersion(v) && hostBoard.psramKB == 0) return PROBLEM_PSRAM;
-  if (v.features < 0) return PROBLEM_NONE;  // not read yet
+  std::string emulator = emulatorKey(v.id);
+  bool membraneOnly = hostBoard.zxBoard && !hostBoard.otherKeyboard;
+  if (membraneOnly && emulator == "mspx") return PROBLEM_KEYBOARD;  // known without reading the image
+  if (v.features < 0) return PROBLEM_NONE;                          // not read yet
   if ((v.features & FEATURE_NEEDS_PSRAM) && hostBoard.psramKB == 0) return PROBLEM_PSRAM;
-  if (hostBoard.espectrumPlus && !(v.features & FEATURE_MCP_KEYBOARD)) return PROBLEM_KEYBOARD;
+  if (membraneOnly && !readsZxKeyboard(emulator, v.features, hostBoard.espectrumPlus)) return PROBLEM_KEYBOARD;
   return PROBLEM_NONE;
 }
 

@@ -545,6 +545,18 @@ static void bootSelected(MenuState & m, FingerprintWorker & fingerprints) {
 // What changes by itself while the menu waits for keys, logged and shown at the foot of the menu.
 struct Watch {
   int btRevision = -1, btState = -1;
+  bool btKeyboardPaired = false;
+
+  // A keyboard the emulators read besides the membrane: a PS/2 one, or a Bluetooth one they get. With it
+  // an emulator that does not read the membrane (MSPX) is not warned about (catalog.h, otherKeyboard).
+  void otherKeyboard(MenuState const & m) {
+    bool other =
+        inputKeyboard() || (btKeyboardPaired && config.bluetooth && config.bluetoothShare && hostBoard.psramKB != 0);
+    if (other == hostBoard.otherKeyboard) return;
+    hostBoard.otherKeyboard = other;
+    if (hostBoard.zxBoard) LOG("a keyboard besides the membrane: %s", other ? "yes" : "no");
+    m.draw();
+  }
 
   // Bluetooth pads connected or paired: logged, and the mark at the foot of the menu.
   void bluetooth(MenuState const & m) {
@@ -567,7 +579,12 @@ struct Watch {
           (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT));
     }
     bool keyboard = false;
-    for (int i = 0; i < count; ++i) keyboard = keyboard || (pads[i].keyboard && pads[i].seat >= 0);
+    btKeyboardPaired = false;
+    for (int i = 0; i < count; ++i) {
+      keyboard = keyboard || (pads[i].keyboard && pads[i].seat >= 0);
+      btKeyboardPaired = btKeyboardPaired || pads[i].keyboard;
+    }
+    otherKeyboard(m);
     if (mark != ui.btMark || connected != ui.btConnected || keyboard != ui.btKeyboard) {
       ui.btMark = mark;
       ui.btConnected = connected;
@@ -587,6 +604,7 @@ struct Watch {
     ui.pad = inputPadLast();
     if (inputKeyboard() && !ui.keyboard) LOG("PS/2 keyboard found");
     ui.keyboard = inputKeyboard();
+    otherKeyboard(m);
     m.draw();
   }
 };
