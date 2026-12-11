@@ -737,45 +737,56 @@ static esp_err_t githubTest(httpd_req_t * r) {
   return json(r, out);
 }
 
-static std::string offersJson() {
-  ScanResult res;
-  if (updatesState() != SCAN_RUNNING) res = updatesResult();  // while it runs: only its steps
-  std::string s = "{\"running\":" + std::string(updatesState() == SCAN_RUNNING ? "true" : "false") +
-                  ",\"fresh\":" + decimal(res.fresh) + ",\"partial\":" + (res.partial ? "true" : "false") +
-                  ",\"offers\":[";
-  for (size_t i = 0; i < res.offers.size(); ++i) {
-    Offer const & o = res.offers[i];
-    s += std::string(i ? "," : "") + "{\"id\":" + decimal(i) + ",\"target\":" + jsonString(targetKey(o.target)) +
-         ",\"repo\":" + jsonString(o.repo) + ",\"tag\":" + jsonString(o.tag) + ",\"version\":" + jsonString(o.version) +
-         ",\"asset\":" + jsonString(o.file) + ",\"size\":" + decimal(o.size) + ",\"date\":" + jsonString(o.published) +
-         ",\"prerelease\":" + (o.prerelease ? "true" : "false") + ",\"web\":" + (o.url.empty() ? "false" : "true") +
-         ",\"sha256\":" + (o.sha256.empty() ? "false" : "true") + ",\"state\":\"" + OFFER_STATE_KEY[o.state] +
-         "\",\"fit\":" + decimal(o.fit) + "}";
-  }
-  s += "],\"errors\":[";
-  for (size_t i = 0; i < res.errors.size(); ++i) s += std::string(i ? "," : "") + jsonString(res.errors[i]);
+// The versions found, sent a piece at a time from the list itself: without PSRAM, a copy of the list
+// and the whole answer in one text did not always fit (and the loader stopped)
+static esp_err_t sendOffers(httpd_req_t * r) {
+  httpd_resp_set_type(r, "application/json");
+  httpd_resp_set_hdr(r, "Cache-Control", "no-store");
+  bool running = updatesState() == SCAN_RUNNING, ok = true;
+  auto send = [&](std::string const & s) { ok = ok && httpd_resp_send_chunk(r, s.data(), s.size()) == ESP_OK; };
+  auto offer = [](size_t i, Offer const & o) {
+    return std::string(i ? "," : "") + "{\"id\":" + decimal(i) + ",\"target\":" + jsonString(targetKey(o.target)) +
+           ",\"repo\":" + jsonString(o.repo) + ",\"tag\":" + jsonString(o.tag) +
+           ",\"version\":" + jsonString(o.version) + ",\"asset\":" + jsonString(o.file) +
+           ",\"size\":" + decimal(o.size) + ",\"date\":" + jsonString(o.published) +
+           ",\"prerelease\":" + (o.prerelease ? "true" : "false") + ",\"web\":" + (o.url.empty() ? "false" : "true") +
+           ",\"sha256\":" + (o.sha256.empty() ? "false" : "true") + ",\"state\":\"" + OFFER_STATE_KEY[o.state] +
+           "\",\"fit\":" + decimal(o.fit) + "}";
+  };
+  // while a search runs: only its steps
+  updatesVisit([&](ScanResult const & res) {
+    send("{\"running\":" + std::string(running ? "true" : "false") + ",\"fresh\":" + decimal(running ? 0 : res.fresh) +
+         ",\"partial\":" + (!running && res.partial ? "true" : "false") + ",\"offers\":[");
+    if (!running)
+      for (size_t i = 0; i < res.offers.size() && ok; ++i) send(offer(i, res.offers[i]));
+    send("],\"errors\":[");
+    if (!running)
+      for (size_t i = 0; i < res.errors.size() && ok; ++i) send(std::string(i ? "," : "") + jsonString(res.errors[i]));
+  });
   // the steps of the search running (or of the last one)
   static const char * const STEP_KEY[] = { "waiting", "working", "done", "failed" };
-  s += "],\"steps\":[";
+  send("],\"steps\":[");
   std::vector<ScanStep> steps = updatesSteps();
-  for (size_t i = 0; i < steps.size(); ++i)
-    s += std::string(i ? "," : "") +
+  for (size_t i = 0; i < steps.size() && ok; ++i)
+    send(std::string(i ? "," : "") +
          "{\"what\":" + jsonString(steps[i].kind == TARGET_CLOCK ? "clock" : targetKey(steps[i].kind)) +
          ",\"repo\":" + jsonString(steps[i].repo) + ",\"state\":\"" + STEP_KEY[steps[i].state] +
          "\",\"bytes\":" + decimal(steps[i].bytes) + ",\"offers\":" + decimal(steps[i].offers) +
-         ",\"fresh\":" + decimal(steps[i].fresh) + "}";
-  return s + "]}";
+         ",\"fresh\":" + decimal(steps[i].fresh) + "}");
+  send("]}");
+  if (!ok) return ESP_FAIL;
+  return httpd_resp_send_chunk(r, nullptr, 0);
 }
 
 static esp_err_t versionsScan(httpd_req_t * r) {
   // peek=1: what was found already (and the steps of a search running), without searching
-  if (query(r, "peek") == "1") return json(r, offersJson());
+  if (query(r, "peek") == "1") return sendOffers(r);
   // a search of the loader alone does not count as one of everything
-  if (query(r, "cached") != "1" || updatesState() == SCAN_NONE || updatesResult().partial) updatesScan();
+  if (query(r, "cached") != "1" || updatesState() == SCAN_NONE || updatesPartial()) updatesScan();
   // start=1: answers at once; the page follows the search with peek=1
-  if (query(r, "start") == "1") return json(r, offersJson());
+  if (query(r, "start") == "1") return sendOffers(r);
   while (updatesState() == SCAN_RUNNING) vTaskDelay(pdMS_TO_TICKS(200));
-  return json(r, offersJson());
+  return sendOffers(r);
 }
 
 static esp_err_t versionsGet(httpd_req_t * r) {
@@ -785,10 +796,10 @@ static esp_err_t versionsGet(httpd_req_t * r) {
   std::string name, version, err;
   {
     // only what is needed: the whole list stays out of the memory left for TLS
-    ScanResult res = updatesResult();
-    if (index >= res.offers.size()) return error(r, "404 Not Found", "missing");
-    name = res.offers[index].file;
-    version = res.offers[index].version;
+    Offer o;
+    if (!updatesOffer(index, o)) return error(r, "404 Not Found", "missing");
+    name = o.file;
+    version = o.version;
   }
   GetResult got =
       updatesGet(index, [&](uint32_t done, uint32_t total) { working(N_DOWNLOADING, name, done, total); }, err);

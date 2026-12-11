@@ -30,7 +30,15 @@ struct ScanResult {
   uint32_t serial = 0;              // changes with each search
   bool partial = false;             // the loader alone was looked for
 };
+// A copy of the last search: only where the list is needed for a while (the screen that chooses);
+// without PSRAM a copy of the whole list did not always fit
 ScanResult updatesResult();
+// The last search seen in place, under its lock: f must not wait for anything
+void updatesVisit(std::function<void(ScanResult const &)> const & f);
+// One offer of the last search; false if there is none at that index
+bool updatesOffer(size_t index, Offer & out);
+// The last search looked for the loader alone
+bool updatesPartial();
 // For a card without emulators: for each built-in emulator, the offer to install from the last search
 // (indexes into its offers): the one of its web installer, else its newest release, else its newest
 std::vector<size_t> updatesFirstInstall();

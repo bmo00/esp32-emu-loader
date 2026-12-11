@@ -135,7 +135,8 @@ static bool chooseNetwork() {
 // U key: the versions on GitHub, and getting the one chosen
 // Downloads offer c of the last search; a loader goes to the menu, which installs it
 static void getOffer(int c) {
-  Offer o = updatesResult().offers[c];
+  Offer o;
+  if (!updatesOffer(c, o)) return;
   net->ui.message(format(NSTRINGS[N_DOWNLOADING][net->ui.lang], o.file.c_str()));
   std::string err;
   int64_t start = esp_timer_get_time() / 1000, shown = 0;
@@ -159,9 +160,11 @@ static void getOffer(int c) {
 static void firstInstall() {
   std::vector<size_t> picks = updatesFirstInstall();
   if (picks.empty()) return;
-  ScanResult r = updatesResult();
   std::vector<std::string> list;
-  for (size_t i : picks) list.push_back(targetTitle(r.offers[i].target) + " " + r.offers[i].version);
+  for (size_t i : picks) {
+    Offer o;
+    if (updatesOffer(i, o)) list.push_back(targetTitle(o.target) + " " + o.version);
+  }
   LOG("WiFi mode: empty card, %d emulators offered", (int)picks.size());
   if (!net->ui.askFirstInstall(list)) return;
   std::string done;
@@ -179,7 +182,7 @@ static void versionsScreen() {
     vTaskDelay(pdMS_TO_TICKS(2500));
     return;
   }
-  bool search = updatesState() != SCAN_DONE || updatesResult().partial;
+  bool search = updatesState() != SCAN_DONE || updatesPartial();
   int sel = 0;
   for (;;) {
     if (search) {
@@ -340,14 +343,20 @@ void networkMain() {
     }
     if (!offered && searched && net->config.loaderOffer && vs == SCAN_DONE) {
       offered = true;
-      ScanResult const & r = updatesResult();
-      for (size_t i = 0; i < r.offers.size(); ++i)
-        if (r.offers[i].target == TARGET_LOADER && r.offers[i].state == OFFER_NEW) {
-          LOG("WiFi mode: loader %s offered", r.offers[i].version.c_str());
-          if (net->ui.askLoader(r.offers[i].version)) getOffer(i);
-          full = true;
-          break;
-        }
+      int loader = -1;
+      std::string version;
+      updatesVisit([&](ScanResult const & r) {
+        for (size_t i = 0; i < r.offers.size() && loader < 0; ++i)
+          if (r.offers[i].target == TARGET_LOADER && r.offers[i].state == OFFER_NEW) {
+            loader = i;
+            version = r.offers[i].version;
+          }
+      });
+      if (loader >= 0) {
+        LOG("WiFi mode: loader %s offered", version.c_str());
+        if (net->ui.askLoader(version)) getOffer(loader);
+        full = true;
+      }
     }
     uint32_t rserial;
     int fresh;
@@ -360,7 +369,7 @@ void networkMain() {
     }
     if (full || changed || (a.serial != serial && now >= redraw)) {
       net->ui.status(w, net->config.apPassword, net->config.hostname, a, full,
-                     updatesResult().partial ? "" : net->ui.versionsLine(vs, fresh));
+                     updatesPartial() ? "" : net->ui.versionsLine(vs, fresh));
       full = false;
       last = w;
       serial = a.serial;
