@@ -2,15 +2,22 @@
 """Keeps the firmware fingerprint database of the loader.
 
 Usage:
-  make_db.py                                writes main/firmware_db.inc from tools/firmware_db.csv
-  make_db.py add [--origin ORIGIN] PATH...  adds images to tools/firmware_db.csv
-  make_db.py needs PATH...                  reads what the images of the CSV need, from their files
+  make_db.py                                writes main/firmware_db.inc from tools/firmware.db
+  make_db.py add [--origin ORIGIN] PATH...  adds images to tools/firmware.db
+  make_db.py needs PATH...                  reads what the images of the list need, from their files
+  make_db.py revision                       raises the revision of the list (after editing it by hand)
 
-add: the images found (.bin, .upg, also inside .zip; folders searched) go to the CSV as "known". The
+tools/firmware.db is a text file: its first line says its format and revision ("# esp32-emu-loader
+firmware.db format 1 revision 2026121101"), then a line for each image. It is built into the loader
+(main/firmware_db.inc, with its revision) and published with the web installer, where the WiFi mode
+gets it when its revision is newer (tools/pages_site.py, docs/en/technical.md). add and needs raise
+the revision when they change the list; CI checks that a list that changed has a newer one.
+
+add: the images found (.bin, .upg, also inside .zip; folders searched) go to the list as "known". The
 emulator is the name of a folder of the path (espectrum, cpcesp, mspx) and the version comes from the
 file name. For a whole flash image (.bin) of ESPectrum 1.2 or later (the only emulator that publishes
 .upg), its app is added too: the .upg of that version, the same bytes as the .bin from the app on.
-An app of an image already in the CSV takes its version, source and origin. Mark an entry "official"
+An app of an image already in the list takes its version, source and origin. Mark an entry "official"
 only after comparing it with the official download; then run make_db.py again and rebuild.
 
 needs: the images found (the same way as add, and the apps of the whole images) get the columns needs
@@ -18,7 +25,7 @@ and layout of their line, read in them as the loader would (main/fingerprint.cpp
 With them the loader knows what an image needs from its fingerprint, without opening it again; a
 line without them is read by the loader itself.
 
-Columns of the CSV: sha256, emulator, version, source (official, known), origin (github, patreon,
+Columns of each line: sha256, emulator, version, source (official, known), origin (github, patreon,
 web, private or empty), stage (alpha, beta, prerelease, rc, release or empty: read from the name), date
 (when it was published, yyyymmdd, or empty), needs (names of NEEDS joined by "+", "none", or empty:
 not read), layout (ok, spiffs: its partition table has a SPIFFS partition, or empty: not read; ok for
@@ -36,8 +43,10 @@ from dataclasses import astuple, dataclass, replace
 from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parent
-CSV = TOOLS / "firmware_db.csv"
+LIST = TOOLS / "firmware.db"
 INC = TOOLS.parent / "main" / "firmware_db.inc"
+FORMAT = 1  # DB_FORMAT of main/fingerprint.h: what a loader can read
+HEADER = re.compile(r"^# esp32-emu-loader firmware\.db format (\d+) revision (\d{10})$")
 EMULATORS = ("espectrum", "cpcesp", "mspx")
 ORIGINS = ("", "github", "patreon", "web", "private")  # order of enum Origin, fingerprint.h
 STAGES = ("alpha", "beta", "prerelease", "rc", "release")  # order of enum Stage, catalog.h
@@ -46,7 +55,7 @@ PARTITION_TABLE = 0x8000
 PARTITION_MAGIC = b"\xaa\x50"
 APP_MAGIC = 0xE9
 EXTENSIONS = (".bin", ".upg", ".zip")
-# What an image needs or has, by the texts in it: the names of the CSV, the FEATURE_* of the loader
+# What an image needs or has, by the texts in it: the names of the list, the FEATURE_* of the loader
 # (main/catalog.h) and the texts of MARKS (main/fingerprint.cpp). Keep the three alike.
 NEEDS = (
     ("psram", 1, b"Failed to init external RAM!"),
@@ -66,7 +75,7 @@ LAYOUTS = ("spiffs", "ok")  # values of COMPAT_SPIFFS, COMPAT_OK (main/catalog.h
 
 @dataclass(frozen=True)
 class Entry:
-    """A line of the CSV."""
+    """A line of the list."""
 
     sha256: str
     emulator: str
@@ -141,10 +150,50 @@ def stage_of(version: str) -> str:
     return stage
 
 
-def read_csv() -> list[Entry]:
-    """Returns the entries of the CSV, checking their origin and stage."""
+def header(text: str) -> tuple[int, int]:
+    """Returns the format and the revision in the first line of a list; fails without them."""
+    match = HEADER.match(text.split("\n", 1)[0].strip())
+    if not match:
+        sys.exit(
+            f"{LIST.name}: the first line must be '# esp32-emu-loader firmware.db format N revision YYYYMMDDNN'"
+        )
+    return int(match.group(1)), int(match.group(2))
+
+
+def next_revision(revision: int, today: str | None = None) -> int:
+    """Returns the revision after `revision`: today with 01, or the next number of the same day."""
+    today = today or date_today()
+    first = int(today + "01")
+    return revision + 1 if revision >= first else first
+
+
+def date_today() -> str:
+    """Returns today as yyyymmdd."""
+    import datetime  # noqa: PLC0415  (only here)
+
+    return datetime.datetime.now(datetime.UTC).strftime("%Y%m%d")
+
+
+def write_list(lines: list[str], revision: int) -> None:
+    """Writes tools/firmware.db with its header: lines without the first one."""
+    head = f"# esp32-emu-loader firmware.db format {FORMAT} revision {revision}"
+    LIST.write_text("\n".join([head, *lines]) + "\n", encoding="utf-8")
+
+
+def bump(old_text: str, new_lines: list[str]) -> None:
+    """Writes the list with new lines, and a new revision if they changed."""
+    _, revision = header(old_text)
+    if new_lines != old_text.rstrip("\n").split("\n")[1:]:
+        revision = next_revision(revision)
+        print(f"{LIST.name}: revision {revision}")
+    write_list(new_lines, revision)
+
+
+def read_list() -> list[Entry]:
+    """Returns the entries of the list, checking their origin and stage."""
     entries = []
-    for raw in CSV.read_text(encoding="utf-8").splitlines():
+    header(LIST.read_text(encoding="utf-8"))
+    for raw in LIST.read_text(encoding="utf-8").splitlines():
         line = raw.strip()
         if not line or line.startswith("#"):
             continue
@@ -168,9 +217,15 @@ def read_csv() -> list[Entry]:
 
 def build() -> None:
     """Writes main/firmware_db.inc, the table built into the loader."""
-    entries = read_csv()
-    lines = ["// Generated by tools/make_db.py from tools/firmware_db.csv. Do not edit."]
-    lines += [entry.c_line() for entry in entries]
+    entries = read_list()
+    _, revision = header(LIST.read_text(encoding="utf-8"))
+    lines = [
+        "// Generated by tools/make_db.py from tools/firmware.db. Do not edit.",
+        f"static constexpr uint32_t DB_REVISION = {revision};",
+        "static const DbEntry DB[] = {",
+        *[entry.c_line() for entry in entries],
+        "};",
+    ]
     INC.write_text("\n".join(lines) + "\n")
     print(f"{INC.relative_to(TOOLS.parent)}: {len(entries)} entries")
 
@@ -239,8 +294,8 @@ def firmware_files(paths: list[str]) -> list[Path]:
 
 
 def add(paths: list[str], origin: str) -> None:
-    """Adds the images of `paths` that the CSV does not have, as "known"."""
-    known = {entry.sha256: entry for entry in read_csv()}
+    """Adds the images of `paths` that the list does not have, as "known"."""
+    known = {entry.sha256: entry for entry in read_list()}
     new = []
     for file in firmware_files(paths):
         folders = [part.lower() for part in file.parts[:-1]]
@@ -272,15 +327,14 @@ def add(paths: list[str], origin: str) -> None:
                         known[sha], sha256=app_sha, needs=needs_of(app, emulator), layout="ok"
                     )
                     new.append(known[app_sha])
-    with CSV.open("a", encoding="utf-8") as out:
-        for entry in new:
-            out.write(",".join(astuple(entry)) + "\n")
-    print(f"{len(new)} new entries added to {CSV.name}")
+    old = LIST.read_text(encoding="utf-8")
+    bump(old, [*old.rstrip("\n").split("\n")[1:], *(",".join(astuple(entry)) for entry in new)])
+    print(f"{len(new)} new entries added to {LIST.name}")
 
 
 def needs(paths: list[str]) -> None:
-    """Fills the columns needs and layout of the lines of the CSV whose image is found in `paths`."""
-    entries = {entry.sha256: entry for entry in read_csv()}
+    """Fills the columns needs and layout of the lines of the list whose image is found in `paths`."""
+    entries = {entry.sha256: entry for entry in read_list()}
     read: dict[str, tuple[str, str]] = {}
     for file in firmware_files(paths):
         try:
@@ -295,8 +349,9 @@ def needs(paths: list[str]) -> None:
                     # an app alone has no table: ok, as the loader takes it (Version::app)
                     table = whole and image[PARTITION_TABLE : PARTITION_TABLE + 2] == PARTITION_MAGIC
                     read[sha] = (needs_of(image, entries[sha].emulator), layout_of(image) if table else "ok")
+    old = LIST.read_text(encoding="utf-8")
     lines = []
-    for raw in CSV.read_text(encoding="utf-8").splitlines():
+    for raw in old.rstrip("\n").split("\n")[1:]:
         sha = raw.split(",", 1)[0].strip().lower()
         if raw.startswith("#") or sha not in read:
             lines.append(raw)
@@ -304,7 +359,7 @@ def needs(paths: list[str]) -> None:
         fields = [*raw.strip().split(","), "", "", "", "", ""][:9]
         fields[7], fields[8] = read[sha]
         lines.append(",".join(fields))
-    CSV.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    bump(old, lines)
     missing = [entry for sha, entry in entries.items() if sha not in read and not entry.needs]
     print(f"{len(read)} lines read; {len(missing)} without their image:")
     for entry in missing:
@@ -317,18 +372,24 @@ def main() -> None:
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     commands = parser.add_subparsers(dest="command")
-    adding = commands.add_parser("add", help="add images to tools/firmware_db.csv")
+    adding = commands.add_parser("add", help="add images to tools/firmware.db")
     adding.add_argument(
         "--origin", default="", choices=[o for o in ORIGINS if o], help="where they are published"
     )
     adding.add_argument("paths", nargs="+", help="images (.bin, .upg, .zip) or folders")
-    reading = commands.add_parser("needs", help="read what the images of the CSV need")
+    reading = commands.add_parser("needs", help="read what the images of the list need")
     reading.add_argument("paths", nargs="+", help="images (.bin, .upg, .zip) or folders")
+    commands.add_parser("revision", help="raise the revision of the list")
     args = parser.parse_args()
     if args.command == "add":
         add(args.paths, args.origin)
     elif args.command == "needs":
         needs(args.paths)
+    elif args.command == "revision":
+        text = LIST.read_text(encoding="utf-8")
+        _, revision = header(text)
+        write_list(text.rstrip("\n").split("\n")[1:], next_revision(revision))
+        print(f"{LIST.name}: revision {header(LIST.read_text(encoding='utf-8'))[1]}")
     else:
         build()
 

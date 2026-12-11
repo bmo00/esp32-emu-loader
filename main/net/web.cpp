@@ -768,8 +768,10 @@ static esp_err_t sendOffers(httpd_req_t * r) {
   send("],\"steps\":[");
   std::vector<ScanStep> steps = updatesSteps();
   for (size_t i = 0; i < steps.size() && ok; ++i)
-    send(std::string(i ? "," : "") +
-         "{\"what\":" + jsonString(steps[i].kind == TARGET_CLOCK ? "clock" : targetKey(steps[i].kind)) +
+    send(std::string(i ? "," : "") + "{\"what\":" +
+         jsonString(steps[i].kind == TARGET_CLOCK  ? "clock"
+                    : steps[i].kind == TARGET_LIST ? "list"
+                                                   : targetKey(steps[i].kind)) +
          ",\"repo\":" + jsonString(steps[i].repo) + ",\"state\":\"" + STEP_KEY[steps[i].state] +
          "\",\"bytes\":" + decimal(steps[i].bytes) + ",\"offers\":" + decimal(steps[i].offers) +
          ",\"fresh\":" + decimal(steps[i].fresh) + "}");
@@ -948,7 +950,7 @@ static esp_err_t bootRequest(httpd_req_t * r) {
 // The fingerprint database, so the page can tell what a file is before sending it
 static esp_err_t database(httpd_req_t * r) {
   httpd_resp_set_type(r, "application/json");
-  httpd_resp_set_hdr(r, "Cache-Control", "max-age=3600");
+  httpd_resp_set_hdr(r, "Cache-Control", "no-cache");  // it changes with the list of the card
   std::string s = "[";
   for (int i = 0; i < dbCount(); ++i) {
     DbEntry const & e = dbEntry(i);
@@ -964,6 +966,39 @@ static esp_err_t database(httpd_req_t * r) {
   s += "]";
   if (httpd_resp_send_chunk(r, s.data(), s.size()) != ESP_OK) return ESP_FAIL;
   return httpd_resp_send_chunk(r, nullptr, 0);
+}
+
+// The list of known images in use (GET): its revision, whether it is the one of the card, its lines.
+// POST: a firmware.db sent from the page, kept as the list of the card if it is good and newer;
+// POST op=builtin: the list of the card goes, and the one built into the loader is used.
+static esp_err_t knownImages(httpd_req_t * r) {
+  std::lock_guard<std::recursive_mutex> g(card);
+  cardCheck();
+  if (r->method == HTTP_POST && query(r, "op") == "builtin") {
+    remove(DB_CARD);
+    dbUseBuiltIn();
+    LOG("web: the list of known images built in is used, the one of the card deleted");
+  } else if (r->method == HTTP_POST) {
+    if (r->content_len > 262144) return error(r, "413 Payload Too Large", "size");
+    std::string part = std::string(DB_CARD) + ".tmp";
+    if (receive(r, part, "firmware.db") != ESP_OK) return ESP_OK;  // receive() answered
+    DbFileInfo info;
+    bool checked = dbCheckFile(part, info);
+    bool newer = checked && info.revision > dbRevision();
+    if (newer) {
+      remove(DB_CARD);
+      newer = rename(part.c_str(), DB_CARD) == 0 && dbUseFile(DB_CARD, info);
+    } else
+      remove(part.c_str());
+    LOG("web: firmware.db, revision %u, %d lines: %s", (unsigned)info.revision, info.lines,
+        !checked ? info.error.c_str()
+        : newer  ? "used"
+                 : "not newer than the one in use");
+    if (!checked) return json(r, "{\"error\":" + jsonString(info.error) + "}", "422 Unprocessable Entity");
+    if (!newer) return json(r, "{\"error\":\"older\"}", "409 Conflict");
+  }
+  return json(r, "{\"revision\":" + decimal(dbRevision()) + ",\"builtin\":" + decimal(dbBuiltInRevision()) +
+                     ",\"card\":" + (dbFromCard() ? "true" : "false") + ",\"lines\":" + decimal(dbCount()) + "}");
 }
 
 // Screenshots (Print Screen): the list, one of them, or deleting one
@@ -1204,7 +1239,7 @@ static std::string settingsJson(Config const & c) {
          ",\"csync\":" + (c.compositeSync ? "1" : "0") + ",\"bluetooth\":" + (c.bluetooth ? "1" : "0") +
          ",\"bluetooth_share\":" + (c.bluetoothShare ? "1" : "0") + ",\"log\":" + (c.log ? "1" : "0") +
          ",\"prereleases\":" + (c.updatePrereleases ? "1" : "0") + ",\"update_check\":" + (c.updateCheck ? "1" : "0") +
-         ",\"scan_seconds\":" + decimal(c.scanSeconds) + "}";
+         ",\"db_update\":" + (c.dbUpdate ? "1" : "0") + ",\"scan_seconds\":" + decimal(c.scanSeconds) + "}";
 }
 
 static esp_err_t settingsApi(httpd_req_t * r) {
@@ -1238,6 +1273,7 @@ static esp_err_t settingsApi(httpd_req_t * r) {
     flag("start_msg_off", c.startMsgOff);
     flag("loader_offer", c.loaderOffer);
     flag("update_check", c.updateCheck);
+    flag("db_update", c.dbUpdate);
     flag("csync", c.compositeSync);
     flag("bluetooth", c.bluetooth);
     flag("bluetooth_share", c.bluetoothShare);
@@ -1256,8 +1292,8 @@ bool webStart(Lang lang, int kHz) {
   logCardLock(cardLock, cardUnlock);
   httpd_config_t c = HTTPD_DEFAULT_CONFIG();
   c.stack_size = 6144;
-  c.core_id = 0;  // with WiFi: core 1 generates the picture (see github.cpp)
-  c.max_uri_handlers = 28;
+  c.core_id = 0;            // with WiFi: core 1 generates the picture (see github.cpp)
+  c.max_uri_handlers = 30;  // the routes of uris[] below, and room for two more
   c.lru_purge_enable = true;
   c.recv_wait_timeout = 10;
   c.send_wait_timeout = 10;
@@ -1276,6 +1312,8 @@ bool webStart(Lang lang, int kHz) {
     { "/api/github/scan", HTTP_GET, versionsScan, nullptr },
     { "/api/github/get", HTTP_POST, versionsGet, nullptr },
     { "/api/db", HTTP_GET, database, nullptr },
+    { "/api/known", HTTP_GET, knownImages, nullptr },
+    { "/api/known", HTTP_POST, knownImages, nullptr },
     { "/api/boot", HTTP_POST, bootRequest, nullptr },
     { "/api/sd", HTTP_GET, sdFiles, nullptr },
     { "/api/sd", HTTP_POST, sdFiles, nullptr },

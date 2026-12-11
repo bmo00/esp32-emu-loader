@@ -1,6 +1,7 @@
 # Publishes the web installer (web/) on GitHub Pages, with loader-full-<version>.bin of every
-# release next to it and their list in versions.json (tools/pages_site.py). Run by release.yml
-# after each release, by hand, or when web/ changes on main (not when version.txt changes with it:
+# release next to it and their list in versions.json, and the list of known images that the WiFi mode
+# gets (firmware.db and firmware.json; tools/pages_site.py). Run by release.yml
+# after each release, by hand, or when web/ or the list change on main (not when version.txt changes with it:
 # the release that follows publishes the site).
 name: Pages
 
@@ -14,7 +15,7 @@ on:
         default: false
   push:
     branches: [main]
-    paths: ['web/**', 'tools/pages_site.py', '.github/workflows/pages.yml']
+    paths: ['web/**', 'tools/firmware.db', 'tools/pages_site.py', '.github/workflows/pages.yml']
 
 permissions:
   contents: read

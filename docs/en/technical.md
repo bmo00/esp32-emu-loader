@@ -218,7 +218,7 @@ back to the `loader` partition after three starts of `esp0` that did not get to 
 ## Fingerprints
 The SHA-256 of each image is computed, with the SHA accelerator of the ESP32, while the menu waits
 for keys (the selected version first), kept in `/.loader/cache/fingerprints.cache` and looked up in a list built into the loader,
-[`tools/firmware_db.csv`](../../tools/firmware_db.csv). An image received over WiFi is done at once.
+[`tools/firmware.db`](../../tools/firmware.db). An image received over WiFi is done at once.
 
 | Column | Meaning |
 |---|---|
@@ -252,6 +252,27 @@ The notes of each of these versions: [ESPectrum](../changelogs/espectrum.md), [C
 
 `tools/make_db.py add <folders>` adds more, as `known`, with the `.upg` of every `.bin` of ESPectrum
 1.2 or later and what each one needs; then `tools/make_db.py` and a new build.
+
+### The list on the card
+The first line of the list says its format and revision (`# esp32-emu-loader firmware.db format 1
+revision 2026121101`; date and number). `make_db.py add` and `needs` raise the revision when they change
+the list, `make_db.py revision` after an edit by hand, and CI fails if the list changed and its revision
+did not. The loader has the one of its build, and:
+
+- The web installer publishes the list of `main` (`firmware.db`) and `firmware.json`, which says its
+  format, revision, lines, size and SHA-256 (`tools/pages_site.py`; Pages runs when the list changes,
+  without a release of the loader).
+- Each search of versions of the WiFi mode (with `db_update=1`, the default) asks for `firmware.json`
+  first, at the web installer of `update_repo`. When its revision is newer than the one in use, it gets
+  `firmware.db`, checks its size, SHA-256, format and every line, and keeps it as
+  `/.loader/firmware.db`; then it looks for the versions with it. The step is *Fingerprints* on the
+  screen and on the page. A list that cannot be used leaves the one before, and the log says why.
+- The page can send one (*Loader → Update → List of known versions*), checked the same way. It says
+  the revision in use and whether it is the one of the card.
+- The menu and the WiFi mode use the list of the card only while its revision is newer than the one
+  built in: a new loader brings its own. They keep only its lines that the built-in list does not have
+  or has otherwise (a few KB), so a version published after the loader is known, and a line corrected
+  (what an image needs) is too.
 
 The same read looks in the image for texts that tell what it needs or has, cached too:
 

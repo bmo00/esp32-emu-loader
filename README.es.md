@@ -97,7 +97,7 @@ Gráficos: los logos de ESPectrum y CPCESP los descarga de sus webs `tools/make_
 compilar, y se usan con permiso de su autor; son suyos y en este repositorio solo aparecen en las
 capturas de `docs/images`. El logo del loader, el nombre de MSPX y las banderas los dibuja el mismo
 script. La base de huellas de firmware
-(`tools/firmware_db.csv`) guarda resúmenes SHA-256 de las imágenes de los emuladores, no las imágenes.
+(`tools/firmware.db`) guarda resúmenes SHA-256 de las imágenes de los emuladores, no las imágenes.
 
 ## Agradecimientos
 A Eremus, autor de ESPectrum, CPCESP y MSPX: este loader solo existe gracias a su trabajo. Y a todos

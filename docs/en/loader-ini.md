@@ -54,6 +54,7 @@ The column *Changed from* says where else a setting can be changed:
 | Setting | In `loader.ini` | Values | Default | Changed from |
 |---|---|---|---|---|
 | Look for a new version of the loader when the WiFi mode starts | `loader_offer` | 1: once the network is joined, the repository of the loader alone (quick); a newer one is offered on the screen (ENTER installs it, ESC leaves it) and at the top of the web page. Without a network nothing is looked for | 1 | O, web |
+| Update the list of known versions (fingerprints) with each search | `db_update` | 1: each search of versions gets the list of known images when a newer one is published with the web installer, kept as `/.loader/firmware.db` ([how](technical.md#the-list-on-the-card)); 0: only the list built into the loader | 1 | O, web |
 | Look for new versions of the emulators too when the WiFi mode starts | `update_check` | 1: everything is looked for when the WiFi mode starts; 0: only when asked (U, or *Search* on the web page) | 0 | O, web |
 | Include test versions | `update_channel` | `release`, or `prerelease` to be offered test versions too, of the loader and of the emulators (all the GitHub repositories) | `release` | O, web |
 | Repository of the loader | `update_repo` | `owner/repo` on GitHub | `bmo00/esp32-emu-loader` | |

@@ -15,6 +15,10 @@ struct UpdateSettings {
   std::vector<std::string> emulatorRepo;  // of each emulator of emulators(), in order; empty: none
   std::vector<std::string> emulatorWeb;   // manifest of the web installer of each one; empty: none
   bool prereleases = false;
+  // where the list of known images is published (firmware.json and firmware.db, the web installer of
+  // the loader); empty: not looked for
+  std::string listUrl;
+  bool dbUpdate = true;  // db_update
 };
 void updatesConfigure(UpdateSettings const & s);
 
@@ -48,7 +52,7 @@ void updatesSummary(uint32_t & serial, int & fresh);
 // What the search is doing, to show it while it runs: the clock first, then each repository
 enum StepState { STEP_WAITING, STEP_WORKING, STEP_DONE, STEP_FAILED };
 struct ScanStep {
-  Target kind = TARGET_LOADER;  // TARGET_CLOCK: the clock (pool.ntp.org)
+  Target kind = TARGET_LOADER;  // TARGET_CLOCK: the clock (pool.ntp.org); TARGET_LIST: known images
   std::string repo;
   StepState state = STEP_WAITING;
   uint32_t bytes = 0;         // received so far

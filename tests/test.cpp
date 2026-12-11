@@ -1517,6 +1517,81 @@ static void testSortByDate() {
         zx[4].version == "1.4.15" && zx[5].version == "1.4.14");
 }
 
+// The list of known images of the card (/.loader/firmware.db): used when newer than the one built in,
+// with only its lines that differ kept. Last of the tests: the list in use stays that of the card.
+static void testDbFile() {
+  std::string list = read("tools/firmware.db"), first, path = std::string(SD_ROOT) + "/firmware.db";
+  for (size_t p = 0; p < list.size();) {  // the first line of an image, as it is built in
+    size_t e = list.find('\n', p);
+    std::string line = list.substr(p, e - p);
+    p = e + 1;
+    if (!line.empty() && line[0] != '#') {
+      first = line;
+      break;
+    }
+  }
+  uint32_t built = dbBuiltInRevision();
+  CHECK(!first.empty() && dbRevision() == built && !dbFromCard());
+  auto head = [](uint32_t revision, int format = DB_FORMAT) {
+    return "# esp32-emu-loader firmware.db format " + std::to_string(format) + " revision " + std::to_string(revision) +
+           "\n# sha256,emulator,... " + std::string(900, '.') + "\n";  // the columns: a long comment
+  };
+  std::string fresh = std::string(64, 'a') + ",mspx,0.2.alpha,known,web,alpha,20270101,psram+bluetooth,ok\n";
+  // 1.4.15 now needing PSRAM: a line the built-in list has otherwise
+  std::string changed;
+  for (int i = 0; i < dbCount(); ++i)
+    if (std::string(dbEntry(i).emulator) == "espectrum" && std::string(dbEntry(i).version) == "1.4.15") {
+      char hex[65];
+      for (int k = 0; k < 32; ++k) snprintf(hex + k * 2, 3, "%02x", dbEntry(i).sha[k]);
+      changed = std::string(hex) + ",espectrum,1.4.15,official,github,release,20260301,psram+db9+rstbutton,ok\n";
+      break;
+    }
+  CHECK(!changed.empty());
+  write(path, head(built + 1) + first + "\n" + changed + fresh);
+  DbFileInfo info;
+  CHECK(dbCheckFile(path, info) && info.revision == built + 1 && info.lines == 3 && info.differ == 2);
+  // not newer, another format, broken lines: not used
+  write(path, head(built) + fresh);
+  CHECK(!dbUseFile(path, info) && info.error == "not newer" && !dbFromCard());
+  write(path, head(built + 1, DB_FORMAT + 1) + fresh);
+  CHECK(!dbCheckFile(path, info) && info.error.find("format") == 0);
+  write(path, head(built + 1) + std::string(300, 'x') + "\n");  // a line of an image that long is not one
+  CHECK(!dbCheckFile(path, info) && info.error == "line 3 too long");
+  write(path, head(built + 1) + "xyz,mspx,0.2\n");
+  CHECK(!dbCheckFile(path, info) && info.error == "line 3 not valid");
+  write(path, head(built + 1) + std::string(64, 'b') + ",mspx,0.2,known,web,alpha,,laser,ok\n");
+  CHECK(!dbCheckFile(path, info));
+  write(path, "sha256,emulator\n" + fresh);
+  CHECK(!dbCheckFile(path, info) && info.error == "no header");
+  write(path, head(built + 1));
+  CHECK(!dbCheckFile(path, info) && info.error == "empty");
+  // used: the new image is known, the changed one says what it needs now, the rest as built in
+  int before = dbCount();
+  write(path, head(built + 1) + first + "\n" + changed + fresh);
+  CHECK(dbUseFile(path, info) && dbFromCard() && dbRevision() == built + 1 && dbCount() == before + 1);
+  uint8_t sha[32];
+  memset(sha, 0xaa, sizeof(sha));
+  CHECK(dbFind(sha) && std::string(dbFind(sha)->version) == "0.2.alpha" &&
+        dbFind(sha)->needs == (FEATURE_NEEDS_PSRAM | FEATURE_BLUETOOTH));
+  HostBoard noPsram;
+  noPsram.psramKB = 0;
+  CHECK(versionFit("mspx", "0.2", noPsram) == FIT_NO_PSRAM &&
+        versionFit("espectrum", "1.4.15", noPsram) == FIT_NO_PSRAM);
+  CHECK(!dbUseFile(path, info));  // the same revision again: nothing to do
+  dbUseBuiltIn();                 // back to the list built in, and the card list can be used again
+  CHECK(!dbFromCard() && dbRevision() == built && dbCount() == before && !dbFind(sha));
+  CHECK(dbUseFile(path, info) && dbFromCard());
+  remove(path.c_str());
+  // what the web installer says of the list it publishes
+  DbRemote r;
+  std::string hex(64, 'c');
+  CHECK(dbRemoteInfo("{\"format\": 1, \"revision\": 2027010101, \"lines\": 158, \"size\": 17000, \"sha256\": \"" + hex +
+                         "\"}",
+                     r) &&
+        r.format == 1 && r.revision == 2027010101u && r.lines == 158 && r.size == 17000 && r.sha256 == hex);
+  CHECK(!dbRemoteInfo("{\"format\":1,\"revision\":5}", r) && !dbRemoteInfo("<html>", r));
+}
+
 // The heap the code under test takes: tests/run.sh links with -Wl,--wrap for malloc and its family
 // (TEST_MEMORY), and new and delete go through them. Each test reports the most it held at once, on
 // a PC of 64 bits: more than on the ESP32, but it shows which change made a test take more.
@@ -1598,6 +1673,7 @@ int main() {
     { "sdExplorer", testSdExplorer },
     { "hid", testHid },
     { "textWidths", testTextWidths },
+    { "dbFile", testDbFile },
   };
   FILE * report = getenv("TEST_REPORT") ? fopen(getenv("TEST_REPORT"), "a") : nullptr;
   if (report) fprintf(report, "### PC tests\n\n| test | result | ms | heap taken (KB) |\n|---|---|--:|--:|\n");

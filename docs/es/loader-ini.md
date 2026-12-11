@@ -55,6 +55,7 @@ fichero.
 | Ajuste | En `loader.ini` | Valores | Por defecto | Se cambia desde |
 |---|---|---|---|---|
 | Buscar una versión nueva del loader al entrar en el modo WiFi | `loader_offer` | 1: al unirse a la red, solo el repositorio del loader (rápido); si hay una más nueva se ofrece en la pantalla (ENTER la instala, ESC la deja) y arriba en la web. Sin red no se busca nada | 1 | O, web |
+| Actualizar la lista de versiones conocidas (huellas) con cada búsqueda | `db_update` | 1: cada búsqueda de versiones descarga la lista de imágenes conocidas cuando se publica una más nueva con el instalador web, guardada como `/.loader/firmware.db` ([cómo](technical.md#la-lista-en-la-tarjeta)); 0: solo la lista que lleva el loader | 1 | O, web |
 | Buscar también versiones nuevas de los emuladores al entrar en el modo WiFi | `update_check` | 1: se busca todo al arrancar el modo WiFi; 0: solo cuando se pide (U, o *Buscar* en la web) | 0 | O, web |
 | Incluir versiones de prueba | `update_channel` | `release`, o `prerelease` para que también se ofrezcan las versiones de prueba, del loader y de los emuladores (todos los repositorios de GitHub) | `release` | O, web |
 | Repositorio del loader | `update_repo` | `propietario/repo` en GitHub | `bmo00/esp32-emu-loader` | |

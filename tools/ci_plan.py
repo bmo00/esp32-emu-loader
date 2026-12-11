@@ -55,7 +55,7 @@ PARTS = {
         "main/**",
         "tests/**",
         "tools/*.py",
-        "tools/firmware_db.csv",
+        "tools/firmware.db",
         "tools/loader.ini.example",
         "tools/size_budget.json",
         "CHANGELOG.md",
@@ -132,6 +132,30 @@ def release_check(
     return note, errors, warnings
 
 
+def list_check(before: str, now: str) -> list[str]:
+    """Returns the errors of a list of known images that changed: its revision must be newer.
+
+    The WiFi mode of the loader only takes a list whose revision is newer than the one it has
+    (tools/make_db.py raises it when it changes the list; make_db.py revision after an edit by hand).
+    """
+    if not before or before == now:
+        return []
+
+    def split(text: str) -> tuple[int, list[str]]:
+        match = re.match(r"# esp32-emu-loader firmware\.db format \d+ revision (\d+)", text)
+        return (int(match.group(1)) if match else 0), text.rstrip("\n").split("\n")[1:]
+
+    old_revision, old_lines = split(before)
+    new_revision, new_lines = split(now)
+    if new_revision == 0:
+        return ["tools/firmware.db has no header with its revision"]
+    if old_lines != new_lines and new_revision <= old_revision:
+        return [
+            f"tools/firmware.db changed but its revision did not go up ({new_revision}): make_db.py revision"
+        ]
+    return []
+
+
 def main() -> int:
     """Writes the plan; returns 1 when the release it announces could not be made."""
     parser = argparse.ArgumentParser(
@@ -152,6 +176,12 @@ def main() -> int:
     version = (ROOT / "version.txt").read_text().strip()
     before = version_at(args.base.split("..")[0])
     note, errors, warnings = release_check(version, before, args.to_main, tag_exists(f"v{version}"))
+    if "tools/firmware.db" in files:
+        try:
+            old_list = git("show", f"{args.base.split('..')[0]}:tools/firmware.db")
+        except subprocess.CalledProcessError:
+            old_list = ""
+        errors += list_check(old_list, (ROOT / "tools" / "firmware.db").read_text(encoding="utf-8"))
     if args.skip:
         errors, warnings = [], []
 

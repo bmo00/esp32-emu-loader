@@ -218,7 +218,7 @@ partición `loader` tras tres arranques de `esp0` que no han llegado a instalarl
 ## Huellas
 El SHA-256 de cada imagen se calcula, con el acelerador SHA del ESP32, mientras el menú espera teclas
 (primero la versión seleccionada), se guarda en `/.loader/cache/fingerprints.cache` y se busca en una
-lista que lleva el loader, [`tools/firmware_db.csv`](../../tools/firmware_db.csv). Una imagen
+lista que lleva el loader, [`tools/firmware.db`](../../tools/firmware.db). Una imagen
 recibida por WiFi se calcula enseguida.
 
 | Columna | Significado |
@@ -254,6 +254,27 @@ Las notas de cada una de estas versiones (en inglés): [ESPectrum](../changelogs
 
 `tools/make_db.py add <carpetas>` añade más, como `known`, con el `.upg` de cada `.bin` de ESPectrum
 desde la 1.2 y lo que necesita cada una; después `tools/make_db.py` y compilar de nuevo.
+
+### La lista en la tarjeta
+La primera línea de la lista dice su formato y su revisión (`# esp32-emu-loader firmware.db format 1
+revision 2026121101`; fecha y número). `make_db.py add` y `needs` suben la revisión cuando cambian la
+lista, `make_db.py revision` tras editarla a mano, y el CI falla si la lista cambió y la revisión no. El
+loader lleva la de su compilación, y además:
+
+- El instalador web publica la lista de `main` (`firmware.db`) y `firmware.json`, que dice su formato,
+  revisión, líneas, tamaño y SHA-256 (`tools/pages_site.py`; Pages se ejecuta cuando cambia la lista,
+  sin release del loader).
+- Cada búsqueda de versiones del modo WiFi (con `db_update=1`, por defecto) pide primero
+  `firmware.json` al instalador web de `update_repo`. Si su revisión es más nueva que la que se usa,
+  descarga `firmware.db`, comprueba su tamaño, su SHA-256, su formato y cada línea, y la guarda como
+  `/.loader/firmware.db`; después busca las versiones con ella. El paso se llama *Huellas* en la
+  pantalla y en la página. Una lista que no sirve deja la anterior, y el log dice por qué.
+- La página puede enviar una (*Loader → Actualizar → Lista de versiones conocidas*), comprobada igual.
+  Dice la revisión en uso y si es la de la tarjeta.
+- El menú y el modo WiFi usan la lista de la tarjeta solo mientras su revisión sea más nueva que la que
+  lleva el loader: un loader nuevo trae la suya. Guardan solo sus líneas que la lista interna no tiene o
+  tiene de otra forma (pocos KB), así que se conoce una versión publicada después del loader, y también
+  una línea corregida (lo que necesita una imagen).
 
 La misma lectura busca en la imagen textos que dicen qué necesita o qué tiene, también guardados:
 

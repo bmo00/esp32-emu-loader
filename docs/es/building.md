@@ -147,6 +147,7 @@ publicar el instalador web (`tools/pages_site.py`).
 |---|---|
 | `tools/check_firmware.py <ficheros o carpetas>` | qué imágenes de emulador (`.bin`, `.upg`, o dentro de `.zip`) caben en la partición del emulador, y su versión y origen en la base de huellas |
 | `tools/video_modes.py <ficheros o carpetas>` | muestra la tabla de modos de vídeo, el tamaño y el SHA-256 de cada imagen (`.bin`, o dentro de `.zip`) |
+| `tools/make_db.py revision` | sube la revisión de `tools/firmware.db` tras editarla a mano (el CI lo pide) |
 | `tools/make_db.py add [--origin github\|patreon\|web\|private] <carpetas>` | añade imágenes a la base de huellas, y el `.upg` de cada `.bin` de ESPectrum desde la 1.2; `tools/make_db.py` regenera `main/firmware_db.inc` |
 | `tools/make_ini.py` | genera `main/loader_ini.inc` a partir de `tools/loader.ini.example`: el `loader.ini` que crea el loader es ese fichero (los tests del PC comprueban que coinciden) |
 | `tools/nvs_dump.py <origen> [<otro>]` | los ajustes de una partición NVS (un `nvs.bin` que guarda el loader, o una copia completa de la flash), o solo lo que cambia entre dos |

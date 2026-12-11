@@ -77,7 +77,7 @@ std::string NetUi::versionsLine(ScanState state, int fresh) {
       if (steps[i].state == STEP_WORKING) {
         // the clock first: HTTPS needs the time to check the certificates
         if (steps[i].kind == TARGET_CLOCK) return t(N_SCAN_CLOCK_LONG);
-        std::string what = targetTitle(steps[i].kind);
+        std::string what = steps[i].kind == TARGET_LIST ? t(N_SCAN_LIST) : targetTitle(steps[i].kind);
         return format(t(N_SEARCHING_IN),
                       (what + " (" + std::to_string(i + 1) + "/" + std::to_string(steps.size()) + ")").c_str());
       }
@@ -301,7 +301,9 @@ void NetUi::searching(std::vector<ScanStep> const & steps, bool full) {
   for (int row = 0; row < 5 && first + row < (int)steps.size(); ++row) {
     ScanStep const & st = steps[first + row];
     int y = 70 + row * 29;
-    std::string title = st.kind == TARGET_CLOCK ? t(N_SCAN_CLOCK) : targetTitle(st.kind);
+    std::string title = st.kind == TARGET_CLOCK  ? t(N_SCAN_CLOCK)
+                        : st.kind == TARGET_LIST ? t(N_SCAN_LIST)
+                                                 : targetTitle(st.kind);
     std::string state;
     RGB888 color = GREY;
     char b[64];

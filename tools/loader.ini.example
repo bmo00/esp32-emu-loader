@@ -255,6 +255,14 @@ loader_offer=1
 ; Default: 0
 update_check=0
 
+; With each search of versions, get the list of known emulator images (their
+; fingerprints and what each one needs) when a newer one is published with the
+; web installer. It is kept as /.loader/firmware.db, and tells the versions
+; published after this loader. The web page can also send one.
+;   0 = only the list built into the loader, 1 = get the newer ones
+; Default: 1
+db_update=1
+
 ; --- Extra emulators ----------------------------------------------------------
 
 ; Any other folder in /.loader/firmwares is a menu entry with the name of the folder.

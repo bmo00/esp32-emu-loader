@@ -122,12 +122,103 @@ static bool readManifest(std::string const & url, WebManifest & m, HttpsStats & 
 
 static bool loaderOnlyScan = false;
 
+// The list of known images (fingerprint.h): firmware.json says its revision; when newer than the one in
+// use, firmware.db is downloaded next to the list of the card, checked (size, SHA-256, every line) and
+// used from now on, before the offers are given what suits this board
+static void updateList(size_t step, ScanResult & r) {
+  setStep(step, STEP_WORKING);
+  HttpsStats stats;
+  {
+    std::lock_guard<std::mutex> g(lock);
+    live = &stats;
+  }
+  std::string err, json, why;
+  int before = dbCount();
+  bool ok = httpsGet(
+      settings.listUrl + "firmware.json", "application/json",
+      [&](const uint8_t * d, size_t n) {
+        if (json.size() + n > 1024) return false;
+        json.append((const char *)d, n);
+        return true;
+      },
+      stats, err);
+  DbRemote remote;
+  if (ok && !dbRemoteInfo(json, remote)) {
+    ok = false;
+    err = "firmware.json not understood";
+  }
+  if (ok && remote.format != DB_FORMAT)
+    why = "format " + std::to_string(remote.format) + ", this loader reads " + std::to_string(DB_FORMAT);
+  else if (ok && remote.revision <= dbRevision())
+    why = "revision " + std::to_string(remote.revision) + ", the one in use";
+  else if (ok) {
+    std::string part = std::string(DB_CARD) + ".tmp";
+    Sha256 sha;
+    uint32_t size = 0;
+    cardLock();
+    FILE * f = fopen(part.c_str(), "wb");
+    cardUnlock();
+    ok = f && httpsGet(
+                  settings.listUrl + "firmware.db", "application/octet-stream",
+                  [&](const uint8_t * d, size_t n) {
+                    sha.update(d, n);
+                    size += n;
+                    cardLock();
+                    bool written = size <= 262144 && fwrite(d, 1, n, f) == n;
+                    cardUnlock();
+                    return written;
+                  },
+                  stats, err);
+    cardLock();
+    if (f) ok = fclose(f) == 0 && ok;
+    uint8_t digest[32];
+    sha.final(digest);
+    char hex[65];
+    for (int i = 0; i < 32; ++i) snprintf(hex + i * 2, 3, "%02x", digest[i]);
+    DbFileInfo info;
+    if (ok && (size != remote.size || remote.sha256 != hex)) {
+      ok = false;
+      err = "firmware.db is not the one firmware.json describes";
+    } else if (ok && !dbCheckFile(part, info)) {
+      ok = false;
+      err = "firmware.db: " + info.error;
+    } else if (ok && info.revision != remote.revision) {
+      ok = false;
+      err = "firmware.db has another revision";
+    }
+    if (ok) {
+      remove(DB_CARD);
+      ok = rename(part.c_str(), DB_CARD) == 0 && dbUseFile(DB_CARD, info);
+      if (!ok) err = "firmware.db not used: " + info.error;
+    } else
+      remove(part.c_str());
+    cardUnlock();
+  }
+  {
+    std::lock_guard<std::mutex> g(lock);
+    live = nullptr;
+  }
+  if (!ok) {
+    setStep(step, STEP_FAILED);
+    r.errors.push_back("firmware.db: " + err);
+    LOG("known images: %s failed, %s", settings.listUrl.c_str(), err.c_str());
+    return;
+  }
+  int added = dbCount() - before;
+  setStep(step, STEP_DONE, dbCount(), added > 0 ? added : 0);
+  if (why.empty())
+    LOG("known images: list revision %u used, %d lines (%d before)", (unsigned)dbRevision(), dbCount(), before);
+  else
+    LOG("known images: nothing to get (%s)", why.c_str());
+}
+
 // Releases read from each repository: fewer without PSRAM, where every offer kept in memory is taken
 // from what TLS needs for the next connection
 static int releasesWanted = 10;
 
 static void scan() {
   releasesWanted = hostBoard.psramKB == 0 ? 4 : 10;
+  bool withList = !loaderOnlyScan && settings.dbUpdate && !settings.listUrl.empty();
   ScanResult r;
   r.partial = loaderOnlyScan;
   // a GitHub repository (owner/repo) or the manifest of a web installer (https://...)
@@ -152,6 +243,12 @@ static void scan() {
     clock.kind = TARGET_CLOCK;
     clock.repo = "pool.ntp.org";
     steps.push_back(clock);
+    if (withList) {
+      ScanStep list;
+      list.kind = TARGET_LIST;
+      list.repo = settings.listUrl + "firmware.db";
+      steps.push_back(list);
+    }
     for (auto const & s : sources)
       if (!s.repo.empty()) {
         ScanStep x;
@@ -168,6 +265,7 @@ static void scan() {
   } else {
     setStep(0, STEP_DONE);
     size_t step = 0;
+    if (withList) updateList(++step, r);
     for (auto const & s : sources) {
       if (s.repo.empty()) continue;
       ++step;
