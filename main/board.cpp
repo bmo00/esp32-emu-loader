@@ -105,11 +105,11 @@ const char * boardName(BoardInfo const & b) {
   }
 }
 
-const char * boardShortName(Board b) {
-  switch (b) {
+const char * boardShortName(BoardInfo const & b) {
+  switch (b.board) {
   case BOARD_TTGO_VGA32: return "TTGO VGA32";
   case BOARD_OLIMEX: return "Olimex SBC";
-  case BOARD_ESPECTRUM: return "ESPectrum";
+  case BOARD_ESPECTRUM: return b.psramKB == 0 ? "ESPectrum (No PSRAM)" : "ESPectrum";
   case BOARD_ESPECTRUM_PLUS: return "ESPectrum+";
   case BOARD_ROBGO_RG_PLUS: return "RobGo-RG+";
   default: return nullptr;
