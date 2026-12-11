@@ -15,7 +15,8 @@
 - **The buttons of the pads, by screen**: in the menu A boots, B chooses the video mode, Y Bluetooth, Z
   the filter (X on a Bluetooth pad), START the options and MODE the WiFi mode; in the WiFi mode A looks
   for versions, B goes back and MODE chooses the network; C (CAPTURE) takes a screenshot everywhere.
-  X of a DB9 joystick, over A, no longer boots. The menu and the help name the buttons of the pad used.
+  X of a DB9 joystick, over A, no longer boots. Every text that says what to press names the button
+  that does it on that screen with the device used last ("2 new versions: A to see them").
 
 ### Fixed
 

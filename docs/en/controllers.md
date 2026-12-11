@@ -83,12 +83,12 @@ CPCESP from 1.0.rc2 and MSPX from 0.1, which have that setting (the loader finds
 ## Bluetooth
 Two pads (Xbox, DualShock, DualSense, Switch, Wii and Wii U, 8BitDo and the others
 [Bluepad32](https://github.com/ricardoquesada/bluepad32) supports, classic Bluetooth and BLE) and a
-keyboard. **B** in the menu, or *Bluetooth controllers* in the options, opens their
+keyboard. **B** in the menu, or *Bluetooth devices* in the options, opens their
 screen:
 
 <img src="../images/bluetooth.png" width="480" alt="Bluetooth screen">
 
-**To pair a device**: choose *Pair a new controller* and put the pad or keyboard in pairing mode. For
+**To pair a device**: choose *Pair a new device* and put the pad or keyboard in pairing mode. For
 60 seconds the first one found is accepted and remembered; you can go back to the menu meanwhile.
 The pad shows its number on its lights and buzzes briefly.
 
@@ -96,7 +96,7 @@ The pad shows its number on its lights and buzzes briefly.
 |---|---|
 | Bluetooth | on or off; the menu restarts to apply it |
 | Share the pairings with the emulators | on or off (below) |
-| Pair a new controller | starts or stops the pairing |
+| Pair a new device | starts or stops the pairing |
 | each device paired (up to 4), with its state and battery | forget it (asks first) |
 
 - A paired device connects by itself when it is switched on. Any other one is ignored outside the

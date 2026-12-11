@@ -18,6 +18,7 @@ public:
   void scanScreen(int seconds);  // "can you see this?" screen of the mode search
   // Asks to keep the current video mode; false on ESC or after a timeout
   bool confirmVideoMode();
+  void yesNoLine();
   int chooseVideo();  // list of video modes; -1 if cancelled
   // Language, checkboxes and values of loader.ini; changes them in place (the picture moves at once)
   void options(Config & c);

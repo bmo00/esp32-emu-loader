@@ -83,11 +83,11 @@ loader la encuentra en la imagen).
 ## Bluetooth
 Dos mandos (Xbox, DualShock, DualSense, Switch, Wii y Wii U, 8BitDo y los demás que admite
 [Bluepad32](https://github.com/ricardoquesada/bluepad32), Bluetooth clásico y BLE) y un teclado.
-**B** en el menú, o *Mandos Bluetooth* en las opciones, abre su pantalla:
+**B** en el menú, o *Dispositivos Bluetooth* en las opciones, abre su pantalla:
 
 <img src="../images/bluetooth.png" width="480" alt="Pantalla de Bluetooth">
 
-**Para emparejar un dispositivo**: elige *Emparejar un mando nuevo* y pon el mando o el teclado en
+**Para emparejar un dispositivo**: elige *Emparejar un dispositivo nuevo* y pon el mando o el teclado en
 modo de emparejamiento. Durante 60 segundos se acepta y se recuerda el primero que aparezca; mientras
 tanto puedes volver al menú. El mando muestra su número en las luces y vibra un momento.
 
@@ -95,7 +95,7 @@ tanto puedes volver al menú. El mando muestra su número en las luces y vibra u
 |---|---|
 | Bluetooth | encender o apagar; el menú se reinicia para aplicarlo |
 | Compartir emparejamientos con emuladores | encender o apagar (más abajo) |
-| Emparejar un mando nuevo | empieza o para el emparejamiento |
+| Emparejar un dispositivo nuevo | empieza o para el emparejamiento |
 | cada dispositivo emparejado (hasta 4), con su estado y batería | olvidarlo (pregunta antes) |
 
 - Un dispositivo emparejado se conecta solo al encenderlo. Cualquier otro se ignora fuera del

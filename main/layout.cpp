@@ -12,37 +12,49 @@ int textChars(const char * s) {
   return n;
 }
 
-std::string keyNames(const char * text, bool membrane, bool pad) {
+std::string keyNames(const char * text, bool membrane, PadKind pad, PadScreen screen) {
   std::string s = text;
   if (!membrane && !pad) return s;
   static const char * const MEMBRANE[][2] = {
     { "ESC", "BREAK" }, { "F1", "EDIT" }, { "TAB", "EXT" }, { nullptr, nullptr }
   };
-  static const char * const PAD[][2] = { { "ENTER", "A" },  { "ENTRÉE", "A" },   { "INVIO", "A" },  { "ESC", "B" },
-                                         { "SPACE", "A" },  { "ESPACIO", "A" },  { "ESPAÇO", "A" }, { "SPAZIO", "A" },
-                                         { "ESPACE", "A" }, { nullptr, nullptr } };
   // with a joystick the membrane still names F1 and TAB
   static const char * const PAD_MEMBRANE[][2] = { { "F1", "EDIT" }, { "TAB", "EXT" }, { nullptr, nullptr } };
-  auto replace = [&](const char * const(*names)[2]) {
-    for (; names[0][0]; ++names) {
-      const char *from = names[0][0], *to = names[0][1];
-      for (size_t at = 0; (at = s.find(from, at)) != std::string::npos;) {
-        size_t end = at + strlen(from);
-        bool word =
-            (at == 0 || !isalnum((unsigned char)s[at - 1])) && (end >= s.size() || !isalnum((unsigned char)s[end]));
-        if (word) {
-          s.replace(at, strlen(from), to);
-          at += strlen(to);
-        } else
-          at = end;
-      }
+  auto replace = [&](const char * from, const char * to) {
+    for (size_t at = 0; (at = s.find(from, at)) != std::string::npos;) {
+      size_t end = at + strlen(from);
+      bool word =
+          (at == 0 || !isalnum((unsigned char)s[at - 1])) && (end >= s.size() || !isalnum((unsigned char)s[end]));
+      if (word) {
+        s.replace(at, strlen(from), to);
+        at += strlen(to);
+      } else
+        at = end;
     }
   };
-  if (pad) {
-    replace(PAD);
-    if (membrane) replace(PAD_MEMBRANE);
-  } else
-    replace(MEMBRANE);
+  auto table = [&](const char * const(*names)[2]) {
+    for (; names[0][0]; ++names) replace(names[0][0], names[0][1]);
+  };
+  if (!pad) {
+    table(MEMBRANE);
+    return s;
+  }
+  // the key each text names, as the button that does it on this screen (pad.h): ENTER is A everywhere,
+  // U is A on the screen of the WiFi mode, R (search again in a list) is START. Single letters are only
+  // key names in the texts (O is not: it is a word in Portuguese)
+  static const struct {
+    const char * key;
+    PadKey does;
+  } KEYS[] = { { "ENTER", PADKEY_ENTER },  { "ENTRÉE", PADKEY_ENTER },  { "INVIO", PADKEY_ENTER },
+               { "SPACE", PADKEY_ENTER },  { "ESPACIO", PADKEY_ENTER }, { "ESPAÇO", PADKEY_ENTER },
+               { "SPAZIO", PADKEY_ENTER }, { "ESPACE", PADKEY_ENTER },  { "ESC", PADKEY_ESCAPE },
+               { "U", PADKEY_VERSIONS },   { "N", PADKEY_NETWORKS },    { "W", PADKEY_WIFI },
+               { "V", PADKEY_VIDEO },      { "F", PADKEY_FILTER },      { "R", PADKEY_OPTIONS } };
+  for (auto const & k : KEYS) {
+    const char * button = padButtonFor(k.does, pad, screen);
+    if (button) replace(k.key, button);
+  }
+  if (membrane) table(PAD_MEMBRANE);
   return s;
 }
 

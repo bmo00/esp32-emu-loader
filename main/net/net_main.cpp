@@ -378,8 +378,10 @@ void networkMain() {
       changed = true;
     }
     if (full || changed || (a.serial != serial && now >= redraw)) {
+      net->ui.keysOn = PADSCREEN_WIFI;  // its texts name the buttons of this screen (U is A, N is MODE)
       net->ui.status(w, net->config.apPassword, net->config.hostname, a, full,
                      updatesPartial() ? "" : net->ui.versionsLine(vs, fresh));
+      net->ui.keysOn = PADSCREEN_OTHER;
       full = false;
       last = w;
       serial = a.serial;

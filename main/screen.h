@@ -43,7 +43,8 @@ public:
   // The last key came from a joystick (input.h): texts name its buttons (A for ENTER and SPACE, B for
   // ESC)
   bool pad = false;
-  PadKind padKind = PADKIND_NONE;  // what sent the last button, when pad: its buttons are named in the texts
+  PadKind padKind = PADKIND_NONE;      // what sent the last button, when pad: its buttons are named in the texts
+  PadScreen keysOn = PADSCREEN_OTHER;  // the screen the texts drawn now are on: the buttons that do their keys
   // The foot of the screens (foot())
   std::string board;      // short name of the board, empty if unknown
   int pads = 0;           // joysticks seen (input.h): a mark for each one
@@ -68,6 +69,9 @@ protected:
   const char * tr(Str s);
   // Text with the key names of the keyboard in use (see membrane)
   std::string keys(const char * text);
+  // The device of the key just pressed (a keyboard, a DB9 joystick or a Bluetooth pad) taken for the
+  // key names of the texts; true if it changed, and the screen has to draw its texts again
+  bool followKeys();
   const char * keyed(const char * text);  // text with the key names of the keyboard in use (see tr)
   // Centred small text over up to 'lines' lines of 'chars' characters, cut between words, folders
   // or parts of a file name; returns the lines used

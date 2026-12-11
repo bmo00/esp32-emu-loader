@@ -10,6 +10,7 @@
 #include "esp_ota_ops.h"
 
 #include "capture.h"
+#include "input.h"
 #include "layout.h"
 #include "stats.h"
 
@@ -275,7 +276,16 @@ void Screen::checkbox(int x, int y, bool on) {
   if (on) box(x + 2, y + 2, 6, 6, GREEN, GREEN, 0);
 }
 
-std::string Screen::keys(const char * text) { return keyNames(text, membrane, pad); }
+bool Screen::followKeys() {
+  if (inputPadLast() == pad && (!pad || inputPadKind() == padKind)) return false;
+  pad = inputPadLast();
+  padKind = inputPadKind();
+  return true;
+}
+
+std::string Screen::keys(const char * text) {
+  return keyNames(text, membrane, pad ? (padKind ? padKind : PADKIND_DB9) : PADKIND_NONE, keysOn);
+}
 
 const char * Screen::tr(Str s) { return keyed(STRINGS[s][lang]); }
 

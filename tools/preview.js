@@ -410,6 +410,7 @@ function help(s, pads = false) {
     'B',
     '1-4+Q/W/E',
     'X',
+    'PrtScr',
   ];
   const names = [
     'EMULATOR',
@@ -427,9 +428,10 @@ function help(s, pads = false) {
     'BLUETOOTH',
     'BOOT_KEYS',
     'STATS',
+    'CAPTURE',
   ];
   keys.forEach((k, i) => {
-    const y = 26 + i * 12;
+    const y = 26 + i * 11;
     if (i < 2) {
       s.tri(20, y + 5, i === 0 ? 0 : 2, CYAN);
       s.tri(32, y + 5, i === 0 ? 1 : 3, CYAN);
@@ -444,8 +446,8 @@ function help(s, pads = false) {
     s.fill(301, 16, 1, 1, RED);
     s.tri(290, 31, 0, AMBER);
     s.tri(302, 31, 1, AMBER);
-    s.tri(290, 43, 2, AMBER);
-    s.tri(302, 43, 3, AMBER);
+    s.tri(290, 42, 2, AMBER);
+    s.tri(302, 42, 3, AMBER);
     // the buttons of the menu (main/pad.cpp), as a DB9 joystick names them
     [
       [4, 'A'],
@@ -454,7 +456,8 @@ function help(s, pads = false) {
       [9, 'START'],
       [11, 'MODE'],
       [12, 'Y'],
-    ].forEach(([r, b]) => s.text(310 - b.length * 6, 26 + r * 12, b, AMBER, true));
+      [15, 'C'],
+    ].forEach(([r, b]) => s.text(310 - b.length * 6, 26 + r * 11, b, AMBER, true));
   }
   s.centered(160, 212, s.tr('S_H_CLOSE'), GREY, true);
 }
@@ -794,12 +797,13 @@ function download(s, name, percent, line) {
 function wifi(s, { ssid, ip, host = 'esp32loader', receiving, percent, events = [], pad }) {
   netFrame(s);
   // with a pad ('pad' DB9, 'bt' Bluetooth): its buttons on this screen (main/pad.cpp)
+  // keyNames (main/layout.cpp): the keys named as the buttons of this screen
   const help = pad
     ? s
-        .tr('N_HELP_PAD')
-        .replace('%s', pad === 'bt' ? 'SELECT' : 'MODE')
-        .replace('%s', 'A')
-        .replace('%s', 'B')
+        .tr('N_HELP')
+        .replace(/^N /, (pad === 'bt' ? 'SELECT' : 'MODE') + ' ')
+        .replace(/ U /, ' A ')
+        .replace(/ ESC /, ' B ')
     : s.tr('N_HELP');
   s.centered(160, 203, help, GREY, true);
   s.centered(160, 68, s.tr('N_CONNECTED').replace('%s', ssid), GREEN, true);
@@ -864,21 +868,23 @@ function textInput(s, { title, value, secret = false, shown = !secret, page = 0,
       s.box(x, y, W - 2, H - 2, on ? DARK : BLACK, on ? CYAN : DIM);
       s.text(x + (W - 2 - 8) / 2, y + 3, OSK_PAGES[page][r][c], on ? WHITE : GREY);
     }
-  const first = [0, 2, 4, 7, 8, 9, 10],
+  const first = [0, 2, 4, 6, 7, 8, 9, 10],
     labels = [
       page === 1 ? 'abc' : 'ABC',
       page === 2 ? 'abc' : '#+=',
       s.tr('N_OSK_SPACE'),
       '<-',
       shown ? '***' : 'abc',
+      'ESC',
       'OK',
     ];
   labels.forEach((label, key) => {
     const x = X + first[key] * W,
       w = (first[key + 1] - first[key]) * W - 2,
       on = row === 4 && col === key;
-    s.box(x, Y + 4 * H, w, H - 2, on ? DARK : BLACK, on ? CYAN : key === 5 ? GREEN : DIM);
-    s.centered(x + Math.floor(w / 2), Y + 4 * H + 5, label, on ? WHITE : key === 5 ? GREEN : CYAN, true);
+    const own = key === 6 ? GREEN : key === 5 ? RED : CYAN;
+    s.box(x, Y + 4 * H, w, H - 2, on ? DARK : BLACK, on ? CYAN : own === CYAN ? DIM : own);
+    s.centered(x + Math.floor(w / 2), Y + 4 * H + 5, label, on ? WHITE : own, true);
   });
   s.centered(160, 164, s.tr(pad ? 'N_OSK_HELP' : 'N_INPUT_HELP'), GREY, true);
   if (!pad) s.centered(160, 178, s.tr('N_LAYOUT').replace('%s', 'US'), GREY, true);
@@ -1209,7 +1215,7 @@ const shots = [
         shown: true,
         page: 2,
         row: 4,
-        col: 5,
+        col: 6,
       }),
   ],
   [
@@ -1337,6 +1343,7 @@ const shots = [
   ['readme-video', 'en', s => videoModes(s, 6, 1, true)],
   ['8-scan-es', 'es', scan],
   ['7-help-es', 'es', help],
+  ['help-pad-es', 'es', s => help(s, true)],
   ['1-menu-es', 'es', s => menu(s, { sel: 0, ver: index(0, '1.4.11'), loaded: 'espectrum-1.4.11', countdown: 4 })],
   ['2-prerelease-en', 'en', s => menu(s, { sel: 1, ver: index(1, '0.90.pr9'), loaded: 'espectrum-1.4.11' })],
   ['3-incompatible-fr', 'fr', s => menu(s, { sel: 0, ver: index(0, '1.0rc1.1.villena'), loaded: '' })],
