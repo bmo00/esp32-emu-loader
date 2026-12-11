@@ -258,7 +258,7 @@ void networkMain() {
   updatesConfigure(us);
   net->ui.lang = net->config.lang;
   net->ui.membrane = board.zxKeyboard || board.mcpKeyboard;
-  net->ui.board = boardShortName(board.board) ? boardShortName(board.board) : "";
+  net->ui.board = boardShortName(board) ? boardShortName(board) : "";
   net->ui.keyboard = inputKeyboard();
   videoCompositeSync(net->config.compositeSync);
   net->ui.begin(&PS2, net->config.video, net->config.centerX, net->config.centerY);

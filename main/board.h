@@ -36,6 +36,7 @@ struct BoardInfo {
 BoardInfo detectBoard();
 // Decides the board once the card was tried (sdMiso set)
 void classifyBoard(BoardInfo & b);
-const char * boardName(BoardInfo const & b);    // as ESPectrum names it; nullptr if unknown
-const char * boardShortName(Board b);           // for the foot of the menu; nullptr for BOARD_UNKNOWN
+const char * boardName(BoardInfo const & b);  // as ESPectrum names it; nullptr if unknown
+// for the foot of the menu (an ESPectrum without PSRAM says so); nullptr for BOARD_UNKNOWN
+const char * boardShortName(BoardInfo const & b);
 std::string boardSummary(BoardInfo const & b);  // for the log: every value read

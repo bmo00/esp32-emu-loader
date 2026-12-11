@@ -173,7 +173,7 @@ static void applySettings(BoardInfo & board, size_t netFreed) {
       (unsigned)esp_get_free_heap_size());
   board.sdMiso = sdMisoPin();
   classifyBoard(board);
-  ui.board = boardShortName(board.board) ? boardShortName(board.board) : "";
+  ui.board = boardShortName(board) ? boardShortName(board) : "";
   ui.membrane = board.zxKeyboard || board.mcpKeyboard;
   ui.keyboard = inputKeyboard();  // port 0 answered its reset (port 1 may tell later)
   LOG("PS/2 keyboard %s", ui.keyboard ? "found" : "not found yet");
