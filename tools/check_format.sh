@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # The format checks of the project (docs/en/building.md, "Code style"): the job Code format of CI runs
 # this script, and so can anyone before a push. The tools are looked for in the PATH, and in
-# .tools/host/bin and .tools/node when they are there.
+# .tools/host/bin, .tools/node and tools/node_modules when they are there; their versions are in
+# tools/requirements-dev.txt (pip install -r) and tools/package.json (npm install --prefix tools).
 set -euo pipefail
 cd "$(dirname "$0")/.."
-for dir in .tools/host/bin .tools/node/node_modules/.bin; do
+for dir in .tools/host/bin .tools/node/node_modules/.bin tools/node_modules/.bin; do
   if [ -d "$dir" ]; then PATH="$PWD/$dir:$PATH"; fi
 done
 prettier=(npx prettier)
@@ -24,5 +25,5 @@ step "Shell (shfmt)" shfmt -i 2 -ci -bn -d tests/run.sh tools/*.sh
 step "Shell (shellcheck)" shellcheck tests/run.sh tools/*.sh
 step "Workflows (actionlint)" actionlint .github/workflows/*.yml
 step "JavaScript, HTML and YAML (prettier)" "${prettier[@]}" --check web/app.js web/index.html tools/*.js \
-  main/net/page.html .github/workflows/*.yml
+  main/net/page.html tools/package.json .github/workflows/*.yml .github/dependabot.yml
 exit "$status"

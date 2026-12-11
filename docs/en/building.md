@@ -39,14 +39,33 @@ ESP-IDF 4.4.8 with Arduino-ESP32 2.0.17, FabGL, Bluepad32 4.2.0 and its BTstack 
   storage, flash writing, fingerprints, video modes, zip reading, file names of the web page, pads,
   keyboard reports, Bluetooth pairings shared with the emulators) for the PC and runs them, with the copy
   of miniz in ESP-IDF for inflate and zips made by `tests/make_zips.py`. It uses `c++`, or
-  `CXX="python -m ziglang c++"` after `pip install ziglang`. `testTextWidths` checks that every text
+  `CXX="python -m ziglang c++"` after `pip install -r tools/requirements-dev.txt`. `testTextWidths` checks that every text
   fits its place in every language and with every keyboard (from `main/layout.h`).
-- Every push and pull request runs `.github/workflows/ci.yml`: the format checks, the components
-  (the FabGL patches apply) and the PC tests, pass or fail.
-- The firmware is built when a release is made (`.github/workflows/release.yml`), followed by
-  `tools/check_sizes.py`, which compares binary size, static RAM (also what is left in the menu) and
-  IRAM with [`tools/size_budget.json`](../../tools/size_budget.json) and with the latest release (table
-  in the job summary; a limit passed stops the release).
+  `tests/test_tools.py` follows: the tools the workflows depend on (release notes, the plan of CI,
+  the size table) and that the generated files (`main/firmware_db.inc`, `main/loader_ini.inc`) are
+  up to date. Each test prints its time and the heap it took on the PC; `TEST_FLAGS` builds them with
+  other options, such as the sanitizers.
+- Every push and pull request runs `.github/workflows/ci.yml`, whose jobs run at once and only when
+  the change asks for them (`tools/ci_plan.py`: the docs alone build nothing):
+
+  | Job | What it does |
+  |---|---|
+  | Plan | what changed and what runs; says if merging publishes a release, and then checks the section of the version in `CHANGELOG.md` (dated, for a pull request to `main`) |
+  | Code format | `tools/check_format.sh` |
+  | Tests | the PC tests twice (`tests.yml`): with Zig, measuring the heap, and with GCC and its address and undefined behaviour sanitizers |
+  | Web pages | `tools/web_preview.js` in the five languages and `tools/installer_preview.js`; the screenshots are kept as an artifact |
+  | Build | the firmware and the test build without PSRAM (`build.yml`), then `tools/check_sizes.py`: binary, static RAM (also what is left in the menu) and IRAM against [`tools/size_budget.json`](../../tools/size_budget.json), the sizes of `main` and the latest release. A limit passed fails the job. The ELF and the map file are kept 14 days, to decode a fault of that build |
+  | Report | the sizes and the release note, as one comment on the pull request |
+  | CI | fails if any of the others did: the one check to require in the branch rules |
+
+  Each job writes its table to the summary of the run. A push to a branch with an open pull request
+  is checked by the pull request alone.
+- The static sizes are the same with and without PSRAM (one firmware for both). The free memory of a
+  running board is measured on it: `tools/board_test.py memory --host <address> --save with.json`,
+  and `--baseline` to compare two builds or two boards.
+- Changes reach `main` through a pull request. The versions of the tools CI uses are in
+  `tools/requirements-dev.txt` and `tools/package.json`; Dependabot proposes their updates, and the
+  ones of the actions, once a month.
 
 ## Code style
 The format is set by tools, with their settings at the root of the repository, and checked by CI
@@ -102,13 +121,24 @@ the releases from another site. It runs after every release, by hand, or when `w
 `main`. `tools/installer_preview.js` checks the page in a browser without a board.
 
 ## Releases
-Built by `.github/workflows/release.yml` (Actions -> Release -> Run workflow), from a branch, tag or
-commit. The version is `version.txt`, the tag `v<version>`, and the description of the release is the
-section of that version in [`CHANGELOG.md`](../../CHANGELOG.md) (`tools/release_notes.py`). The optional
-`version` input names the run ("Release 1.0.0") and must match `version.txt`. An existing release is
-only rebuilt with the `replace` option (`tools/remove_release.py`). The files of the release come
-from `tools/package_release.sh`, which can also be run by hand after a build. After a release (not a
-draft) the web installer is published again (`tools/pages_site.py`).
+Made by `.github/workflows/release.yml`:
+
+- **By itself**, when a change of `version.txt` reaches `main`: the pull request that prepares a
+  version (its number in `version.txt`, its section in [`CHANGELOG.md`](../../CHANGELOG.md) with the
+  date) is the release, published when it is merged. CI says so on the pull request, and fails if
+  the section or its date is missing or the version is already released.
+- **By hand** (Actions -> Release -> Run workflow), from a branch, tag or commit: test versions
+  (`1.2.0-beta1` is published as a prerelease, with the section of 1.2.0), drafts, or a release
+  built again with the `replace` option (`tools/remove_release.py`). The optional `version` input
+  names the run and must match `version.txt`.
+
+The tag is `v<version>` and the description is the section of the changelog
+(`tools/release_notes.py`). The tests and the build run at once, without the compiler cache; only the
+last job can write to the repository, and it publishes with the GitHub CLI. The files come from
+`tools/package_release.sh`, which can also be run by hand after a build: the images, `SHA256SUMS`
+and `debug-<version>.zip` (the ELF and the map file, to decode the addresses of a fault in
+`loader.log`). After a release (not a draft) the web installer is published again
+(`tools/pages_site.py`).
 
 ## Tools
 | Tool | Use |
@@ -124,10 +154,11 @@ draft) the web installer is published again (`tools/pages_site.py`).
 | `tools/web_preview.js [language]` | serves the web page with a simulated API, tests uploads, renames and deletions in a browser and saves `out/preview/web-<language>.png` |
 | `tools/installer_preview.js` | serves the web installer with simulated versions, checks it in a browser and saves `out/preview/installer-<language>.png` |
 | `tools/demo_preview.sh` | renders frames of the thanks screen into `out/preview/demo.png` |
-| `tools/board_test.py` | tests on a real board: serial output with a summary, chip, backup and check of the flash (esptool), the web API (reading, and with `--write` a test folder on the card), flashing from the WiFi mode |
-| `tools/check_sizes.py` | sizes after a build, against the limits and the latest release |
-| `tools/release_notes.py <version>` | prints the section of `CHANGELOG.md` for a version |
-| `tools/package_release.sh <version>` | packs a build into the files of a release in `dist/`: `loader-full`, `loader`, bootloader, `loader.ini.example` |
+| `tools/board_test.py` | tests on a real board: serial output with a summary, chip, backup and check of the flash (esptool), the web API (reading, and with `--write` a test folder on the card), flashing from the WiFi mode, the memory of the WiFi mode as a table |
+| `tools/check_sizes.py` | sizes after a build, against the limits, the sizes of `main` (`--baseline`) and the latest release |
+| `tools/ci_plan.py` | what a run of CI has to do for the files that changed, and what merging does to the releases |
+| `tools/release_notes.py <version> [--dated]` | prints the section of `CHANGELOG.md` for a version; `--dated` fails if its heading has no date |
+| `tools/package_release.sh <version>` | packs a build into the files of a release in `dist/`: `loader-full`, `loader`, bootloader, `loader.ini.example`, `debug-<version>.zip`, `SHA256SUMS` |
 | `tools/pages_site.py --repo <owner/repo>` | builds the site of the web installer: `web/`, the full image of every release and `versions.json` |
 | `tools/remove_release.py <tag> [--replace]` | deletes a release and its tag before it is published again (only with `--replace` if the release exists) |
 
@@ -139,5 +170,5 @@ Tools only used to build, test or make the screenshots (not in the firmware):
 | [Playwright](https://github.com/microsoft/playwright) and Chromium | artwork, screenshots, web page tests | Apache 2.0, BSD 3-clause |
 | [esptool-js](https://github.com/espressif/esptool-js) (with pako) | the web installer, in `web/` | Apache 2.0 (pako: MIT and Zlib) |
 | GitHub Actions: `actions/configure-pages`, `actions/upload-pages-artifact`, `actions/deploy-pages` | publishing the web installer | MIT |
-| [Zig](https://ziglang.org) (`ziglang` package) | C++ compiler of the PC tests in the release workflow | MIT |
-| GitHub Actions: `actions/checkout`, `actions/setup-node`, `softprops/action-gh-release` | release workflow | MIT |
+| [Zig](https://ziglang.org) (`ziglang` package) | C++ compiler of the PC tests | MIT |
+| GitHub Actions: `actions/checkout`, `actions/setup-node`, `actions/setup-python`, `actions/cache`, `actions/upload-artifact`, `actions/download-artifact` | CI and release workflows | MIT |

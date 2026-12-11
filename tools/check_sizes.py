@@ -2,15 +2,24 @@
 """Checks the sizes of the loader after a build against tools/size_budget.json.
 
 It writes a table (also to the job summary in GitHub Actions) with the binary, the static RAM (in all,
-in the menu and without Bluetooth) and the IRAM, compared with the limits and with the binary of the
-latest release on GitHub. It fails when a limit is passed and warns when the binary grew more than
-2 % since the release.
+in the menu and without Bluetooth) and the IRAM, compared with the limits, with the sizes of main
+(--baseline, a file written by --save) and with the binary of the latest release on GitHub. It fails
+when a limit is passed and warns when the binary grew more than 2 % since the release.
 
-Usage: check_sizes.py   (from the repository, after idf.py build, with ESP-IDF in the environment)
+Usage: check_sizes.py [--build DIR] [--label TEXT] [--no-limits] [--baseline FILE] [--save FILE]
+                      [--report FILE]
+  (from the repository, after idf.py build, with ESP-IDF in the environment)
+  --build DIR       build folder (default build; build-nopsram for tools/build_nopsram.sh)
+  --label TEXT      which build this is, for the title of the table
+  --no-limits       only the table: a test build is not held to the limits
+  --baseline FILE   sizes to compare with (what --save wrote for main)
+  --save FILE       writes the sizes as JSON
+  --report FILE     writes the table as Markdown too (for the comment on a pull request)
 """
 
 from __future__ import annotations  # type hints of Python 3.10 in the Python 3.8 of ESP-IDF 4.4
 
+import argparse
 import json
 import os
 import re
@@ -36,7 +45,9 @@ class App:
     asset_prefix: str  # followed by the version: loader-1.0.0.bin
 
 
-APPS = [App("loader", ROOT / "build/esp32-emu-loader.map", ROOT / "build/esp32-emu-loader.bin", "loader-")]
+def apps(build: Path) -> list[App]:
+    """Returns the apps of a build folder."""
+    return [App("loader", build / "esp32-emu-loader.map", build / "esp32-emu-loader.bin", "loader-")]
 
 
 def memory(map_file: Path) -> tuple[int, int]:
@@ -99,55 +110,109 @@ def released_size(app: App, assets: dict[str, int]) -> int | None:
     )
 
 
-def check(app: App, limits: dict[str, int], tag: str, before: int | None) -> tuple[str, list[str], list[str]]:
-    """Returns the row of the table for an app, and the errors and warnings found."""
-    size = app.bin_file.stat().st_size
+def measure(app: App) -> dict[str, int]:
+    """Returns the sizes of a built app, in bytes."""
     dram, iram = memory(app.map_file)
     net, bluetooth = given_back(app.map_file)
-    change = f"{size - before:+d}" if before else "-"
-    row = (
-        f"| {app.name} | {size} | {limits['bin']} | {change} | {dram} | {limits['dram']} | {dram - net} "
-        f"| {dram - net - bluetooth} | {iram} | {limits['iram']} |"
-    )
+    return {
+        "bin": app.bin_file.stat().st_size,
+        "dram": dram,
+        "menu": dram - net,
+        "no_bt": dram - net - bluetooth,
+        "iram": iram,
+        "net_given_back": net,
+    }
+
+
+def problems(
+    app: App, sizes: dict[str, int], limits: dict[str, int], tag: str, before: int | None
+) -> tuple[list[str], list[str]]:
+    """Returns the errors (a limit passed) and the warnings (growth since the release) of an app."""
     errors, warnings = [], []
-    if net < limits["net_given_back"]:
+    if sizes["net_given_back"] < limits["net_given_back"]:
         errors.append(
-            f"{app.name}: the menu gives {net} bytes of the WiFi code back, "
+            f"{app.name}: the menu gives {sizes['net_given_back']} bytes of the WiFi code back, "
             f"expected {limits['net_given_back']} (main/linker.lf)"
         )
-    if size > limits["bin"]:
-        errors.append(f"{app.name}: binary {size} bytes, limit {limits['bin']}")
-    if dram > limits["dram"]:
-        errors.append(f"{app.name}: static RAM {dram} bytes, limit {limits['dram']}")
-    if iram > limits["iram"]:
-        errors.append(f"{app.name}: IRAM {iram} bytes, limit {limits['iram']}")
-    if before and size > before * GROWTH_WARNING:
-        warnings.append(f"{app.name}: binary grew {size - before} bytes since {tag}")
-    return row, errors, warnings
+    for key, what in (("bin", "binary"), ("dram", "static RAM"), ("iram", "IRAM")):
+        if sizes[key] > limits[key]:
+            errors.append(f"{app.name}: {what} {sizes[key]} bytes, limit {limits[key]}")
+    if before and sizes["bin"] > before * GROWTH_WARNING:
+        warnings.append(f"{app.name}: binary grew {sizes['bin'] - before} bytes since {tag}")
+    return errors, warnings
+
+
+def table(
+    sizes: dict[str, int], limits: dict[str, int] | None, main: dict[str, int], tag: str, before: int | None
+) -> list[str]:
+    """Returns the Markdown table of the sizes of an app: one row for each size."""
+
+    def change(now: int, then: int | None) -> str:
+        if not then:
+            return "-"
+        return "=" if now == then else f"{now - then:+,d}"
+
+    def row(name: str, key: str, released: int | None = None) -> str:
+        limit = limits.get(key) if limits else None
+        used = f"{limit:,d} ({100 * sizes[key] / limit:.0f} %)" if limit else "-"
+        return f"| {name} | {sizes[key]:,d} | {used} | {change(sizes[key], main.get(key))} | {change(sizes[key], released)} |"
+
+    return [
+        f"| bytes | now | limit (used) | since main | since {tag or 'the release'} |",
+        "|---|--:|--:|--:|--:|",
+        row("binary", "bin", before),
+        row("static RAM", "dram"),
+        row("static RAM in the menu", "menu"),
+        row("... and without Bluetooth", "no_bt"),
+        row("IRAM", "iram"),
+    ]
 
 
 def main() -> int:
     """Prints the table; returns 1 if a limit is passed."""
-    budget = json.loads(BUDGET.read_text())
-    tag, assets = latest_release()
-    rows, errors, warnings = [], [], []
-    for app in APPS:
-        row, app_errors, app_warnings = check(app, budget[app.name], tag, released_size(app, assets))
-        rows.append(row)
-        errors += app_errors
-        warnings += app_warnings
-    header = (
-        f"| app | binary | limit | since {tag or 'release'} | static RAM | limit | in the menu "
-        "| without Bluetooth | IRAM | limit |"
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    lines = ["### Sizes", "", header, "|---|---|---|---|---|---|---|---|---|---|", *rows, ""]
+    parser.add_argument("--build", default="build", help="build folder (default: build)")
+    parser.add_argument("--label", default="", help="which build this is")
+    parser.add_argument("--no-limits", action="store_true", help="do not check the limits")
+    parser.add_argument("--baseline", help="JSON file with the sizes to compare with")
+    parser.add_argument("--save", help="write the sizes to this JSON file")
+    parser.add_argument("--report", help="write the table to this Markdown file too")
+    args = parser.parse_args()
+
+    budget = json.loads(BUDGET.read_text())
+    baseline = {}
+    if args.baseline and Path(args.baseline).is_file():
+        baseline = json.loads(Path(args.baseline).read_text())
+    tag, assets = latest_release()
+    lines, errors, warnings, saved = (
+        [f"### Sizes{' (' + args.label + ')' if args.label else ''}", ""],
+        [],
+        [],
+        {},
+    )
+    for app in apps(ROOT / args.build):
+        sizes = measure(app)
+        saved[app.name] = sizes
+        before = released_size(app, assets)
+        limits = None if args.no_limits else budget[app.name]
+        if limits:
+            app_errors, app_warnings = problems(app, sizes, limits, tag, before)
+            errors += app_errors
+            warnings += app_warnings
+        lines += [*table(sizes, limits, baseline.get(app.name, {}), tag, before), ""]
+    if not baseline:
+        lines += ["No sizes of main to compare with yet.", ""]
     lines += [f"- error: {e}" for e in errors] + [f"- warning: {w}" for w in warnings]
     report = "\n".join(lines)
     print(report)
-    summary = os.environ.get("GITHUB_STEP_SUMMARY")
-    if summary:
-        with Path(summary).open("a") as f:
-            f.write(report + "\n")
+    for file in (os.environ.get("GITHUB_STEP_SUMMARY"), args.report):
+        if file:
+            with Path(file).open("a") as f:
+                f.write(report + "\n")
+    if args.save:
+        Path(args.save).write_text(json.dumps(saved, indent=1) + "\n")
     for warning in warnings:
         print(f"::warning::{warning}")
     for error in errors:

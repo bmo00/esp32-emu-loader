@@ -656,7 +656,10 @@ const server = http.createServer((req, res) => {
     p.waitForFunction(n => [...document.querySelectorAll('#files .path')].some(t => t.textContent === n), text);
   const gone = text =>
     p.waitForFunction(n => ![...document.querySelectorAll('#files .path')].some(t => t.textContent === n), text);
-  const row = text => p.$(`#files .item:has(.path:text-is("${text}"))`);
+  // clicks go by selector, which waits for the element: the page draws its lists again after each
+  // change, and a handle taken before that is of an element no longer there
+  const rowSel = text => `#files .item:has(.path:text-is("${text}"))`;
+  const row = text => p.$(rowSel(text));
   // answers the dialog of the page: fields filled in order, then yes or no
   const answer = async (yes, ...fields) => {
     await p.waitForSelector('#dlg[open]');
@@ -724,13 +727,13 @@ const server = http.createServer((req, res) => {
   check((await toastText()).length > 0, 'saved, said in a message');
 
   // rename and delete from the menu of a row, with the dialogs of the page
-  await (await row('Stable/ESPectrum.1.4.11.bin')).$('.menu > button').then(b => b.click());
-  await (await row('Stable/ESPectrum.1.4.11.bin')).$('.pop .act-ren').then(b => b.click());
+  await p.click(`${rowSel('Stable/ESPectrum.1.4.11.bin')} .menu > button`);
+  await p.click(`${rowSel('Stable/ESPectrum.1.4.11.bin')} .pop .act-ren`);
   await answer(true, 'ESPectrum.1.4.11.bin', 'Betas');
   await shows('Betas/ESPectrum.1.4.11.bin');
   check(true, 'moved to another folder');
-  await (await row('mine.bin')).$('.menu > button').then(b => b.click());
-  await (await row('mine.bin')).$('.pop .act-erase').then(b => b.click());
+  await p.click(`${rowSel('mine.bin')} .menu > button`);
+  await p.click(`${rowSel('mine.bin')} .pop .act-erase`);
   check((await answer(true)).includes('mine'), 'deleting asked');
   await gone('mine.bin');
   check(true, 'deleted');
@@ -751,8 +754,8 @@ const server = http.createServer((req, res) => {
         ),
       name,
     );
-  await (await row('Betas/ESPectrum.1.5.rc6.bin')).$('.menu > button').then(b => b.click());
-  await (await row('Betas/ESPectrum.1.5.rc6.bin')).$('.pop .act-flash').then(b => b.click());
+  await p.click(`${rowSel('Betas/ESPectrum.1.5.rc6.bin')} .menu > button`);
+  await p.click(`${rowSel('Betas/ESPectrum.1.5.rc6.bin')} .pop .act-flash`);
   await answer(true);
   await p.waitForFunction(
     n =>
@@ -811,20 +814,20 @@ const server = http.createServer((req, res) => {
   check(true, 'zip opened as a subtree');
   const [dl] = await Promise.all([
     p.waitForEvent('download'),
-    (await row('Prereleases/CPCESP.0.90.pr5.bin')).$('.acts > button').then(b => b.click()),
+    p.click(`${rowSel('Prereleases/CPCESP.0.90.pr5.bin')} .acts > button`),
   ]);
   const got = fs.readFileSync(await dl.path());
   check(
     dl.suggestedFilename() === 'CPCESP.0.90.pr5.bin' && got.equals(entryData('Prereleases/CPCESP.0.90.pr5.bin')),
     'entry downloaded, decompressed and checked by the page',
   );
-  await (await row('Prereleases/CPCESP.0.90.pr4.bin')).$('.menu > button').then(b => b.click());
-  await (await row('Prereleases/CPCESP.0.90.pr4.bin')).$('.pop .act-ren').then(b => b.click());
+  await p.click(`${rowSel('Prereleases/CPCESP.0.90.pr4.bin')} .menu > button`);
+  await p.click(`${rowSel('Prereleases/CPCESP.0.90.pr4.bin')} .pop .act-ren`);
   await answer(true, 'Old/CPCESP.0.90.pr4.bin');
   await shows('Old/CPCESP.0.90.pr4.bin');
   check(true, 'entry renamed');
-  await (await row('readme.txt')).$('.menu > button').then(b => b.click());
-  await (await row('readme.txt')).$('.pop .act-erase').then(b => b.click());
+  await p.click(`${rowSel('readme.txt')} .menu > button`);
+  await p.click(`${rowSel('readme.txt')} .pop .act-erase`);
   await answer(true);
   await gone('readme.txt');
   check(true, 'entry deleted');
@@ -875,13 +878,13 @@ const server = http.createServer((req, res) => {
     card.has('Games/Spectrum/mine.bin') && card.get('Games/Spectrum/notes.bin').toString() === 'hello',
     'any file uploaded where the explorer is',
   );
-  await (await p.$('#sdlist .item:has-text("notes.bin")')).$('.menu > button').then(b => b.click());
-  await (await p.$('#sdlist .item:has-text("notes.bin")')).$('.pop .act-ren').then(b => b.click());
+  await p.click('#sdlist .item:has-text("notes.bin") .menu > button');
+  await p.click('#sdlist .item:has-text("notes.bin") .pop .act-ren');
   await answer(true, 'readme.txt');
   await p.waitForSelector('#sdlist .item:has-text("readme.txt")');
   check(card.has('Games/Spectrum/readme.txt'), 'renamed in its folder');
-  await (await p.$('#sdlist .item:has-text("readme.txt")')).$('.menu > button').then(b => b.click());
-  await (await p.$('#sdlist .item:has-text("readme.txt")')).$('.pop .act-ren').then(b => b.click());
+  await p.click('#sdlist .item:has-text("readme.txt") .menu > button');
+  await p.click('#sdlist .item:has-text("readme.txt") .pop .act-ren');
   await answer(true, 'Docs/readme.txt');
   await p.waitForFunction(
     () => ![...document.querySelectorAll('#sdlist .item')].some(i => i.textContent.includes('readme.txt')),
@@ -891,8 +894,8 @@ const server = http.createServer((req, res) => {
   check(fs.readFileSync(await got2.path()).equals(unknownImg), 'a file downloaded');
   await p.click('#crumbs button:nth-child(3)');
   await p.waitForSelector('#sdlist .item:has-text("Manic Miner.tap")');
-  await (await p.$('#sdlist .item:has(button.name:text-is("Spectrum"))')).$('.menu > button').then(b => b.click());
-  await (await p.$('#sdlist .item:has(button.name:text-is("Spectrum"))')).$('.pop .act-erase').then(b => b.click());
+  await p.click('#sdlist .item:has(button.name:text-is("Spectrum")) .menu > button');
+  await p.click('#sdlist .item:has(button.name:text-is("Spectrum")) .pop .act-erase');
   check((await answer(true)).includes('Spectrum'), 'deleting a folder asked');
   await p.waitForFunction(
     () => ![...document.querySelectorAll('#sdlist button.name')].some(b => b.textContent === 'Spectrum'),
@@ -936,13 +939,14 @@ const server = http.createServer((req, res) => {
     !!(await unfit.$('.v.fit-no')) && !!(await unfit.$('.st.fit-no')),
     'a version that does not suit the board is red',
   );
-  await (await unfit.$('button')).click();
+  await p.click('#vlist .offer:has-text("CPCESP.0.84.1.bin") button');
   await p.waitForSelector('#dlg[open]');
   check(/PSRAM/.test(await p.textContent('#dsub')), 'it says why before downloading it');
   await p.click('#dyes');
   await p.waitForFunction(() => document.querySelectorAll('.toast').length > 0);
   check(offers[5].state === 'on_card' && files.has('cpcesp/CPCESP.0.84.1.bin'), 'emulator version saved to its folder');
-  await (await p.$('#vlist .offer:has-text("ESPectrum.1.4.15.bin") button')).click();
+  // by selector: the list is drawn again after the download before, and a handle of it would be stale
+  await p.click('#vlist .offer:has-text("ESPectrum.1.4.15.bin") button');
   await p.waitForFunction(() =>
     /ESPectrum.1.4.15/.test([...document.querySelectorAll('.toast')].map(t => t.textContent).join()),
   );
@@ -1056,13 +1060,13 @@ const server = http.createServer((req, res) => {
     (await p.$$('#shots figure a[download]')).length === 2 && !(await p.$('#shots figure > a')),
     'a download link by each screenshot, the picture is not one',
   );
-  await (await p.$('#shots figure img')).click();
+  await p.click('#shots figure img');
   await p.waitForSelector('#shotview[open]');
   check((await p.$eval('#shotimg', i => i.getBoundingClientRect().width)) > 400, 'a screenshot opens enlarged');
   await p.screenshot({ path: path.join(ROOT, `out/preview/web-shot-${lang}.png`) });
   await p.click('#shotclose');
   await p.waitForSelector('#shotview:not([open])', { state: 'attached' });
-  await (await p.$('#shots figure button')).click();
+  await p.click('#shots figure button');
   await answer(true);
   await p.waitForFunction(() => document.querySelectorAll('#shots figure').length === 1);
   check(shots.length === 1, 'screenshot deleted');
@@ -1085,8 +1089,8 @@ const server = http.createServer((req, res) => {
   await p.setViewportSize({ width: 1000, height: 780 });
 
   // a version started from the page: the board leaves the WiFi mode, the page says so
-  await (await row('Betas/ESPectrum.1.4.11.bin')).$('.menu > button').then(b => b.click());
-  await (await row('Betas/ESPectrum.1.4.11.bin')).$('.pop .act-boot').then(b => b.click());
+  await p.click(`${rowSel('Betas/ESPectrum.1.4.11.bin')} .menu > button`);
+  await p.click(`${rowSel('Betas/ESPectrum.1.4.11.bin')} .pop .act-boot`);
   await answer(true);
   await p.waitForSelector('#banner.on');
   check(

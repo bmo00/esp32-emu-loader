@@ -40,14 +40,33 @@ ESP-IDF 4.4.8 con Arduino-ESP32 2.0.17, FabGL, Bluepad32 4.2.0 y su BTstack como
   nombres de fichero de la página web, mandos, informes de teclado, emparejamientos Bluetooth
   compartidos con los emuladores) y las ejecuta, con la copia de miniz de ESP-IDF para el inflado y
   zips hechos por `tests/make_zips.py`. Usa `c++`, o `CXX="python -m ziglang c++"` tras
-  `pip install ziglang`. `testTextWidths` comprueba que cada texto cabe en su sitio en todos los
+  `pip install -r tools/requirements-dev.txt`. `testTextWidths` comprueba que cada texto cabe en su sitio en todos los
   idiomas y con todos los teclados (de `main/layout.h`).
-- Cada push y pull request ejecuta `.github/workflows/ci.yml`: las comprobaciones de formato, los
-  componentes (que los parches de FabGL se aplican) y los tests del PC, que pasan o fallan.
-- El firmware se compila al hacer una release (`.github/workflows/release.yml`), seguido de
-  `tools/check_sizes.py`, que compara el tamaño del binario, la RAM estática (también lo que queda en
-  el menú) y la IRAM con [`tools/size_budget.json`](../../tools/size_budget.json) y con la última
-  release (tabla en el resumen del job; pasarse de un límite detiene la release).
+  Después va `tests/test_tools.py`: las herramientas de las que dependen los workflows (notas de la
+  release, plan de CI, tabla de tamaños) y que los ficheros generados (`main/firmware_db.inc`,
+  `main/loader_ini.inc`) están al día. Cada test muestra su tiempo y la memoria que ha tomado en el
+  PC; `TEST_FLAGS` los compila con otras opciones, como los sanitizers.
+- Cada push y pull request ejecuta `.github/workflows/ci.yml`, cuyos jobs van a la vez y solo cuando
+  el cambio los pide (`tools/ci_plan.py`: la documentación sola no compila nada):
+
+  | Job | Qué hace |
+  |---|---|
+  | Plan | qué ha cambiado y qué se ejecuta; dice si al fusionar se publica una release, y entonces comprueba la sección de la versión en `CHANGELOG.md` (con fecha, en un pull request a `main`) |
+  | Code format | `tools/check_format.sh` |
+  | Tests | los tests del PC dos veces (`tests.yml`): con Zig, midiendo la memoria, y con GCC y sus sanitizers de direcciones y de comportamiento indefinido |
+  | Web pages | `tools/web_preview.js` en los cinco idiomas y `tools/installer_preview.js`; las capturas quedan como artefacto |
+  | Build | el firmware y la compilación de prueba sin PSRAM (`build.yml`), y `tools/check_sizes.py`: binario, RAM estática (también lo que queda en el menú) e IRAM frente a [`tools/size_budget.json`](../../tools/size_budget.json), a los tamaños de `main` y a la última release. Pasarse de un límite hace fallar el job. El ELF y el fichero map se guardan 14 días, para descifrar un fallo de esa compilación |
+  | Report | los tamaños y el aviso de release, en un único comentario del pull request |
+  | CI | falla si alguno de los otros falló: la comprobación que hay que exigir en las reglas de la rama |
+
+  Cada job escribe su tabla en el resumen de la ejecución. Un push a una rama con un pull request
+  abierto lo comprueba solo el pull request.
+- Los tamaños estáticos son los mismos con y sin PSRAM (un firmware para las dos). La memoria libre
+  de una placa en marcha se mide en ella: `tools/board_test.py memory --host <dirección> --save
+  con.json`, y `--baseline` para comparar dos compilaciones o dos placas.
+- Los cambios llegan a `main` por pull request. Las versiones de las herramientas que usa CI están
+  en `tools/requirements-dev.txt` y `tools/package.json`; Dependabot propone sus actualizaciones, y
+  las de las actions, una vez al mes.
 
 ## Estilo del código
 El formato lo fijan herramientas, con su configuración en la raíz del repositorio, y lo comprueba el
@@ -104,14 +123,24 @@ ejecuta tras cada release, a mano, o cuando cambia `web/` en `main`. `tools/inst
 prueba la página en un navegador sin placa.
 
 ## Releases
-Las hace `.github/workflows/release.yml` (Actions -> Release -> Run workflow), desde una rama, una
-etiqueta o un commit. La versión es `version.txt`, la etiqueta `v<versión>`, y la descripción de la
-release es la sección de esa versión en [`CHANGELOG.md`](../../CHANGELOG.md)
-(`tools/release_notes.py`). La entrada opcional `version` da nombre a la ejecución ("Release 1.0.0")
-y tiene que coincidir con `version.txt`. Una release que ya existe solo se rehace con la opción
-`replace` (`tools/remove_release.py`). Los ficheros de la release salen de
-`tools/package_release.sh`, que también se puede ejecutar a mano tras compilar. Después de una
-release (que no sea borrador) se vuelve a publicar el instalador web (`tools/pages_site.py`).
+Las hace `.github/workflows/release.yml`:
+
+- **Sola**, cuando un cambio de `version.txt` llega a `main`: el pull request que prepara una
+  versión (su número en `version.txt`, su sección en [`CHANGELOG.md`](../../CHANGELOG.md) con la
+  fecha) es la release, que se publica al fusionarlo. CI lo dice en el pull request, y falla si
+  falta la sección o su fecha, o si la versión ya está publicada.
+- **A mano** (Actions -> Release -> Run workflow), desde una rama, una etiqueta o un commit:
+  versiones de prueba (`1.2.0-beta1` se publica como prerelease, con la sección de 1.2.0),
+  borradores, o rehacer una release con la opción `replace` (`tools/remove_release.py`). La entrada
+  opcional `version` da nombre a la ejecución y tiene que coincidir con `version.txt`.
+
+La etiqueta es `v<versión>` y la descripción es la sección del changelog
+(`tools/release_notes.py`). Los tests y la compilación van a la vez, sin la caché del compilador;
+solo el último job puede escribir en el repositorio, y publica con la CLI de GitHub. Los ficheros
+salen de `tools/package_release.sh`, que también se puede ejecutar a mano tras compilar: las
+imágenes, `SHA256SUMS` y `debug-<versión>.zip` (el ELF y el fichero map, para descifrar las
+direcciones de un fallo en `loader.log`). Después de una release (que no sea borrador) se vuelve a
+publicar el instalador web (`tools/pages_site.py`).
 
 ## Herramientas
 | Herramienta | Uso |
@@ -127,10 +156,11 @@ release (que no sea borrador) se vuelve a publicar el instalador web (`tools/pag
 | `tools/web_preview.js [idioma]` | sirve la página web con una API simulada, prueba subidas, renombrados y borrados en un navegador y guarda `out/preview/web-<idioma>.png` |
 | `tools/installer_preview.js` | sirve el instalador web con versiones simuladas, lo prueba en un navegador y guarda `out/preview/installer-<idioma>.png` |
 | `tools/demo_preview.sh` | dibuja fotogramas de la pantalla de agradecimientos en `out/preview/demo.png` |
-| `tools/board_test.py` | pruebas en una placa real: salida del puerto serie con resumen, chip, copia y comprobación de la flash (esptool), la API web (lectura y, con `--write`, una carpeta de prueba en la tarjeta), flasheo desde el modo WiFi |
-| `tools/check_sizes.py` | tamaños tras compilar, frente a los límites y la última release |
-| `tools/release_notes.py <versión>` | muestra la sección de `CHANGELOG.md` de una versión |
-| `tools/package_release.sh <versión>` | empaqueta una compilación en los ficheros de una release, en `dist/`: `loader-full`, `loader`, bootloader, `loader.ini.example` |
+| `tools/board_test.py` | pruebas en una placa real: salida del puerto serie con resumen, chip, copia y comprobación de la flash (esptool), la API web (lectura y, con `--write`, una carpeta de prueba en la tarjeta), flasheo desde el modo WiFi, la memoria del modo WiFi en una tabla |
+| `tools/check_sizes.py` | tamaños tras compilar, frente a los límites, a los tamaños de `main` (`--baseline`) y a la última release |
+| `tools/ci_plan.py` | qué tiene que hacer una ejecución de CI según los ficheros cambiados, y qué pasa con las releases al fusionar |
+| `tools/release_notes.py <versión> [--dated]` | muestra la sección de `CHANGELOG.md` de una versión; `--dated` falla si su título no tiene fecha |
+| `tools/package_release.sh <versión>` | empaqueta una compilación en los ficheros de una release, en `dist/`: `loader-full`, `loader`, bootloader, `loader.ini.example`, `debug-<versión>.zip`, `SHA256SUMS` |
 | `tools/pages_site.py --repo <propietario/repo>` | prepara el sitio del instalador web: `web/`, la imagen completa de cada release y `versions.json` |
 | `tools/remove_release.py <etiqueta> [--replace]` | borra una release y su etiqueta antes de volver a publicarla (solo con `--replace` si la release existe) |
 
@@ -142,5 +172,5 @@ Herramientas usadas solo para compilar, probar o hacer las capturas (no van en e
 | [Playwright](https://github.com/microsoft/playwright) y Chromium | gráficos, capturas, tests de la página web | Apache 2.0, BSD 3-clause |
 | [esptool-js](https://github.com/espressif/esptool-js) (con pako) | el instalador web, en `web/` | Apache 2.0 (pako: MIT y Zlib) |
 | GitHub Actions: `actions/configure-pages`, `actions/upload-pages-artifact`, `actions/deploy-pages` | publicar el instalador web | MIT |
-| [Zig](https://ziglang.org) (paquete `ziglang`) | compilador de C++ de los tests del PC en el workflow de release | MIT |
-| GitHub Actions: `actions/checkout`, `actions/setup-node`, `softprops/action-gh-release` | workflow de release | MIT |
+| [Zig](https://ziglang.org) (paquete `ziglang`) | compilador de C++ de los tests del PC | MIT |
+| GitHub Actions: `actions/checkout`, `actions/setup-node`, `actions/setup-python`, `actions/cache`, `actions/upload-artifact`, `actions/download-artifact` | workflows de CI y de release | MIT |

@@ -1,10 +1,12 @@
 // PC tests of the parts that do not depend on the ESP32: catalogue, loader.ini and card storage.
+#include <algorithm>
 #include <sstream>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <string>
 #include <sys/stat.h>
+#include <time.h>
 #include <unistd.h>
 #include <vector>
 
@@ -1471,27 +1473,113 @@ static void testSortByDate() {
         zx[4].version == "1.4.15" && zx[5].version == "1.4.14");
 }
 
+// The heap the code under test takes: tests/run.sh links with -Wl,--wrap for malloc and its family
+// (TEST_MEMORY), and new and delete go through them. Each test reports the most it held at once, on
+// a PC of 64 bits: more than on the ESP32, but it shows which change made a test take more.
+#ifdef TEST_MEMORY
+#include <malloc.h>
+#include <new>
+extern "C" {
+void * __real_malloc(size_t);
+void * __real_calloc(size_t, size_t);
+void * __real_realloc(void *, size_t);
+void __real_free(void *);
+static long heapNow = 0, heapPeak = 0;
+static void * taken(void * p) {
+  if (p) heapNow += (long)malloc_usable_size(p);
+  if (heapNow > heapPeak) heapPeak = heapNow;
+  return p;
+}
+static void given(void * p) {
+  if (p) heapNow -= (long)malloc_usable_size(p);
+}
+void * __wrap_malloc(size_t n) { return taken(__real_malloc(n)); }
+void * __wrap_calloc(size_t n, size_t size) { return taken(__real_calloc(n, size)); }
+void * __wrap_realloc(void * p, size_t n) {
+  long before = p ? (long)malloc_usable_size(p) : 0;
+  void * q = __real_realloc(p, n);
+  if (q || !n) heapNow -= before;
+  return taken(q);
+}
+void __wrap_free(void * p) {
+  given(p);
+  __real_free(p);
+}
+}
+void * operator new(size_t n) {
+  void * p = malloc(n ? n : 1);
+  if (!p) abort();
+  return p;
+}
+void * operator new[](size_t n) { return operator new(n); }
+void operator delete(void * p) noexcept { free(p); }
+void operator delete[](void * p) noexcept { free(p); }
+void operator delete(void * p, size_t) noexcept { free(p); }
+void operator delete[](void * p, size_t) noexcept { free(p); }
+static void heapStart() { heapPeak = heapNow; }
+static long heapTaken(long start) { return heapPeak - start; }
+static long heapHeld() { return heapNow; }
+#else
+static void heapStart() {}
+static long heapTaken(long) { return -1; }
+static long heapHeld() { return 0; }
+#endif
+
+struct Test {
+  const char * name;
+  void (*run)();
+};
+
+// Runs every test and prints its time, its checks failed and the heap it took; the same table goes, as
+// Markdown, to the file named by TEST_REPORT (the job summary in CI).
 int main() {
-  testCatalog();
-  testConfig();
-  testMenu();
-  testStore();
-  testFlashSync();
-  testFingerprint();
-  testZip();
-  testFiles();
-  testReleases();
-  testOffers();
-  testExtraEmulators();
-  testLogos();
-  testNvsRead();
-  testNvsEdit();
-  testSortByDate();
-  testPads();
-  testBtShare();
-  testSdExplorer();
-  testHid();
-  testTextWidths();
+  static const Test tests[] = {
+    { "catalog", testCatalog },
+    { "config", testConfig },
+    { "menu", testMenu },
+    { "store", testStore },
+    { "flashSync", testFlashSync },
+    { "fingerprint", testFingerprint },
+    { "zip", testZip },
+    { "files", testFiles },
+    { "releases", testReleases },
+    { "offers", testOffers },
+    { "extraEmulators", testExtraEmulators },
+    { "logos", testLogos },
+    { "nvsRead", testNvsRead },
+    { "nvsEdit", testNvsEdit },
+    { "sortByDate", testSortByDate },
+    { "pads", testPads },
+    { "btShare", testBtShare },
+    { "sdExplorer", testSdExplorer },
+    { "hid", testHid },
+    { "textWidths", testTextWidths },
+  };
+  FILE * report = getenv("TEST_REPORT") ? fopen(getenv("TEST_REPORT"), "a") : nullptr;
+  if (report) fprintf(report, "### PC tests\n\n| test | result | ms | heap taken (KB) |\n|---|---|--:|--:|\n");
+  double total = 0;
+  for (auto const & t : tests) {
+    struct timespec a, b;
+    int before = failures;
+    long held = heapHeld();
+    heapStart();
+    clock_gettime(CLOCK_MONOTONIC, &a);
+    t.run();
+    clock_gettime(CLOCK_MONOTONIC, &b);
+    double ms = (b.tv_sec - a.tv_sec) * 1e3 + (b.tv_nsec - a.tv_nsec) / 1e6;
+    long heap = heapTaken(held);
+    total += ms;
+    char kb[24] = "-";
+    if (heap >= 0) snprintf(kb, sizeof kb, "%.1f", heap / 1024.0);
+    printf("%-20s %7.1f ms  %8s KB  %s\n", t.name, ms, kb, failures == before ? "ok" : "FAILED");
+    if (report) fprintf(report, "| %s | %s | %.1f | %s |\n", t.name, failures == before ? "ok" : "**failed**", ms, kb);
+  }
+  int count = (int)(sizeof tests / sizeof tests[0]);
+  if (report) {
+    fprintf(report, "\n%d tests in %.0f ms: %s\n", count, total,
+            failures ? "**checks failed**, see the log" : "all passed");
+    fclose(report);
+  }
   printf(failures ? "%d checks failed\n" : "all tests passed\n", failures);
   return failures != 0;
 }
