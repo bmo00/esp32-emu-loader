@@ -57,22 +57,27 @@ const char * filterName(Lang lang, int f) {
   }
 }
 
-KeysGrid keysGrid(Lang lang, bool membrane, bool pad) {
+KeysGrid keysGrid(Lang lang, bool membrane, PadKind pad) {
   KeysGrid g;
+  // with a pad, the button that does each in the menu (pad.h); the help has none, Bluetooth goes there
+  auto button = [&](PadKey k, const char * key) {
+    const char * b = pad ? padButtonFor(k, pad, PADSCREEN_MENU) : nullptr;
+    return b ? b : key;
+  };
   const char * key[CELLS] = { "",
                               "",
-                              pad               ? "A"
-                              : lang == LANG_FR ? "ENTRÉE"
-                                                : "ENTER",
-                              membrane && !pad ? "EDIT" : "F1",
-                              "V",
-                              pad ? "START" : "O",
-                              pad ? "MODE" : "W",
-                              "F" };
+                              button(PADKEY_ENTER, lang == LANG_FR ? "ENTRÉE" : "ENTER"),
+                              pad        ? button(PADKEY_BLUETOOTH, "B")
+                              : membrane ? "EDIT"
+                                         : "F1",
+                              button(PADKEY_VIDEO, "V"),
+                              button(PADKEY_OPTIONS, "O"),
+                              button(PADKEY_WIFI, "W"),
+                              button(PADKEY_FILTER, "F") };
   const char * label[CELLS] = { STRINGS[S_H_EMULATOR][lang],
                                 STRINGS[S_H_VERSION][lang],
                                 STRINGS[S_H_BOOT][lang],
-                                STRINGS[S_F_HELP][lang],
+                                pad ? "Bluetooth" : STRINGS[S_F_HELP][lang],
                                 STRINGS[S_F_VIDEO][lang],
                                 STRINGS[S_H_OPTIONS][lang],
                                 "WiFi",

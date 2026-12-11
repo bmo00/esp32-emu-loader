@@ -14,17 +14,26 @@ kind of keyboard has its own: PS/2 (cyan frame), the membrane of the ZX Spectrum
 rainbow) and Bluetooth (blue frame, while one is connected).
 
 ## Buttons of joysticks and pads
-| DB9 joystick | Bluetooth pad | Does |
-|---|---|---|
-| directions | D-pad or left stick | arrows |
-| A (fire), X | A (the lower button), X | Enter: boot, choose, yes |
-| B, C, Y | B (the right one), Y | ESC: back, cancel, no |
-| START | START | options |
-| MODE | SELECT | WiFi mode |
-| Z | CAPTURE | screenshot |
+What a button does depends on the screen: the menu and the screen of the WiFi mode have their own, and
+every other screen (options, questions, lists, the keyboard of the screen) takes A as yes and B as back.
+
+| DB9 joystick (Mega Drive) | Bluetooth pad | Menu | WiFi mode | Other screens |
+|---|---|---|---|---|
+| directions | D-pad or left stick | arrows | | arrows |
+| A (fire) | A (the lower button) | boot | versions (update) | Enter: choose, yes |
+| B | B (the right one) | video mode | back to the menu | ESC: back, no |
+| START | START | options | | options |
+| MODE | SELECT | WiFi mode | networks | |
+| Y | Y | Bluetooth | | (Bluetooth pad: ESC) |
+| Z | X | filter | | (Bluetooth pad: Enter) |
+| C | CAPTURE | screenshot | screenshot | screenshot |
+
+X of a DB9 joystick does nothing: on a pad of 6 buttons it sits over A, and started emulators by
+mistake. Some pads repeat a button on another (the L of an 8BitDo M30 is its Z).
 
 While a joystick or pad is the last thing used, the texts of the screens name its buttons (A, B,
-START, MODE) instead of the keys, and the help (F1) adds a column with them. In the WiFi mode, the name and
+START, MODE; SELECT and X on a Bluetooth pad) instead of the keys, the foot of the menu shows those of
+the menu, and the help (F1) adds a column with them. In the WiFi mode, the name and
 the password of a network are written with them on a keyboard on the screen ([WiFi](wifi.md#network)).
 
 ## ZX Spectrum keyboard

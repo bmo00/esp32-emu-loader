@@ -1,6 +1,8 @@
 #include "input.h"
 
 #include <atomic>
+#include <stdio.h>
+#include <string.h>
 
 #include "driver/rtc_io.h"
 #include "freertos/FreeRTOS.h"
@@ -17,9 +19,14 @@ static std::atomic<bool> padLast(false);
 static std::atomic<bool> keyboard(false);
 static std::atomic<int> padPorts(0);
 static bool port1Free = false, port1Started = false;
+// The screen shown, for what the buttons do (pad.h), and what sent the last button
+static std::atomic<int> padScreen(PADSCREEN_OTHER), padKind(PADKIND_NONE);
 
-static fabgl::VirtualKey keyOf(PadButton b) {
-  switch (padKey(b)) {
+void inputPadScreen(PadScreen screen) { padScreen = screen; }
+PadKind inputPadKind() { return (PadKind)(int)padKind; }
+
+static fabgl::VirtualKey keyOf(PadKey key) {
+  switch (key) {
   case PADKEY_LEFT: return fabgl::VK_LEFT;
   case PADKEY_RIGHT: return fabgl::VK_RIGHT;
   case PADKEY_UP: return fabgl::VK_UP;
@@ -29,6 +36,11 @@ static fabgl::VirtualKey keyOf(PadButton b) {
   case PADKEY_OPTIONS: return fabgl::VK_O;
   case PADKEY_WIFI: return fabgl::VK_W;
   case PADKEY_SCREENSHOT: return fabgl::VK_PRINTSCREEN;
+  case PADKEY_VIDEO: return fabgl::VK_V;
+  case PADKEY_FILTER: return fabgl::VK_F;
+  case PADKEY_BLUETOOTH: return fabgl::VK_B;
+  case PADKEY_VERSIONS: return fabgl::VK_U;
+  case PADKEY_NETWORKS: return fabgl::VK_N;
   default: return fabgl::VK_NONE;
   }
 }
@@ -37,11 +49,20 @@ static fabgl::VirtualKey keyOf(PadButton b) {
 // keys as they are. Runs in the task of a keyboard: no logging here (small stack, card access).
 static fabgl::VirtualKey translateKey(fabgl::VirtualKey vk);
 
-// Print Screen (keyboard, or Z of a joystick): a screenshot, never a key for the screens
+// Print Screen (keyboard, or Z of a joystick): a screenshot, never a key for the screens. The log says
+// what asked for it: the code a DB9 adapter sent (0x40 + the button, 12 for each joystick)
 static fabgl::VirtualKey translate(fabgl::VirtualKey vk, bool down) {
   fabgl::VirtualKey k = translateKey(vk);
   if (k != fabgl::VK_PRINTSCREEN) return k;
-  if (down) captureRequest();
+  if (down) {
+    char from[48] = "PS/2 keyboard";
+    if (vk >= fabgl::VK_JOY1LEFT && vk <= fabgl::VK_JOY2Z) {
+      int n = vk - fabgl::VK_JOY1LEFT;
+      snprintf(from, sizeof(from), "DB9 joystick %d, code 0x%02x (%s)", n / PAD_BUTTONS + 1, 0x40 + n,
+               padButtonName((PadButton)(n % PAD_BUTTONS)));
+    }
+    captureRequest(from);
+  }
   return fabgl::VK_NONE;
 }
 
@@ -56,16 +77,24 @@ static fabgl::VirtualKey translateKey(fabgl::VirtualKey vk) {
   int n = vk - fabgl::VK_JOY1LEFT;
   seen |= 1 << (n / PAD_BUTTONS);
   padLast = true;
-  return keyOf((PadButton)(n % PAD_BUTTONS));
+  padKind = PADKIND_DB9;
+  return keyOf(padKey((PadButton)(n % PAD_BUTTONS), PADKIND_DB9, (PadScreen)(int)padScreen));
+}
+
+static char padFrom[2][48] = { "Bluetooth pad 1", "Bluetooth pad 2" };
+
+void inputPadFrom(int pad, const char * from) {
+  if (pad >= 0 && pad <= 1) strlcpy(padFrom[pad], from, sizeof(padFrom[pad]));
 }
 
 void inputPadButton(int pad, PadButton b, bool down) {
   if (pad < 0 || pad > 1 || !port0) return;
   seen |= 1 << pad;
   padLast = true;
-  fabgl::VirtualKey vk = keyOf(b);
+  padKind = PADKIND_BLUETOOTH;
+  fabgl::VirtualKey vk = keyOf(padKey(b, PADKIND_BLUETOOTH, (PadScreen)(int)padScreen));
   if (vk == fabgl::VK_PRINTSCREEN) {
-    if (down) captureRequest();
+    if (down) captureRequest(padFrom[pad]);
   } else if (vk != fabgl::VK_NONE)
     port0->injectVirtualKey(vk, down);
 }
@@ -164,7 +193,7 @@ void inputHidKeys(uint8_t modifiers, const uint8_t * keys, int count) {
     padLast = false;
     keyboard = true;
     if (vk == fabgl::VK_PRINTSCREEN) {
-      if (down) captureRequest();
+      if (down) captureRequest("Bluetooth keyboard");
     } else
       port0->injectVirtualKey(vk, down);
   });

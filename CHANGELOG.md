@@ -10,6 +10,13 @@
   and shows where it was under *Loader → Diagnosis*, ready to copy into a report or to open one on
   GitHub, with the debug files of that version. The trace keeps more of what led to the fault.
 
+### Changed
+
+- **The buttons of the pads, by screen**: in the menu A boots, B chooses the video mode, Y Bluetooth, Z
+  the filter (X on a Bluetooth pad), START the options and MODE the WiFi mode; in the WiFi mode A looks
+  for versions, B goes back and MODE chooses the network; C (CAPTURE) takes a screenshot everywhere.
+  X of a DB9 joystick, over A, no longer boots. The menu and the help name the buttons of the pad used.
+
 ### Fixed
 
 - The MODE button of a joystick wrote a W in the name or the password of a network.

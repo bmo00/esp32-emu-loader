@@ -53,7 +53,7 @@ void Ui::message(Str s) {
 // Keys and what they do, two rows of four columns above the stripe (layout.h): keys in cyan, then
 // the function. The filter is shown in its cell, amber when on.
 void Ui::keysGrid() {
-  KeysGrid g = ::keysGrid(lang, membrane, pad);
+  KeysGrid g = ::keysGrid(lang, membrane, pad ? padKind : PADKIND_NONE);
   box(0, 186, 320, 27, BLACK, BLACK, 0);
   for (int cell = 0; cell < CELLS; ++cell) {
     int c = cell % 4, y = cell >= 4 ? 202 : 190, x = g.keyX[c];
@@ -451,11 +451,17 @@ void Ui::help() {
     triangle(302, 31, 1, AMBER);  // emulator: left, right
     triangle(290, 43, 2, AMBER);
     triangle(302, 43, 3, AMBER);  // version: up, down
+    // the buttons of the menu (pad.h), named as the pad used last names them (a DB9 joystick if none yet)
     static const struct {
       int row;
-      const char * button;
-    } BUTTONS[] = { { 4, "A" }, { 9, "START" }, { 11, "MODE" } };
-    for (auto const & b : BUTTONS) text(310 - (int)strlen(b.button) * 6, 26 + b.row * 12, b.button, AMBER, true);
+      PadKey key;
+    } BUTTONS[] = { { 4, PADKEY_ENTER },   { 6, PADKEY_FILTER }, { 8, PADKEY_VIDEO },
+                    { 9, PADKEY_OPTIONS }, { 11, PADKEY_WIFI },  { 12, PADKEY_BLUETOOTH } };
+    PadKind kind = padKind != PADKIND_NONE ? padKind : PADKIND_DB9;
+    for (auto const & b : BUTTONS) {
+      const char * name = padButtonFor(b.key, kind, PADSCREEN_MENU);
+      if (name) text(310 - (int)strlen(name) * 6, 26 + b.row * 12, name, AMBER, true);
+    }
   }
   centered(160, 212, tr(S_H_CLOSE), GREY, true);
   version();

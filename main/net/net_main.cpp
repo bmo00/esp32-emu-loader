@@ -328,8 +328,9 @@ void networkMain() {
       net->ui.keyboard = inputKeyboard();
       full = true;
     }
-    if (inputPadLast() != net->ui.pad) {
+    if (inputPadLast() != net->ui.pad || inputPadKind() != net->ui.padKind) {
       net->ui.pad = inputPadLast();
+      net->ui.padKind = inputPadKind();
       full = true;
     }  // key names of what was used
     int64_t now = esp_timer_get_time() / 1000;
@@ -407,7 +408,10 @@ void networkMain() {
       backToMenu();
     }
     bool down = false;
+    // the buttons of the pads do what they do on this screen while it waits (A versions, MODE networks)
+    inputPadScreen(PADSCREEN_WIFI);
     auto k = PS2.keyboard()->getNextVirtualKey(&down, 100);
+    inputPadScreen(PADSCREEN_OTHER);
     if (k == fabgl::VK_NONE || !down) continue;
     auto kb = PS2.keyboard();
     bool ctrlAlt = (kb->isVKDown(fabgl::VK_LCTRL) || kb->isVKDown(fabgl::VK_RCTRL)) &&

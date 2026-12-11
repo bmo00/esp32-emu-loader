@@ -14,17 +14,26 @@ Cada tipo de teclado tiene la suya: PS/2 (marco cian), la membrana del ZX Spectr
 iris) y Bluetooth (marco azul, mientras hay uno conectado).
 
 ## Botones de joysticks y mandos
-| Joystick DB9 | Mando Bluetooth | Hace |
-|---|---|---|
-| direcciones | cruceta o stick izquierdo | flechas |
-| A (disparo), X | A (el botón de abajo), X | Enter: arrancar, elegir, sí |
-| B, C, Y | B (el de la derecha), Y | ESC: volver, cancelar, no |
-| START | START | opciones |
-| MODE | SELECT | modo WiFi |
-| Z | CAPTURE | captura de pantalla |
+Lo que hace un botón depende de la pantalla: el menú y la pantalla del modo WiFi tienen el suyo, y en
+todas las demás (opciones, preguntas, listas, el teclado en pantalla) A es sí y B es volver.
+
+| Joystick DB9 (Mega Drive) | Mando Bluetooth | Menú | Modo WiFi | Otras pantallas |
+|---|---|---|---|---|
+| direcciones | cruceta o stick izquierdo | flechas | | flechas |
+| A (disparo) | A (el botón de abajo) | arrancar | versiones (actualizar) | Enter: elegir, sí |
+| B | B (el de la derecha) | modo de vídeo | volver al menú | ESC: volver, no |
+| START | START | opciones | | opciones |
+| MODE | SELECT | modo WiFi | redes | |
+| Y | Y | Bluetooth | | (mando Bluetooth: ESC) |
+| Z | X | filtro | | (mando Bluetooth: Enter) |
+| C | CAPTURE | captura | captura | captura |
+
+X de un joystick DB9 no hace nada: en un mando de 6 botones está encima de A, y arrancaba emuladores
+sin querer. Algunos mandos repiten un botón en otro (la L de un 8BitDo M30 es su Z).
 
 Mientras lo último usado sea un joystick o un mando, los textos de las pantallas nombran sus
-botones (A, B, START, MODE) en vez de las teclas, y la ayuda (F1) añade una columna con ellos. En el modo WiFi,
+botones (A, B, START, MODE; SELECT y X en un mando Bluetooth) en vez de las teclas, el pie del menú
+muestra los del menú, y la ayuda (F1) añade una columna con ellos. En el modo WiFi,
 el nombre y la contraseña de una red se escriben con ellos en un teclado en pantalla ([WiFi](wifi.md#red)).
 
 ## Teclado ZX Spectrum

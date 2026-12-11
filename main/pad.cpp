@@ -1,13 +1,55 @@
 #include "pad.h"
 
-PadKey padKey(PadButton b) {
-  static const PadKey KEYS[PAD_BUTTONS] = {
-    PADKEY_LEFT,    PADKEY_RIGHT,  PADKEY_UP,         PADKEY_DOWN,  // D-pad
-    PADKEY_OPTIONS, PADKEY_WIFI,                                    // START, MODE
-    PADKEY_ENTER,   PADKEY_ESCAPE, PADKEY_ESCAPE,                   // A, B, C
-    PADKEY_ENTER,   PADKEY_ESCAPE, PADKEY_SCREENSHOT,               // X, Y, Z
-  };
-  return b >= 0 && b < PAD_BUTTONS ? KEYS[b] : PADKEY_NONE;
+PadKey padKey(PadButton b, PadKind kind, PadScreen screen) {
+  switch (b) {
+  case PAD_LEFT: return PADKEY_LEFT;
+  case PAD_RIGHT: return PADKEY_RIGHT;
+  case PAD_UP: return PADKEY_UP;
+  case PAD_DOWN: return PADKEY_DOWN;
+  default: break;
+  }
+  bool db9 = kind != PADKIND_BLUETOOTH;
+  // the screenshot everywhere: C of a DB9 joystick (Z filters in the menu), CAPTURE of a Bluetooth pad
+  if (b == (db9 ? PAD_C : PAD_Z)) return PADKEY_SCREENSHOT;
+  switch (screen) {
+  case PADSCREEN_MENU:
+    switch (b) {
+    case PAD_A: return PADKEY_ENTER;
+    case PAD_B: return PADKEY_VIDEO;
+    case PAD_START: return PADKEY_OPTIONS;
+    case PAD_MODE: return PADKEY_WIFI;
+    case PAD_Y: return PADKEY_BLUETOOTH;
+    case PAD_Z: return db9 ? PADKEY_FILTER : PADKEY_NONE;
+    case PAD_X: return db9 ? PADKEY_NONE : PADKEY_FILTER;  // X sits over A on a DB9 pad of 6 buttons
+    default: return PADKEY_NONE;
+    }
+  case PADSCREEN_WIFI:
+    switch (b) {
+    case PAD_A: return PADKEY_VERSIONS;
+    case PAD_B: return PADKEY_ESCAPE;
+    case PAD_MODE: return PADKEY_NETWORKS;
+    default: return PADKEY_NONE;
+    }
+  default:
+    switch (b) {
+    case PAD_A: return PADKEY_ENTER;
+    case PAD_B: return PADKEY_ESCAPE;
+    case PAD_START: return PADKEY_OPTIONS;
+    case PAD_MODE: return PADKEY_WIFI;
+    case PAD_X: return db9 ? PADKEY_NONE : PADKEY_ENTER;
+    case PAD_Y: return db9 ? PADKEY_NONE : PADKEY_ESCAPE;
+    default: return PADKEY_NONE;
+    }
+  }
+}
+
+const char * padButtonFor(PadKey key, PadKind kind, PadScreen screen) {
+  static const char * const DB9[PAD_BUTTONS] = { "", "", "", "", "START", "MODE", "A", "B", "C", "X", "Y", "Z" };
+  static const char * const BT[PAD_BUTTONS] = { "", "", "", "", "START", "SELECT", "A", "B", "C", "X", "Y", "CAPTURE" };
+  bool db9 = kind != PADKIND_BLUETOOTH;
+  for (int b = PAD_START; b < PAD_BUTTONS; ++b)
+    if (padKey((PadButton)b, kind, screen) == key && (db9 || b != PAD_C)) return db9 ? DB9[b] : BT[b];
+  return nullptr;
 }
 
 const char * padButtonName(PadButton b) {

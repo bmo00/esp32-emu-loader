@@ -446,10 +446,14 @@ function help(s, pads = false) {
     s.tri(302, 31, 1, AMBER);
     s.tri(290, 43, 2, AMBER);
     s.tri(302, 43, 3, AMBER);
+    // the buttons of the menu (main/pad.cpp), as a DB9 joystick names them
     [
       [4, 'A'],
+      [6, 'Z'],
+      [8, 'B'],
       [9, 'START'],
       [11, 'MODE'],
+      [12, 'Y'],
     ].forEach(([r, b]) => s.text(310 - b.length * 6, 26 + r * 12, b, AMBER, true));
   }
   s.centered(160, 212, s.tr('S_H_CLOSE'), GREY, true);
@@ -787,9 +791,17 @@ function download(s, name, percent, line) {
   s.centered(160, 158, line, GREY);
 }
 
-function wifi(s, { ssid, ip, host = 'esp32loader', receiving, percent, events = [] }) {
+function wifi(s, { ssid, ip, host = 'esp32loader', receiving, percent, events = [], pad }) {
   netFrame(s);
-  s.centered(160, 203, s.tr('N_HELP'), GREY, true);
+  // with a pad ('pad' DB9, 'bt' Bluetooth): its buttons on this screen (main/pad.cpp)
+  const help = pad
+    ? s
+        .tr('N_HELP_PAD')
+        .replace('%s', pad === 'bt' ? 'SELECT' : 'MODE')
+        .replace('%s', 'A')
+        .replace('%s', 'B')
+    : s.tr('N_HELP');
+  s.centered(160, 203, help, GREY, true);
   s.centered(160, 68, s.tr('N_CONNECTED').replace('%s', ssid), GREEN, true);
   s.centered(160, 98, s.tr('N_OPEN_BROWSER'), GREY, true);
   s.centered(160, 112, `http://${host}.local`, CYAN);
@@ -924,16 +936,19 @@ function footer(
     ...short,
   };
   const enter = s.lang === 'fr' ? 'ENTRÉE' : 'ENTER';
+  // a pad ('pad' a DB9 joystick, 'bt' a Bluetooth pad): the buttons of the menu (main/pad.cpp)
+  const pad = keys === 'pad' || keys === 'bt';
   const key = {
     emu: '<>',
     ver: '^v',
-    boot: keys === 'pad' ? 'A' : enter,
-    vid: 'V',
-    opt: keys === 'pad' ? 'START' : 'O',
-    wifi: keys === 'pad' ? 'MODE' : 'W',
-    help: keys === 'zx' ? 'EDIT' : 'F1',
-    filter: 'F',
+    boot: pad ? 'A' : enter,
+    vid: pad ? 'B' : 'V',
+    opt: pad ? 'START' : 'O',
+    wifi: keys === 'pad' ? 'MODE' : keys === 'bt' ? 'SELECT' : 'W',
+    help: pad ? 'Y' : keys === 'zx' ? 'EDIT' : 'F1',
+    filter: keys === 'pad' ? 'Z' : keys === 'bt' ? 'X' : 'F',
   };
+  if (pad) label.help = 'Bluetooth';
   const cols = [
     ['emu', 'vid'],
     ['ver', 'opt'],
@@ -1287,6 +1302,26 @@ const shots = [
       }),
   ],
   ['readme-help', 'en', s => help(s, true)],
+  [
+    'pads-menu-db9-es',
+    'es',
+    s => menu(s, { tick: 90, sel: 0, ver: index(0, '1.4.11'), loaded: 'espectrum-1.4.11', pads: 1, keys: 'pad' }),
+  ],
+  [
+    'pads-menu-bt-es',
+    'es',
+    s =>
+      menu(s, {
+        tick: 90,
+        sel: 0,
+        ver: index(0, '1.4.11'),
+        loaded: 'espectrum-1.4.11',
+        bt: 1,
+        btConnected: 1,
+        keys: 'bt',
+      }),
+  ],
+  ['pads-wifi-db9-es', 'es', s => wifi(s, { ssid: 'Casa', ip: '192.168.1.57', pad: 'pad' })],
   [
     'readme-menu-one',
     'en',

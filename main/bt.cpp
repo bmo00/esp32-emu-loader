@@ -34,6 +34,7 @@ extern "C" {
 // of a Bluetooth keyboard
 void inputPadButton(int pad, PadButton b, bool down);
 void inputHidKeys(uint8_t modifiers, const uint8_t * keys, int count);
+void inputPadFrom(int pad, const char * from);
 
 // The values btPadMask (pad.h) is written for
 static_assert(DPAD_UP == 1 && DPAD_DOWN == 2 && DPAD_RIGHT == 4 && DPAD_LEFT == 8, "D-pad bits of Bluepad32");
@@ -509,6 +510,12 @@ static void onData(uni_hid_device_t * d, uni_controller_t * ctl) {
     uni_gamepad_t const & g = ctl->gamepad;
     uint16_t now = btPadMask(g.dpad, g.buttons, g.misc_buttons, g.axis_x, g.axis_y), changed = now ^ held[seat];
     held[seat] = now;
+    if (changed & now & (1 << PAD_Z)) {  // which button of this pad takes a screenshot, for the log
+      char from[48];
+      snprintf(from, sizeof(from), "Bluetooth pad %d, buttons 0x%04x, misc 0x%02x", seat + 1, (unsigned)g.buttons,
+               (unsigned)g.misc_buttons);
+      inputPadFrom(seat, from);
+    }
     for (int b = 0; b < PAD_BUTTONS; ++b)
       if (changed >> b & 1) inputPadButton(seat, (PadButton)b, now >> b & 1);
   } else if (ctl->klass == UNI_CONTROLLER_CLASS_KEYBOARD && seat == BT_SEAT_KEYBOARD)

@@ -17,14 +17,16 @@
 static fabgl::VGAController * screen = nullptr;
 static std::function<void()> lockCard, unlockCard;
 static std::atomic<bool> busy(false), ending(false);
+static char requestedBy[64];  // what asked for the screenshot being taken (written before the task starts)
 static void captureTask(void *);
 
 // The task only exists while it works: its stack is memory the WiFi mode needs for HTTPS. A
 // screenshot uses about 2.4 KB of it (files on the card and the log line).
 static constexpr uint32_t CAPTURE_STACK = 4096;
 
-void captureRequest() {
+void captureRequest(const char * from) {
   if (!screen || ending || busy.exchange(true)) return;
+  strlcpy(requestedBy, from ? from : "?", sizeof(requestedBy));
   if (xTaskCreatePinnedToCore(captureTask, "capture", CAPTURE_STACK, nullptr, 2, nullptr, 0) != pdPASS) busy = false;
 }
 
@@ -120,8 +122,9 @@ static void captureTask(void *) {
     }
     bool ok = next < 10000 && save(path, index);
     if (unlockCard) unlockCard();
-    LOG("screenshot %s: %s, %dx%d, stack left %u", path + sizeof(SD_ROOT) - 1, ok ? "saved" : "FAILED",
-        screen->getViewPortWidth(), screen->getViewPortHeight(), (unsigned)uxTaskGetStackHighWaterMark(nullptr));
+    LOG("screenshot %s: %s, %dx%d, asked by %s, stack left %u", path + sizeof(SD_ROOT) - 1, ok ? "saved" : "FAILED",
+        screen->getViewPortWidth(), screen->getViewPortHeight(), requestedBy,
+        (unsigned)uxTaskGetStackHighWaterMark(nullptr));
     if (ok && !ending) {
       ++next;
       invertCorner(index);

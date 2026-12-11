@@ -201,7 +201,20 @@ void NetUi::status(WifiStatus const & w, std::string const & apPassword, std::st
   if (full) {
     statusBar = -1;
     frame(t(N_TITLE));
-    centered(160, 203, t(N_HELP), GREY, true);
+    // with a pad, its buttons on this screen: MODE (SELECT) networks, A versions, B back
+    std::string help = t(N_HELP);
+    if (pad) {
+      auto b = [&](PadKey k) {
+        const char * n = padButtonFor(k, padKind, PADSCREEN_WIFI);
+        return n ? n : "-";
+      };
+      help = t(N_HELP_PAD);
+      for (const char * name : { b(PADKEY_NETWORKS), b(PADKEY_VERSIONS), b(PADKEY_ESCAPE) }) {
+        size_t at = help.find("%s");
+        if (at != std::string::npos) help.replace(at, 2, name);
+      }
+    }
+    centered(160, 203, help, GREY, true);
   }
   const int CHARS = 53;  // small font, whole width
   std::string first, second, state;
