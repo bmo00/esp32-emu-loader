@@ -154,6 +154,7 @@ and `debug-<version>.zip` (the ELF and the map file, to decode the addresses of 
 | `tools/preview.js` | renders the screens into `out/preview` (the images in `docs/images` come from it; `PREVIEW_VERSION=1.0.0` sets the version shown) |
 | `tools/web_preview.js [language]` | serves the web page with a simulated API, tests uploads, renames and deletions in a browser and saves `out/preview/web-<language>.png` |
 | `tools/installer_preview.js` | serves the web installer with simulated versions, checks it in a browser and saves `out/preview/installer-<language>.png` |
+| `tools/keyboards.js` | draws the keyboards of [Emulator keyboards](keyboards.md) into `docs/images/keyboard-<emulator>-<language>.png` |
 | `tools/demo_preview.sh` | renders frames of the thanks screen into `out/preview/demo.png` |
 | `tools/board_test.py` | tests on a real board: serial output with a summary, chip, backup and check of the flash (esptool), the web API (reading, and with `--write` a test folder on the card), flashing from the WiFi mode, the memory of the WiFi mode as a table |
 | `tools/check_sizes.py` | sizes after a build, against the limits, the sizes of `main` (`--baseline`) and the latest release |

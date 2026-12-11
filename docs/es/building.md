@@ -156,6 +156,7 @@ publicar el instalador web (`tools/pages_site.py`).
 | `tools/preview.js` | dibuja las pantallas en `out/preview` (de ahí salen las imágenes de `docs/images`; `PREVIEW_VERSION=1.0.0` fija la versión mostrada) |
 | `tools/web_preview.js [idioma]` | sirve la página web con una API simulada, prueba subidas, renombrados y borrados en un navegador y guarda `out/preview/web-<idioma>.png` |
 | `tools/installer_preview.js` | sirve el instalador web con versiones simuladas, lo prueba en un navegador y guarda `out/preview/installer-<idioma>.png` |
+| `tools/keyboards.js` | dibuja los teclados de [Teclados de los emuladores](keyboards.md) en `docs/images/keyboard-<emulador>-<idioma>.png` |
 | `tools/demo_preview.sh` | dibuja fotogramas de la pantalla de agradecimientos en `out/preview/demo.png` |
 | `tools/board_test.py` | pruebas en una placa real: salida del puerto serie con resumen, chip, copia y comprobación de la flash (esptool), la API web (lectura y, con `--write`, una carpeta de prueba en la tarjeta), flasheo desde el modo WiFi, la memoria del modo WiFi en una tabla |
 | `tools/check_sizes.py` | tamaños tras compilar, frente a los límites, a los tamaños de `main` (`--baseline`) y a la última release |

@@ -36,6 +36,7 @@ Bluetooth), DB9 joysticks and Bluetooth pads work in the menu.
 | [SD card](docs/en/sd-card.md) | what goes on the card, the kinds of image (`.bin`, `.zip`, `.upg`), what can run, the files each emulator reads |
 | [Menu and video modes](docs/en/menu.md) | keys, what the screen says, fingerprints, how the video mode is chosen |
 | [Keyboards, controllers and boards](docs/en/controllers.md) | PS/2 and ZX keyboards, DB9 joysticks, Bluetooth pads and keyboards, the boards recognised |
+| [Emulator keyboards](docs/en/keyboards.md) | what each PC key does in ESPectrum, CPCESP and MSPX |
 | [WiFi mode and web page](docs/en/wifi.md) | managing the card from a browser: images, games, flashing, updates, versions from GitHub |
 | [Settings](docs/en/loader-ini.md) | every setting: what it does, its values, where it is changed |
 | [Extra emulators](docs/en/extra-emulators.md) | other emulators for the same boards, with their line for `loader.ini` and a logo |
