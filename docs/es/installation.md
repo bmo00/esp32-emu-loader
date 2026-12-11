@@ -17,7 +17,7 @@ Chrome, Edge u Opera en un ordenador (Firefox, Safari y los móviles no pueden u
 
 1. Elige la versión (por defecto la última).
 2. Marca *He sacado la tarjeta microSD de la placa*, pulsa **Conectar** y elige el puerto de la placa. Si no aparece, instala el driver de su chip
-   USB: CH340 (TTGO VGA32 y la mayoría) o CP210x.
+   USB: [CH340](https://www.wch-ic.com/downloads/CH341SER_ZIP.html) (TTGO VGA32 y la mayoría) o [CP210x](https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers).
 3. Pulsa **Hacer copia** (recomendado): se descarga toda la flash como fichero, en unos 2 minutos.
 4. Pulsa **Instalar**: se borra la flash y se escribe el loader, en un minuto más o menos; la placa
    se reinicia sola.

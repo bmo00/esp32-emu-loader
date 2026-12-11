@@ -80,6 +80,16 @@ server.listen(0, async () => {
     const title = await page.textContent('[data-t=s1]');
     const first = { en: /Choose/, es: /Elige/, pt: /Escolhe/, it: /Scegli/, fr: /Choisissez/ };
     check(first[lang].test(title), `${lang}: texts in the language`);
+    check((await page.inputValue('#lang')) === lang, `${lang}: the language menu shows it`);
+    check(
+      (await page.$$eval('[data-t=driver] a', a => a.map(x => x.href))).join() ===
+        'https://www.wch-ic.com/downloads/CH341SER_ZIP.html,https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers',
+      `${lang}: the drivers of CH340 and CP210x are links`,
+    );
+    check(
+      (await page.getAttribute('header a.repo', 'href')) === 'https://github.com/bmo00/esp32-emu-loader',
+      `${lang}: the repository in the header`,
+    );
     check(
       (await page.isDisabled('#install')) && (await page.isDisabled('#backup')),
       `${lang}: board actions wait for a connection`,

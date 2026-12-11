@@ -17,7 +17,7 @@ The easiest way: open the **[web installer](https://bmo00.github.io/esp32-emu-lo
 
 1. Choose the version (the latest one by default).
 2. Tick *I have taken the microSD card out of the board*, **Connect**, and choose the port of the board. If it is not in the list, install the driver of
-   its USB chip: CH340 (TTGO VGA32 and most boards) or CP210x.
+   its USB chip: [CH340](https://www.wch-ic.com/downloads/CH341SER_ZIP.html) (TTGO VGA32 and most boards) or [CP210x](https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers).
 3. **Back up** (recommended): the whole flash is downloaded as a file, about 2 minutes.
 4. **Install**: the flash is erased and the loader written, about a minute; the board restarts.
 5. Prepare the card (step 3 below) and switch the board on.

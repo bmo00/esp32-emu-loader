@@ -2,6 +2,13 @@
 
 ## [1.1.1] - Unreleased
 
+### Changed
+
+- **Web page and web installer, one look**: buttons and lists as tall as the text boxes, in both. The
+  installer has its languages in a menu, the GitHub mark in its header, the supported boards named in
+  its introduction, the CH340 and CP210x drivers linked to their downloads, and a clearer last
+  paragraph: the emulators come from the WiFi mode, and other versions can be copied by hand.
+
 ### Fixed
 
 - The WiFi mode dropped the connection every few minutes on some networks (reason 209 in the log, every

@@ -6,8 +6,8 @@ Menú de arranque para placas ESP32 con VGA y ranura de tarjeta SD (Lilygo TTGO 
 ESPectrum+, Olimex ESP32-SBC-FabGL, RobGo-RG+; ver [Placas](docs/es/controllers.md#placas)) que
 ejecuta los emuladores ESPectrum (ZX Spectrum), CPCESP (Amstrad CPC) y MSPX (MSX).
 
-> **Proyecto independiente.** ESP32 Emu Loader no es un producto oficial: no lo hace, ni lo avala ni
-> le da soporte el autor de ESPectrum, CPCESP y MSPX. Los problemas con el loader, por favor, en las
+> **Proyecto independiente.** ESP32 Emu Loader no es un producto oficial: el autor de ESPectrum,
+> CPCESP y MSPX no lo hace ni le da soporte. Los problemas con el loader, por favor, en las
 > [issues de este repositorio](https://github.com/bmo00/esp32-emu-loader/issues), no a los
 > emuladores.
 
