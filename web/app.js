@@ -6,11 +6,11 @@ import { ESPLoader, Transport } from './esptool-js/bundle.js';
 const T = {
   title: ['web installer', 'instalador web', 'instalador web', 'installatore web', 'installateur web'],
   intro: [
-    'Installs ESP32 Emu Loader on an ESP32 board with VGA (Lilygo TTGO VGA32, ESPectrum, ESPectrum+, Olimex ESP32-SBC-FabGL, RobGo-RG+) from this page, with a USB cable. Nothing has to be installed on the computer but the driver of the board.',
-    'Instala ESP32 Emu Loader en una placa ESP32 con VGA (Lilygo TTGO VGA32, ESPectrum, ESPectrum+, Olimex ESP32-SBC-FabGL, RobGo-RG+) desde esta página, con un cable USB. No hace falta instalar nada en el ordenador salvo el driver de la placa.',
-    'Instala o ESP32 Emu Loader numa placa ESP32 com VGA (Lilygo TTGO VGA32, ESPectrum, ESPectrum+, Olimex ESP32-SBC-FabGL, RobGo-RG+) a partir desta página, com um cabo USB. Não é preciso instalar nada no computador além do driver da placa.',
-    'Installa ESP32 Emu Loader su una scheda ESP32 con VGA (Lilygo TTGO VGA32, ESPectrum, ESPectrum+, Olimex ESP32-SBC-FabGL, RobGo-RG+) da questa pagina, con un cavo USB. Sul computer non serve installare nulla oltre al driver della scheda.',
-    'Installe ESP32 Emu Loader sur une carte ESP32 avec VGA (Lilygo TTGO VGA32, ESPectrum, ESPectrum+, Olimex ESP32-SBC-FabGL, RobGo-RG+) depuis cette page, avec un câble USB. Rien à installer sur l’ordinateur à part le pilote de la carte.',
+    'Install ESP32 Emu Loader from your browser on one of the supported boards: Lilygo TTGO VGA32, ESPectrum, ESPectrum+, Olimex ESP32-SBC-FabGL or RobGo-RG+. Connect it with a USB cable and follow the four steps below; all the computer needs is the USB driver of the board.',
+    'Instala ESP32 Emu Loader desde el navegador en una de las placas compatibles: Lilygo TTGO VGA32, ESPectrum, ESPectrum+, Olimex ESP32-SBC-FabGL o RobGo-RG+. Conéctala con un cable USB y sigue los cuatro pasos de abajo; en el ordenador solo hace falta el driver USB de la placa.',
+    'Instala o ESP32 Emu Loader a partir do navegador numa das placas compatíveis: Lilygo TTGO VGA32, ESPectrum, ESPectrum+, Olimex ESP32-SBC-FabGL ou RobGo-RG+. Liga-a com um cabo USB e segue os quatro passos abaixo; no computador só é preciso o driver USB da placa.',
+    'Installa ESP32 Emu Loader dal browser su una delle schede supportate: Lilygo TTGO VGA32, ESPectrum, ESPectrum+, Olimex ESP32-SBC-FabGL o RobGo-RG+. Collegala con un cavo USB e segui i quattro passi qui sotto; sul computer serve solo il driver USB della scheda.',
+    'Installez ESP32 Emu Loader depuis le navigateur sur l’une des cartes prises en charge : Lilygo TTGO VGA32, ESPectrum, ESPectrum+, Olimex ESP32-SBC-FabGL ou RobGo-RG+. Branchez-la avec un câble USB et suivez les quatre étapes ci-dessous ; sur l’ordinateur, seul le pilote USB de la carte est nécessaire.',
   ],
   s1: ['Choose the version', 'Elige la versión', 'Escolhe a versão', 'Scegli la versione', 'Choisissez la version'],
   tests: [
@@ -106,25 +106,25 @@ const T = {
   ],
   log: ['Details', 'Detalles', 'Detalhes', 'Dettagli', 'Détails'],
   after: [
-    'After installing: put an SD card in (FAT32, an empty one is enough: the loader makes its folders and loader.ini) and switch the board on. Copy the emulator images to it by hand, or get them in the WiFi mode (W key), which offers the latest ones on a card without any. ',
-    'Después de instalar: pon una tarjeta SD (FAT32; vale vacía: el loader crea sus carpetas y loader.ini) y enciende la placa. Copia las imágenes de los emuladores a mano, o descárgalas en el modo WiFi (tecla W), que ofrece las últimas si la tarjeta no tiene ninguna. ',
-    'Depois de instalar: põe um cartão SD (FAT32; serve vazio: o loader cria as suas pastas e o loader.ini) e liga a placa. Copia as imagens dos emuladores à mão, ou descarrega-as no modo WiFi (tecla W), que oferece as últimas se o cartão não tiver nenhuma. ',
-    'Dopo l\u2019installazione: inserisci una scheda SD (FAT32; va bene vuota: il loader crea le sue cartelle e loader.ini) e accendi la scheda. Copia le immagini degli emulatori a mano, o scaricale nella modalità WiFi (tasto W), che offre le ultime se la scheda non ne ha. ',
-    'Après l\u2019installation : insérez une carte SD (FAT32 ; vide, ça suffit : le loader crée ses dossiers et loader.ini) et allumez la carte. Copiez les images des émulateurs à la main, ou téléchargez-les en mode WiFi (touche W), qui propose les dernières si la carte n\u2019en a aucune. ',
+    'After installing, put the microSD card (FAT32) back in the board and switch it on: an empty card is enough, the loader makes its folders and loader.ini. The emulators are downloaded from the WiFi mode (W key in the menu), which offers the latest versions when the card has none. To add other versions, copy them to the card by hand: ',
+    'Después de instalar, vuelve a poner la tarjeta microSD (FAT32) en la placa y enciéndela: vale una tarjeta vacía, el loader crea sus carpetas y loader.ini. Los emuladores se descargan desde el modo WiFi (tecla W en el menú), que ofrece las últimas versiones si la tarjeta no tiene ninguna. Para añadir otras versiones, cópialas a mano en la tarjeta: ',
+    'Depois de instalar, volta a pôr o cartão microSD (FAT32) na placa e liga-a: serve um cartão vazio, o loader cria as suas pastas e o loader.ini. Os emuladores descarregam-se a partir do modo WiFi (tecla W no menu), que oferece as últimas versões se o cartão não tiver nenhuma. Para juntar outras versões, copia-as à mão para o cartão: ',
+    'Dopo l’installazione, rimetti la scheda microSD (FAT32) nella scheda e accendila: basta una scheda vuota, il loader crea le sue cartelle e loader.ini. Gli emulatori si scaricano dalla modalità WiFi (tasto W nel menu), che offre le ultime versioni se la scheda non ne ha. Per aggiungere altre versioni, copiale a mano sulla scheda: ',
+    'Après l’installation, remettez la carte microSD (FAT32) dans la carte et allumez-la : une carte vide suffit, le loader crée ses dossiers et loader.ini. Les émulateurs se téléchargent depuis le mode WiFi (touche W dans le menu), qui propose les dernières versions si la carte n’en a aucune. Pour ajouter d’autres versions, copiez-les à la main sur la carte : ',
   ],
   docs: [
-    'How to prepare the card',
-    'Cómo preparar la tarjeta',
-    'Como preparar o cartão (em inglês)',
-    'Come preparare la scheda SD (in inglese)',
-    'Comment préparer la carte (en anglais)',
+    'how to prepare the card',
+    'cómo preparar la tarjeta',
+    'como preparar o cartão (em inglês)',
+    'come preparare la scheda SD (in inglese)',
+    'comment préparer la carte (en anglais)',
   ],
   independent: [
-    'ESP32 Emu Loader is an independent project: it is not made, endorsed or supported by the author of the emulators.',
-    'ESP32 Emu Loader es un proyecto independiente: no lo hace, ni lo avala ni le da soporte el autor de los emuladores.',
-    'O ESP32 Emu Loader é um projeto independente: não é feito, aprovado nem suportado pelo autor dos emuladores.',
-    'ESP32 Emu Loader è un progetto indipendente: non è realizzato, approvato né supportato dall’autore degli emulatori.',
-    'ESP32 Emu Loader est un projet indépendant : il n’est ni réalisé, ni approuvé, ni pris en charge par l’auteur des émulateurs.',
+    'ESP32 Emu Loader is an independent project: the author of the emulators does not make it or give support for it. Problems with the loader go to the issues of its repository.',
+    'ESP32 Emu Loader es un proyecto independiente: el autor de los emuladores no lo hace ni le da soporte. Los problemas con el loader, en las issues de su repositorio.',
+    'O ESP32 Emu Loader é um projeto independente: o autor dos emuladores não o faz nem lhe dá suporte. Os problemas com o loader, nas issues do seu repositório.',
+    'ESP32 Emu Loader è un progetto indipendente: l’autore degli emulatori non lo realizza né gli dà supporto. I problemi con il loader, nelle issue del suo repository.',
+    'ESP32 Emu Loader est un projet indépendant : l’auteur des émulateurs ne le réalise pas et n’en assure pas le support. Les problèmes avec le loader, dans les issues de son dépôt.',
   ],
   noserial: [
     'This browser cannot reach the USB port: open this page with Chrome, Edge or Opera on a computer (Firefox, Safari and phones do not have Web Serial).',
@@ -237,6 +237,18 @@ const T = {
     'La carte ne répond plus : vérifiez le câble et reconnectez.',
   ],
 };
+// Words of a text that link to a page: put in place of the word by texts()
+const LINKS = {
+  independent: {
+    issues: 'https://github.com/bmo00/esp32-emu-loader/issues',
+    issue: 'https://github.com/bmo00/esp32-emu-loader/issues',
+  },
+  driver: {
+    CH340: 'https://www.wch-ic.com/downloads/CH341SER_ZIP.html',
+    CP210x: 'https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers',
+  },
+};
+
 const LANGS = ['en', 'es', 'pt', 'it', 'fr'];
 let lang = LANGS.indexOf(localStorage.getItem('lang') || (navigator.language || 'en').slice(0, 2));
 if (lang < 0) lang = 0;
@@ -253,9 +265,26 @@ let versions = null,
 function texts() {
   document.documentElement.lang = LANGS[lang];
   document.querySelectorAll('[data-t]').forEach(e => {
-    e.textContent = tr(e.dataset.t);
+    const text = tr(e.dataset.t),
+      links = LINKS[e.dataset.t];
+    e.textContent = '';
+    if (!links) return e.append(text);
+    // the text in pieces, each linked word as a link that opens apart
+    const words = Object.keys(links).sort((a, b) => b.length - a.length); // "issues" before "issue"
+    for (const piece of text.split(new RegExp(`(${words.join('|')})`))) {
+      if (!links[piece]) {
+        e.append(piece);
+        continue;
+      }
+      const a = document.createElement('a');
+      a.href = links[piece];
+      a.target = '_blank';
+      a.rel = 'noopener';
+      a.textContent = piece;
+      e.append(a);
+    }
   });
-  document.querySelectorAll('[data-lang]').forEach(b => b.classList.toggle('on', b.dataset.lang === LANGS[lang]));
+  $('lang').value = LANGS[lang];
   const a = document.createElement('a');
   a.href = `https://github.com/bmo00/esp32-emu-loader/blob/main/docs/${lang === 1 ? 'es' : 'en'}/sd-card.md`;
   a.textContent = tr('docs');
@@ -567,14 +596,11 @@ function md5hex(bytes) {
 }
 
 // ---- start
-document.querySelectorAll('[data-lang]').forEach(
-  b =>
-    (b.onclick = () => {
-      lang = LANGS.indexOf(b.dataset.lang);
-      localStorage.setItem('lang', LANGS[lang]);
-      texts();
-    }),
-);
+$('lang').onchange = () => {
+  lang = LANGS.indexOf($('lang').value);
+  localStorage.setItem('lang', LANGS[lang]);
+  texts();
+};
 $('tests').onchange = fillVersions;
 $('sdout').onchange = buttons;
 $('version').onchange = () => {

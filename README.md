@@ -6,8 +6,8 @@ Boot menu for ESP32 boards with VGA and an SD card slot (Lilygo TTGO VGA32, ESPe
 Olimex ESP32-SBC-FabGL, RobGo-RG+; see [Boards](docs/en/controllers.md#boards)) that runs the emulators
 ESPectrum (ZX Spectrum), CPCESP (Amstrad CPC) and MSPX (MSX).
 
-> **Independent project.** ESP32 Emu Loader is not an official product: it is not made, endorsed or
-> supported by the author of ESPectrum, CPCESP and MSPX. Please report problems with the loader in
+> **Independent project.** ESP32 Emu Loader is not an official product: the author of ESPectrum,
+> CPCESP and MSPX does not make it or give support for it. Please report problems with the loader in
 > the [issues of this repository](https://github.com/bmo00/esp32-emu-loader/issues), not to the
 > emulators.
 
