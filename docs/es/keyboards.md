@@ -33,6 +33,9 @@ Cada tecla del Spectrum, como en su teclado:
 Shift es CAPS SHIFT, Ctrl es SYMBOL SHIFT, Esc es BREAK, Retroceso es DELETE y las flechas son los
 cursores (CAPS SHIFT con 5 a 8). Con Bloq Despl las flechas hacen de joystick.
 
+El teclado numérico es el joystick (Kempston, Sinclair o cursores, según las opciones): 8, 4, 6 y 2
+o 5, y dispara con Alt Gr; el segundo disparo es Win derecha o Menú. Fin también pausa.
+
 | Teclas | Función |
 |---|---|
 | Ctrl + F1 | el mapa del teclado de la máquina |
@@ -48,6 +51,7 @@ cursores (CAPS SHIFT con 5 a 8). Con Bloq Despl las flechas hacen de joystick.
 | Shift + F3 | expulsar el disco |
 | Shift + F4 | bloques de la cinta |
 | Shift + F5 | expulsar la cinta |
+| Shift + F6 | grabar la música del AY |
 
 ## CPCESP
 Amstrad CPC (464, 664 y 6128).

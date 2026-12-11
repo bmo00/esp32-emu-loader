@@ -33,6 +33,9 @@ Each Spectrum key, as on its keyboard:
 Shift is CAPS SHIFT, Ctrl is SYMBOL SHIFT, Esc is BREAK, Backspace is DELETE and the arrows are the
 cursors (CAPS SHIFT with 5 to 8). With Scroll Lock the arrows are a joystick.
 
+The numeric keypad is the joystick (Kempston, Sinclair or cursors, by the options): 8, 4, 6 and 2 or
+5, firing with Alt Gr; the second fire is the right Win or Menu key. End pauses too.
+
 | Keys | Function |
 |---|---|
 | Ctrl + F1 | the keyboard map of the machine |
@@ -48,6 +51,7 @@ cursors (CAPS SHIFT with 5 to 8). With Scroll Lock the arrows are a joystick.
 | Shift + F3 | eject the disk |
 | Shift + F4 | tape blocks |
 | Shift + F5 | eject the tape |
+| Shift + F6 | record the AY music |
 
 ## CPCESP
 Amstrad CPC (464, 664 and 6128).

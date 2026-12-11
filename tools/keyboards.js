@@ -216,17 +216,19 @@ const ESPECTRUM_FN = {
     Pausa: 'Pause',
   },
 };
-// the numeric keypad: a joystick (Kempston, Sinclair or cursors, by the options)
-const ESPECTRUM_PAD = { 7: '↖', 8: '↑', 9: '↗', 4: '←', 5: '↓', 6: '→', 1: '↙', 2: '↓', 3: '↘' };
+// the numeric keypad: a joystick (Kempston, Sinclair or cursors, by the options); its fire is Alt Gr,
+// the second fire the right Win or the Menu key
+const ESPECTRUM_PAD = { 8: '↑', 4: '←', 5: '↓', 6: '→', 2: '↓' };
 const FIRE = { es: 'Disparo', en: 'Fire' };
 
 function espectrum(k, lang) {
   const L = k.label;
   if (k.pad) {
-    if (L === '0') return labelled('joy', L, FIRE[lang]);
     return ESPECTRUM_PAD[L] ? labelled('joy', L, ESPECTRUM_PAD[L]) : off(L);
   }
-  if (L === 'Alt Gr') return labelled('joy', L, FIRE[lang]);
+  if (L === 'Alt Gr') return labelled('joy', L, `${FIRE[lang]} 1`);
+  if ((L === 'Win' && k.right) || L === 'Menú') return labelled('joy', L, `${FIRE[lang]} 2`);
+  if (L === 'Fin') return labelled('fn', L, ESPECTRUM_FN[lang].Pausa);
   if (ZX[L]) {
     const [keyword, symbol, ext, extSymbol] = ZX[L];
     return {
@@ -340,8 +342,8 @@ Object.assign(CPC_PAD, { '.': 'f.', Intro: 'ENTER' });
 function cpcesp(k, lang) {
   const L = k.label;
   if (k.pad) return CPC_PAD[L] ? labelled('machine', L, CPC_PAD[L]) : off(L);
-  if (L === 'Alt Gr') return labelled('joy', L, `${FIRE[lang]} 2 *`);
-  if (L === 'Win' && k.right) return labelled('joy', L, `${FIRE[lang]} 1 *`);
+  if (L === 'Alt Gr') return labelled('joy', L, `${FIRE[lang]} 2`);
+  if (L === 'Win' && k.right) return labelled('joy', L, `${FIRE[lang]} 1`);
   if (CPC[L]) return shifted(corner(L, CPC[L][0]), ...CPC[L]);
   if (CPC_FN[lang][L]) return labelled('fn', L, CPC_FN[lang][L]);
   if (CPC_KEYS[L]) return labelled('special', L, CPC_KEYS[L]);
