@@ -2,8 +2,9 @@
 #   Artwork    the logos and flags of the menu, drawn in a browser (tools/make_assets.js): kept between
 #              runs until the script changes, as Playwright does not run in the ESP-IDF 4.4 container
 #   Firmware   two builds at once: the loader, held to tools/size_budget.json, and the test build
-#              without PSRAM (tools/build_nopsram.sh), which only has to build. Each one writes its
-#              sizes to the summary, next to the ones of main and of the latest release
+#              without PSRAM (tools/build_nopsram.sh), which only has to build (not in a release).
+#              Each one writes its sizes to the summary, next to the ones of main and of the latest
+#              release
 # The components (tools/get_components.sh) are kept until the script or a patch changes, and CI
 # builds with ccache; a release builds everything again.
 name: Build
@@ -85,13 +86,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - variant: loader
-            name: loader
-            build: build
-          - variant: no-psram
-            name: test build without PSRAM
-            build: build-nopsram
+        # a release builds the loader alone: the test build is not published
+        include: >-
+          ${{ fromJSON(inputs.version != '' && '[{"variant":"loader","name":"loader","build":"build"}]' ||
+          '[{"variant":"loader","name":"loader","build":"build"},
+          {"variant":"no-psram","name":"test build without PSRAM","build":"build-nopsram"}]') }}
     defaults:
       run:
         shell: bash

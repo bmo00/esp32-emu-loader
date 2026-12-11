@@ -9,12 +9,13 @@
 #   Build        the firmware and the test build without PSRAM, with their sizes (build.yml)
 #   Report       the sizes and the release note as a comment on the pull request
 #   CI           the one check to ask for in the branch rules: fails if any of the others did
-# A push to a branch that has a pull request open is checked by the pull request alone.
+# A push to a branch that has a pull request open is checked by the pull request alone, and the
+# branches of Dependabot by their pull requests.
 name: CI
 
 on:
   push:
-    branches: ['**']
+    branches-ignore: ['dependabot/**'] # checked by their pull requests
   pull_request:
   workflow_dispatch:
 
