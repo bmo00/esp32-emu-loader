@@ -12,6 +12,7 @@ enum NStr {
   N_PASSWORD,
   N_OPEN_BROWSER,
   N_HELP,
+  N_HELP_PAD,
   N_NETWORKS,
   N_SCANNING,
   N_NONE_FOUND,
@@ -97,6 +98,10 @@ static const char * const NSTRINGS[N_COUNT][LANG_COUNT] = {
   { "N Networks   U Versions   ESC Back to the menu", "N Redes   U Versiones   ESC Volver al menú",
     "N Redes   U Versões   ESC Voltar ao menu", "N Reti   U Versioni   ESC Torna al menu",
     "N Réseaux   U Versions   ESC Retour" },
+  // with a pad: the buttons of networks, versions and back (pad.h)
+  { "%s Networks   %s Versions   %s Back to the menu", "%s Redes   %s Versiones   %s Volver al menú",
+    "%s Redes   %s Versões   %s Voltar ao menu", "%s Reti   %s Versioni   %s Torna al menu",
+    "%s Réseaux   %s Versions   %s Retour" },
   { "Choose a WiFi network", "Elige una red WiFi", "Escolha uma rede WiFi", "Scegli una rete WiFi",
     "Choisissez un réseau WiFi" },
   { "Looking for networks...", "Buscando redes...", "A procurar redes...", "Ricerca reti...",

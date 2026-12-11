@@ -597,12 +597,15 @@ struct Watch {
   // A joystick shows itself with its first button: logged and marked at the foot of the menu, whose
   // texts name the keys of what was used last, joystick or keyboard.
   void inputs(MenuState const & m) {
-    if (inputPads() == ui.pads && inputPadLast() == ui.pad && inputKeyboard() == ui.keyboard) return;
+    if (inputPads() == ui.pads && inputPadLast() == ui.pad && inputPadKind() == ui.padKind &&
+        inputKeyboard() == ui.keyboard)
+      return;
     int fresh = inputPads() & ~ui.pads;
     for (int p = 0; p < 2; ++p)
       if (fresh >> p & 1) LOG("joystick %d found (DB9 adapter)", p + 1);
     ui.pads = inputPads();
     ui.pad = inputPadLast();
+    ui.padKind = inputPadKind();
     if (inputKeyboard() && !ui.keyboard) LOG("PS/2 keyboard found");
     ui.keyboard = inputKeyboard();
     otherKeyboard(m);
@@ -789,7 +792,10 @@ static void runMenu(MenuState & m) {
     if (ui.statsShown) wait = std::max<int>(0, std::min<int64_t>(wait, statsAt - nowMs()));
 
     bool down = false;
+    // the buttons of the pads do what they do in the menu while it waits, and answer in what it opens
+    inputPadScreen(PADSCREEN_MENU);
     fabgl::VirtualKey k = PS2.keyboard()->getNextVirtualKey(&down, wait);
+    inputPadScreen(PADSCREEN_OTHER);
     if (nowMs() >= scrollAt) {
       ui.scrollModels();
       scrollAt = nowMs() + SCROLL_STEP_MS;

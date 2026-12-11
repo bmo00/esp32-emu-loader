@@ -4,6 +4,7 @@
 #include <string>
 
 #include "i18n.h"
+#include "pad.h"
 
 // Characters a UTF-8 text takes on the screen (one per character: the fonts are Latin-1)
 int textChars(const char * utf8);
@@ -26,4 +27,6 @@ struct KeysGrid {
   int filterChars;            // room for the longest filter name
   int width;                  // pixels the columns take, without the space between them
 };
-KeysGrid keysGrid(Lang lang, bool membrane, bool pad);
+// pad: what sent the last key, a DB9 joystick or a Bluetooth pad (its buttons named), or PADKIND_NONE: a
+// keyboard (the membrane of the ZX Spectrum with membrane)
+KeysGrid keysGrid(Lang lang, bool membrane, PadKind pad);

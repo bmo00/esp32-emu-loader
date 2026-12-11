@@ -32,6 +32,13 @@ void inputKeyboardUsed();
 
 // A source other than PS/2 (Bluetooth) reports a button of pad 0 or 1
 void inputPadButton(int pad, PadButton b, bool down);
+// The screen shown: the buttons of the pads do what they do there (pad.h); set by the menu and the WiFi
+// mode while they wait for a key, PADSCREEN_OTHER by the screens they open
+void inputPadScreen(PadScreen screen);
+// What sent the last button: a DB9 joystick or a Bluetooth pad (the texts name its buttons)
+PadKind inputPadKind();
+// What the next screenshot of a pad was asked by, for the log (the raw buttons of a Bluetooth pad)
+void inputPadFrom(int pad, const char * from);
 // A Bluetooth keyboard sent a report (hid.h): its keys go to the screens as those of a PS/2 one;
 // count 0 lets every key go
 void inputHidKeys(uint8_t modifiers, const uint8_t * keys, int count);

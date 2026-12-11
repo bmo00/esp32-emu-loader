@@ -1201,12 +1201,40 @@ static void testPads() {
   CHECK(espjoyButton(0x57, pad, b) && pad == 1 && b == PAD_Z);
   CHECK(!espjoyButton(0x3F, pad, b) && !espjoyButton(0x58, pad, b) && !espjoyButton(0x75, pad, b));
   // what each button does on the screens
-  CHECK(padKey(PAD_UP) == PADKEY_UP && padKey(PAD_DOWN) == PADKEY_DOWN);
-  CHECK(padKey(PAD_LEFT) == PADKEY_LEFT && padKey(PAD_RIGHT) == PADKEY_RIGHT);
-  CHECK(padKey(PAD_A) == PADKEY_ENTER && padKey(PAD_X) == PADKEY_ENTER);
-  CHECK(padKey(PAD_B) == PADKEY_ESCAPE && padKey(PAD_C) == PADKEY_ESCAPE && padKey(PAD_Y) == PADKEY_ESCAPE);
-  CHECK(padKey(PAD_START) == PADKEY_OPTIONS && padKey(PAD_MODE) == PADKEY_WIFI && padKey(PAD_Z) == PADKEY_SCREENSHOT);
-  CHECK(padKey(PAD_BUTTONS) == PADKEY_NONE && std::string(padButtonName(PAD_A)) == "A");
+  const PadKind DB9 = PADKIND_DB9, BT = PADKIND_BLUETOOTH;
+  const PadScreen MENU = PADSCREEN_MENU, WIFI = PADSCREEN_WIFI, OTHER = PADSCREEN_OTHER;
+  for (PadKind kind : { DB9, BT })
+    for (PadScreen s : { MENU, WIFI, OTHER })
+      CHECK(padKey(PAD_UP, kind, s) == PADKEY_UP && padKey(PAD_DOWN, kind, s) == PADKEY_DOWN &&
+            padKey(PAD_LEFT, kind, s) == PADKEY_LEFT && padKey(PAD_RIGHT, kind, s) == PADKEY_RIGHT);
+  // a DB9 joystick (Mega Drive) in the menu: A boot, B video, MODE WiFi, C screenshot, Z filter, Y Bluetooth,
+  // START options; X (over A) nothing
+  CHECK(padKey(PAD_A, DB9, MENU) == PADKEY_ENTER && padKey(PAD_B, DB9, MENU) == PADKEY_VIDEO &&
+        padKey(PAD_MODE, DB9, MENU) == PADKEY_WIFI && padKey(PAD_C, DB9, MENU) == PADKEY_SCREENSHOT &&
+        padKey(PAD_Z, DB9, MENU) == PADKEY_FILTER && padKey(PAD_Y, DB9, MENU) == PADKEY_BLUETOOTH &&
+        padKey(PAD_START, DB9, MENU) == PADKEY_OPTIONS && padKey(PAD_X, DB9, MENU) == PADKEY_NONE);
+  // the WiFi mode: A versions (update), B back, MODE networks, C screenshot
+  CHECK(padKey(PAD_A, DB9, WIFI) == PADKEY_VERSIONS && padKey(PAD_B, DB9, WIFI) == PADKEY_ESCAPE &&
+        padKey(PAD_MODE, DB9, WIFI) == PADKEY_NETWORKS && padKey(PAD_C, DB9, WIFI) == PADKEY_SCREENSHOT &&
+        padKey(PAD_Z, DB9, WIFI) == PADKEY_NONE && padKey(PAD_START, DB9, WIFI) == PADKEY_NONE);
+  // any other screen: A yes, B back; START and MODE as their keys (the keyboard of the screen uses them)
+  CHECK(padKey(PAD_A, DB9, OTHER) == PADKEY_ENTER && padKey(PAD_B, DB9, OTHER) == PADKEY_ESCAPE &&
+        padKey(PAD_X, DB9, OTHER) == PADKEY_NONE && padKey(PAD_START, DB9, OTHER) == PADKEY_OPTIONS &&
+        padKey(PAD_MODE, DB9, OTHER) == PADKEY_WIFI && padKey(PAD_C, DB9, OTHER) == PADKEY_SCREENSHOT);
+  // a Bluetooth pad: X filters in the menu, CAPTURE (Z) takes the screenshot, X and Y answer elsewhere
+  CHECK(padKey(PAD_X, BT, MENU) == PADKEY_FILTER && padKey(PAD_Z, BT, MENU) == PADKEY_SCREENSHOT &&
+        padKey(PAD_Y, BT, MENU) == PADKEY_BLUETOOTH && padKey(PAD_X, BT, OTHER) == PADKEY_ENTER &&
+        padKey(PAD_Y, BT, OTHER) == PADKEY_ESCAPE && padKey(PAD_MODE, BT, WIFI) == PADKEY_NETWORKS);
+  // the names the texts give them
+  CHECK(std::string(padButtonFor(PADKEY_FILTER, DB9, MENU)) == "Z" &&
+        std::string(padButtonFor(PADKEY_FILTER, BT, MENU)) == "X" &&
+        std::string(padButtonFor(PADKEY_WIFI, BT, MENU)) == "SELECT" &&
+        std::string(padButtonFor(PADKEY_NETWORKS, DB9, WIFI)) == "MODE" &&
+        std::string(padButtonFor(PADKEY_ENTER, BT, OTHER)) == "A" &&
+        std::string(padButtonFor(PADKEY_SCREENSHOT, BT, MENU)) == "CAPTURE" &&
+        std::string(padButtonFor(PADKEY_SCREENSHOT, DB9, MENU)) == "C" &&
+        padButtonFor(PADKEY_FILTER, DB9, WIFI) == nullptr);
+  CHECK(std::string(padButtonName(PAD_A)) == "A");
   // Bluetooth pads (Bluepad32 values): D-pad, the left stick past half its travel, buttons
   auto bit = [](PadButton b) { return (uint16_t)(1 << b); };
   CHECK(btPadMask(0, 0, 0, 0, 0) == 0);
@@ -1241,8 +1269,8 @@ static void testTextWidths() {
   for (int li = 0; li < LANG_COUNT; ++li) {
     Lang l = (Lang)li;
     // keys grid of the menu: 316 pixels, at least 4 between columns
-    for (int k = 0; k < 4; ++k) {
-      KeysGrid g = keysGrid(l, k & 1, k & 2);
+    for (int k = 0; k < 6; ++k) {
+      KeysGrid g = keysGrid(l, k & 1, (PadKind)(k / 2));
       if (g.width + 3 * 4 > 316) {
         printf("  keys grid too wide (%d) [%s] keyboard %d\n", g.width, LANG_CODE[l], k);
         ++bad;
@@ -1300,6 +1328,11 @@ static void testTextWidths() {
     // start-up rows: label from x 40, a dot, value up to 18 characters ending at x 280 (8 pixels each)
     for (Str s : { S_SPLASH_CARD, S_SPLASH_BOARD, S_SPLASH_VIDEO, S_SPLASH_EMULATORS, S_SPLASH_VERSIONS })
       fits("start-up row", l, STRINGS[s][l], (240 - 8 - 16 * 8) / 8);
+    {  // the help of the WiFi mode with a pad: its buttons there, SELECT the longest (pad.h)
+      std::string help = NSTRINGS[N_HELP_PAD][l];
+      for (const char * name : { "SELECT", "A", "B" }) help.replace(help.find("%s"), 2, name);
+      fits("network help line with a pad", l, help, 53);
+    }
     // lines of help at the bottom, small font across the screen, with every keyboard
     for (int k = 0; k < 4; ++k) {
       for (Str s : { S_OPT_HELP, S_VIDEO_HELP, S_VIDEO_BOOTKEYS, S_H_CLOSE, S_BT_HELP, S_BT_HELP_FORGET })

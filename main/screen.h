@@ -6,6 +6,7 @@
 #include "fabgl.h"
 
 #include "i18n.h"
+#include "pad.h"
 #include "video.h"
 
 // Artwork as built into the firmware: compressed (see screen.cpp), read from flash when drawn,
@@ -42,6 +43,7 @@ public:
   // The last key came from a joystick (input.h): texts name its buttons (A for ENTER and SPACE, B for
   // ESC)
   bool pad = false;
+  PadKind padKind = PADKIND_NONE;  // what sent the last button, when pad: its buttons are named in the texts
   // The foot of the screens (foot())
   std::string board;      // short name of the board, empty if unknown
   int pads = 0;           // joysticks seen (input.h): a mark for each one
