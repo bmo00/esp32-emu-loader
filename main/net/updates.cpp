@@ -334,6 +334,10 @@ static void scan() {
     int e = o.target - 1;
     if (o.target == TARGET_LOADER || e < 0 || e >= (int)emulators().size() || emulators()[e].extra) continue;
     o.fit = versionFit(targetKey(o.target), o.version, hostBoard);
+    // a version on the card: what its image is, when the name of the release is not that of the database
+    if (o.fit == FIT_UNKNOWN && o.state == OFFER_ON_CARD)
+      o.fit =
+          fileFit(targetKey(o.target), std::string(FIRMWARES_DIR "/") + targetKey(o.target) + "/" + o.file, hostBoard);
   }
   // loader and WiFi mode first, then the emulators, as in TARGET order; newest first in each
   std::stable_sort(r.offers.begin(), r.offers.end(),

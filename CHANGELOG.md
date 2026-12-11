@@ -20,6 +20,9 @@
 ### Fixed
 
 - The MODE button of a joystick wrote a W in the name or the password of a network.
+- Versions already on the card showed as untested in the WiFi mode when the name of their release on
+  GitHub was not the one of the list of known versions (1.0rc1.hotfix1): they are known by their image
+  now. The screen of the versions is called *Available versions*.
 
 ## [1.1.3] - 2026-12-11
 
