@@ -104,11 +104,14 @@ def needs_of(data: bytes, emulator: str) -> str:
     """Returns the needs column of an image: the texts found in it.
 
     CPCESP needs PSRAM, every version up to 1.0 as its author says, but goes on without it instead of
-    stopping with the text the others print.
+    stopping with the text the others print. MSPX has the text of the ESPectrum+ keyboard but does not
+    read it (nor the membrane of the ESPectrum): PS/2 or Bluetooth keyboards only, up to now.
     """
     names = list(dict.fromkeys(name for name, _, text in NEEDS if text in data))
     if emulator == "cpcesp" and "psram" not in names:
         names.insert(0, "psram")
+    if emulator == "mspx" and "zxplus" in names:
+        names.remove("zxplus")
     return "+".join(names) or "none"
 
 

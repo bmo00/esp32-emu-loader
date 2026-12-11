@@ -1,5 +1,13 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+
+- **MSPX and the ZX keyboard**: MSPX does not read the keyboard of ESPectrum and ESPectrum+ boards, and
+  the loader warns of it there unless a PS/2 or Bluetooth keyboard is ready for it. Its menu (F5) is
+  in the docs.
+
 ## [1.1.2] - 2026-12-11
 
 Boards without PSRAM, tested on one: everything works there now, and the loader knows which emulators

@@ -34,10 +34,10 @@ enum Fit {
   FIT_OK,
   FIT_UNKNOWN,      // not in the database: never tried here, something may not work
   FIT_NO_PSRAM,     // it needs PSRAM and the board has none: it will not start
-  FIT_NO_KEYBOARD,  // an ESPectrum+ and it does not read its keyboard: PS/2 only
+  FIT_NO_KEYBOARD,  // it does not read the keyboard of this board (a membrane): PS/2 or Bluetooth only
   FIT_OLD_LAYOUT    // partitions with SPIFFS that it uses: this loader cannot start it
 };
-Fit versionFit(std::string const & emulator, std::string const & version, int psramKB, bool espectrumPlus);
+Fit versionFit(std::string const & emulator, std::string const & version, HostBoard const & board);
 // Every entry, for the web page (it recognises a file before sending it)
 int dbCount();
 DbEntry const & dbEntry(int i);

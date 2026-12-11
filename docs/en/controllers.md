@@ -41,6 +41,9 @@ their USB-A socket, and the screens name its keys (BREAK, EDIT, EXT):
 | letters and digits, CAPS SHIFT for capitals | the same |
 | SYMBOL SHIFT + key | the red symbol of the 48K (`! @ # $ % & ' ( ) _ < > ; " = + - ^ : ? / * , .`) |
 
+MSPX does not read the ZX Spectrum keyboard, on ESPectrum nor ESPectrum+ boards: use a PS/2 keyboard
+or a Bluetooth one shared with it (the menu warns when there is none). Its menu opens with F5.
+
 ## USB keyboards
 The board only speaks PS/2. A USB keyboard that does not also speak PS/2 works through a USB to PS/2
 adapter such as [USB2PS2](https://github.com/destroyer-dcf/usb2ps2) by Destroyer, made for ESPectrum:

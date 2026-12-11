@@ -105,12 +105,18 @@ enum {
 };  // only connects the pads it has at start-up with its "Scan on boot" on ("btScanBoot")
 
 // The board the loader runs on, as far as images care (set at start-up)
-// psramKB -1: not known; zxBoard: ESPectrum or ESPectrum+ (membrane, no second PS/2 port)
+// psramKB -1: not known; zxBoard: ESPectrum or ESPectrum+ (membrane, no second PS/2 port);
+// otherKeyboard: a keyboard the emulators read besides the membrane, a PS/2 one found or a Bluetooth
+// one paired that they get (updated while the menu runs)
 struct HostBoard {
   int psramKB = -1;
   bool espectrumPlus = false;
   bool zxBoard = false;
+  bool otherKeyboard = false;
 };
+// Whether an emulator reads the keyboard of a board with a membrane: MSPX does not, up to now (PS/2
+// only; its image has the text of the MCP23017, but does not read it)
+bool readsZxKeyboard(std::string const & emulator, int features, bool espectrumPlus);
 extern HostBoard hostBoard;
 
 // Why a version cannot run on this board, or only partly
@@ -119,7 +125,7 @@ enum Problem {
   PROBLEM_LAYOUT,  // old partition layout with SPIFFS: not flashed
   PROBLEM_PSRAM,   // needs PSRAM and the board has none: not flashed
   PROBLEM_KEYBOARD
-};  // ESPectrum+ and the image does not read its keyboard: PS/2 only
+};  // a membrane the image does not read, and no other keyboard: it boots, without a keyboard
 Problem problem(Version const & v);
 inline bool bootable(Version const & v) {
   Problem p = problem(v);

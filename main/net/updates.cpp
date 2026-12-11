@@ -235,7 +235,7 @@ static void scan() {
   for (auto & o : r.offers) {
     int e = o.target - 1;
     if (o.target == TARGET_LOADER || e < 0 || e >= (int)emulators().size() || emulators()[e].extra) continue;
-    o.fit = versionFit(targetKey(o.target), o.version, hostBoard.psramKB, hostBoard.espectrumPlus);
+    o.fit = versionFit(targetKey(o.target), o.version, hostBoard);
   }
   // loader and WiFi mode first, then the emulators, as in TARGET order; newest first in each
   std::stable_sort(r.offers.begin(), r.offers.end(),
