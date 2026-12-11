@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.1.1] - Unreleased
+
+### Fixed
+
+- The WiFi mode dropped the connection every few minutes on some networks (reason 209 in the log, every
+  six minutes on a MikroTik with WPA2) and joined again four seconds later, which could cut a transfer.
+  The board offered protected management frames (802.11w) where the network has them as optional; it
+  now offers them only to a network that cannot be joined without them (WPA3).
+
 ## [1.1.0] - 2026-12-11
 
 Less memory, more boards: Bluetooth in the menu without PSRAM, the WiFi mode working on those boards,
