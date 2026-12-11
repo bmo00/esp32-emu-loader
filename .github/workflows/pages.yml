@@ -1,11 +1,17 @@
 # Publishes the web installer (web/) on GitHub Pages, with loader-full-<version>.bin of every
 # release next to it and their list in versions.json (tools/pages_site.py). Run by release.yml
-# after each release, by hand, or when web/ changes on main.
+# after each release, by hand, or when web/ changes on main (not when version.txt changes with it:
+# the release that follows publishes the site).
 name: Pages
 
 on:
   workflow_dispatch:
   workflow_call:
+    inputs:
+      from-release:
+        description: Called by release.yml after a release
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths: ['web/**', 'tools/pages_site.py', '.github/workflows/pages.yml']
@@ -20,8 +26,36 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  check:
+    name: Wanted
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      wanted: ${{ steps.check.outputs.wanted }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Not before a release
+        id: check
+        env:
+          FROM_RELEASE: ${{ inputs.from-release }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          wanted=true
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ "$FROM_RELEASE" != true ] \
+            && git cat-file -e "$BEFORE^{commit}" 2> /dev/null \
+            && git diff --name-only "$BEFORE" "$GITHUB_SHA" | grep -qx version.txt; then
+            wanted=false
+            echo "version.txt changed too: the release publishes the site after it." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          echo "wanted=$wanted" >> "$GITHUB_OUTPUT"
+
   build:
     name: Site
+    needs: check
+    if: needs.check.outputs.wanted == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
