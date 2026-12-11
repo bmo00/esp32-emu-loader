@@ -1,23 +1,17 @@
 # Changelog
 
-## [1.1.1] - Unreleased
+## [1.1.1] - 2026-12-11
 
 ### Changed
 
-- **Web page and web installer, one look**: buttons and lists as tall as the text boxes, in both. The
-  installer has its languages in a menu, the GitHub mark in its header, the supported boards named in
-  its introduction, the CH340 and CP210x drivers linked to their downloads, and a clearer last
-  paragraph: the emulators come from the WiFi mode, and other versions can be copied by hand.
-- Each release brings `SHA256SUMS`, to check the downloads, and `debug-<version>.zip`, which turns the
-  addresses of a fault in `loader.log` into functions and lines. A release is now published when the
-  pull request of its version is merged.
+- **Web page and web installer, one look**: smaller buttons, and an installer with a language menu,
+  links to the USB drivers and clearer texts.
+- Each release brings `SHA256SUMS` and `debug-<version>.zip`, to decode a fault recorded in
+  `loader.log`.
 
 ### Fixed
 
-- The WiFi mode dropped the connection every few minutes on some networks (reason 209 in the log, every
-  six minutes on a MikroTik with WPA2) and joined again four seconds later, which could cut a transfer.
-  The board offered protected management frames (802.11w) where the network has them as optional; it
-  now offers them only to a network that cannot be joined without them (WPA3).
+- The WiFi mode lost the connection every few minutes on some networks, which could cut a transfer.
 
 ## [1.1.0] - 2026-12-11
 
