@@ -1235,6 +1235,17 @@ static void testPads() {
         std::string(padButtonFor(PADKEY_SCREENSHOT, DB9, MENU)) == "C" &&
         padButtonFor(PADKEY_FILTER, DB9, WIFI) == nullptr);
   CHECK(std::string(padButtonName(PAD_A)) == "A");
+  // the keys a text names, as the buttons that do them on its screen
+  CHECK(keyNames("N Networks   U Check versions   ESC Back", false, DB9, WIFI) ==
+        "MODE Networks   A Check versions   B Back");
+  CHECK(keyNames("12 new versions: U to see them", false, DB9, WIFI) == "12 new versions: A to see them");
+  CHECK(keyNames("Copy them, or W for WiFi", false, BT, MENU) == "Copy them, or SELECT for WiFi" &&
+        keyNames("Copy them, or W for WiFi", false, DB9, MENU) == "Copy them, or MODE for WiFi");
+  CHECK(keyNames("ENTER Choose   R Search again   ESC Back", false, DB9, OTHER) ==
+        "A Choose   START Search again   B Back");
+  CHECK(keyNames("ESC: back", true, PADKIND_NONE, OTHER) == "BREAK: back" &&
+        keyNames("O loader encontrou: ENTER", false, DB9, OTHER) == "O loader encontrou: A");  // O is a word
+  CHECK(keyNames("N Networks", false, PADKIND_NONE, WIFI) == "N Networks");
   // Bluetooth pads (Bluepad32 values): D-pad, the left stick past half its travel, buttons
   auto bit = [](PadButton b) { return (uint16_t)(1 << b); };
   CHECK(btPadMask(0, 0, 0, 0, 0) == 0);
@@ -1328,18 +1339,29 @@ static void testTextWidths() {
     // start-up rows: label from x 40, a dot, value up to 18 characters ending at x 280 (8 pixels each)
     for (Str s : { S_SPLASH_CARD, S_SPLASH_BOARD, S_SPLASH_VIDEO, S_SPLASH_EMULATORS, S_SPLASH_VERSIONS })
       fits("start-up row", l, STRINGS[s][l], (240 - 8 - 16 * 8) / 8);
-    {  // the help of the WiFi mode with a pad: its buttons there, SELECT the longest (pad.h)
-      std::string help = NSTRINGS[N_HELP_PAD][l];
-      for (const char * name : { "SELECT", "A", "B" }) help.replace(help.find("%s"), 2, name);
-      fits("network help line with a pad", l, help, 53);
-    }
-    // lines of help at the bottom, small font across the screen, with every keyboard
-    for (int k = 0; k < 4; ++k) {
+    // lines of help at the bottom, small font across the screen, with every device: keyboard, membrane,
+    // DB9 joystick, Bluetooth pad (with or without the membrane); each text on its screen
+    for (int k = 0; k < 6; ++k) {
+      bool membrane = k & 1;
+      PadKind pad = (PadKind)(k / 2);
+      auto named = [&](const char * text, PadScreen screen) { return keyNames(text, membrane, pad, screen); };
       for (Str s : { S_OPT_HELP, S_VIDEO_HELP, S_VIDEO_BOOTKEYS, S_H_CLOSE, S_BT_HELP, S_BT_HELP_FORGET })
-        fits("help line", l, keyNames(STRINGS[s][l], k & 1, k & 2), 53);
-      for (NStr s : { N_HELP, N_LIST_HELP, N_VERSIONS_HELP, N_INPUT_HELP, N_OSK_HELP })
-        fits("network help line", l, keyNames(NSTRINGS[s][l], k & 1, k & 2), 53);
-      fits("yes / no", l, keyNames(STRINGS[S_YES_NO][l], k & 1, k & 2), 40);
+        fits("help line", l, named(STRINGS[s][l], PADSCREEN_OTHER), 53);
+      fits("menu hint", l, named(STRINGS[S_NO_BIN_HINT][l], PADSCREEN_MENU), 53);
+      for (NStr s : { N_LIST_HELP, N_VERSIONS_HELP, N_INPUT_HELP, N_OSK_HELP })
+        fits("network help line", l, named(NSTRINGS[s][l], PADSCREEN_OTHER), 53);
+      if (pad != PADKIND_BLUETOOTH) {  // the WiFi mode has no Bluetooth: a keyboard or a DB9 joystick
+        fits("network help line", l, named(NSTRINGS[N_HELP][l], PADSCREEN_WIFI), 53);
+        {
+          std::string line = named(NSTRINGS[N_FOUND_NEW][l], PADSCREEN_WIFI);
+          line.replace(line.find("%d"), 2, "12");
+          fits("versions line", l, line, 53);
+        }
+      }
+      fits("yes / no", l, named(STRINGS[S_YES_NO][l], PADSCREEN_OTHER), 40);
+      // the video mode: START sets it in the emulators too, from x 48
+      fits("video sync", l, (pad ? std::string("START") : "") + (STRINGS[S_VIDEO_SYNC][l] + (pad ? 1 : 0)),
+           (320 - 48) / 6);
     }
     // steps of the search for versions (network app): title 13, state 19 characters (8 pixels)
     fits("search step", l, NSTRINGS[N_SCAN_CLOCK][l], 13);
@@ -1639,6 +1661,8 @@ static void testOsk() {
   CHECK(oskPress(k, text, 3, shown) == OSK_CHANGED && text == "qQ");
   k.col = OSK_OK;
   CHECK(oskPress(k, text, 3, shown) == OSK_ACCEPT);
+  k.col = OSK_EXIT;  // out at once, the text as it was
+  CHECK(oskPress(k, text, 3, shown) == OSK_CANCEL && text == "qQ");
   // back: a character, then out
   CHECK(oskBack(text) == OSK_CHANGED && oskBack(text) == OSK_CHANGED && text.empty() && oskBack(text) == OSK_CANCEL);
 }

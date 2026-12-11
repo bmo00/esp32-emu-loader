@@ -55,6 +55,7 @@ public:
 private:
   int messageBar = -1, statusBar = -1;  // progress bars (Screen::bar)
   bool nextKey(fabgl::VirtualKeyItem & item);
-  const char * t(NStr s);  // with the key names of the keyboard in use (Screen::keys)
+  bool keysChanged = false;  // the last key came from another device: texts with key names drawn again
+  const char * t(NStr s);    // with the key names of the keyboard in use (Screen::keys)
   void frame(std::string const & title);
 };

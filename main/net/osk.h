@@ -8,7 +8,7 @@
 
 static constexpr int OSK_ROWS = 4, OSK_COLS = 10;  // the characters
 static constexpr int OSK_KEY_ROW = OSK_ROWS;       // the row of keys under them
-enum OskKey { OSK_SHIFT, OSK_SYMBOLS, OSK_SPACE, OSK_DELETE, OSK_SHOW, OSK_OK, OSK_KEYS };
+enum OskKey { OSK_SHIFT, OSK_SYMBOLS, OSK_SPACE, OSK_DELETE, OSK_SHOW, OSK_EXIT, OSK_OK, OSK_KEYS };
 enum OskPage { OSK_LOWER, OSK_UPPER, OSK_SYMBOL, OSK_PAGES };
 
 struct Osk {
@@ -26,5 +26,5 @@ void oskMove(Osk & k, int dx, int dy);
 enum OskResult { OSK_NOTHING, OSK_CHANGED, OSK_ACCEPT, OSK_CANCEL };
 // The place of the cursor pressed: a character written (up to maxLength), or the key done
 OskResult oskPress(Osk & k, std::string & text, size_t maxLength, bool & shown);
-// Back (B): the last character deleted; with nothing written, out
+// Back (B): the last character deleted; with nothing written, out (the key ESC goes out at once)
 OskResult oskBack(std::string & text);

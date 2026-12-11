@@ -27,7 +27,11 @@ int keyboardFor(std::string const & code, Lang lang) {
 bool NetUi::nextKey(fabgl::VirtualKeyItem & item) {
   for (;;) {
     if (webActivity().restart) return false;
-    if (ps2->keyboard()->getNextVirtualKey(&item, 200) && item.down) return true;
+    if (ps2->keyboard()->getNextVirtualKey(&item, 200) && item.down) {
+      // the texts drawn next name the keys of what was pressed: a keyboard, a joystick or a pad
+      keysChanged = followKeys();
+      return true;
+    }
   }
 }
 
@@ -89,27 +93,35 @@ std::string NetUi::versionsLine(ScanState state, int fresh) {
 }
 
 bool NetUi::askLoader(std::string const & version) {
-  frame(t(N_TITLE));
-  messageBar = -1;
-  fitted(100, format(t(N_LOADER_NEW), version.c_str()), GREEN);
-  fitted(124, t(N_LOADER_ASK), GREY);
+  auto draw = [&]() {
+    frame(t(N_TITLE));
+    messageBar = -1;
+    fitted(100, format(t(N_LOADER_NEW), version.c_str()), GREEN);
+    fitted(124, t(N_LOADER_ASK), GREY);
+  };
+  draw();
   fabgl::VirtualKeyItem item;
   for (;;) {
     if (!nextKey(item)) return false;
+    if (keysChanged) draw();
     if (item.vk == fabgl::VK_RETURN || item.vk == fabgl::VK_KP_ENTER) return true;
     if (item.vk == fabgl::VK_ESCAPE) return false;
   }
 }
 
 bool NetUi::askFirstInstall(std::vector<std::string> const & list) {
-  frame(t(N_TITLE));
-  messageBar = -1;
-  wrapped(84, t(N_FIRST_EMPTY), GREEN);
-  for (size_t i = 0; i < list.size() && i < 4; ++i) fitted(112 + (int)i * 12, list[i], WHITE);
-  fitted(170, t(N_FIRST_ASK), GREY);
+  auto draw = [&]() {
+    frame(t(N_TITLE));
+    messageBar = -1;
+    wrapped(84, t(N_FIRST_EMPTY), GREEN);
+    for (size_t i = 0; i < list.size() && i < 4; ++i) fitted(112 + (int)i * 12, list[i], WHITE);
+    fitted(170, t(N_FIRST_ASK), GREY);
+  };
+  draw();
   fabgl::VirtualKeyItem item;
   for (;;) {
     if (!nextKey(item)) return false;
+    if (keysChanged) draw();
     if (item.vk == fabgl::VK_RETURN || item.vk == fabgl::VK_KP_ENTER) return true;
     if (item.vk == fabgl::VK_ESCAPE) return false;
   }
@@ -175,7 +187,7 @@ int NetUi::chooseOffer(ScanResult const & r, int sel) {
       sel = std::max(0, sel - ROWS);
     else if (k == fabgl::VK_PAGEDOWN && count)
       sel = std::min(count - 1, sel + ROWS);
-    else if (k == fabgl::VK_r || k == fabgl::VK_R)
+    else if (k == fabgl::VK_r || k == fabgl::VK_R || k == fabgl::VK_O)  // R, or START of a pad
       return CHOOSE_SCAN;
     else if (k == fabgl::VK_ESCAPE)
       return -1;
@@ -188,6 +200,10 @@ int NetUi::chooseOffer(ScanResult const & r, int sel) {
       centered(160, 128, t(N_FIT_KEYS), CYAN, true);
       for (;;) {
         if (!nextKey(item)) return -1;
+        if (keysChanged) {
+          box(20, 124, 280, 12, BLACK, BLACK, 0);
+          centered(160, 128, t(N_FIT_KEYS), CYAN, true);
+        }
         if (item.vk == fabgl::VK_RETURN || item.vk == fabgl::VK_KP_ENTER) return sel;
         if (item.vk == fabgl::VK_ESCAPE) break;
       }
@@ -201,20 +217,7 @@ void NetUi::status(WifiStatus const & w, std::string const & apPassword, std::st
   if (full) {
     statusBar = -1;
     frame(t(N_TITLE));
-    // with a pad, its buttons on this screen: MODE (SELECT) networks, A versions, B back
-    std::string help = t(N_HELP);
-    if (pad) {
-      auto b = [&](PadKey k) {
-        const char * n = padButtonFor(k, padKind, PADSCREEN_WIFI);
-        return n ? n : "-";
-      };
-      help = t(N_HELP_PAD);
-      for (const char * name : { b(PADKEY_NETWORKS), b(PADKEY_VERSIONS), b(PADKEY_ESCAPE) }) {
-        size_t at = help.find("%s");
-        if (at != std::string::npos) help.replace(at, 2, name);
-      }
-    }
-    centered(160, 203, help, GREY, true);
+    centered(160, 203, t(N_HELP), GREY, true);
   }
   const int CHARS = 53;  // small font, whole width
   std::string first, second, state;
@@ -394,7 +397,7 @@ int NetUi::chooseNetwork(std::vector<Network> const & list, std::string const & 
       sel = std::max(0, sel - ROWS);
     else if (k == fabgl::VK_PAGEDOWN)
       sel = std::min(count - 1, sel + ROWS);
-    else if (k == fabgl::VK_r || k == fabgl::VK_R)
+    else if (k == fabgl::VK_r || k == fabgl::VK_R || k == fabgl::VK_O)  // R, or START of a pad
       return CHOOSE_SCAN;
     else if (k == fabgl::VK_ESCAPE)
       return -1;
@@ -416,17 +419,20 @@ void NetUi::drawOskPlace(Osk const & k, int row, int col, bool shown) {
     text(x + (OSK_W - 2 - 8) / 2, y + 3, std::string(1, oskChar(k.page, row, col)), on ? WHITE : GREY);
     return;
   }
-  // the keys: shift and symbols take two places, the space three, delete, show and OK one
-  static const int FIRST[OSK_KEYS + 1] = { 0, 2, 4, 7, 8, 9, 10 };
+  // the keys: shift, symbols and the space take two places, delete, show, ESC (out, nothing written) and
+  // OK one
+  static const int FIRST[OSK_KEYS + 1] = { 0, 2, 4, 6, 7, 8, 9, 10 };
   std::string label = col == OSK_SHIFT     ? (k.page == OSK_UPPER ? "abc" : "ABC")
                       : col == OSK_SYMBOLS ? (k.page == OSK_SYMBOL ? "abc" : "#+=")
                       : col == OSK_SPACE   ? std::string(t(N_OSK_SPACE))
                       : col == OSK_DELETE  ? "<-"
                       : col == OSK_SHOW    ? (shown ? "***" : "abc")
+                      : col == OSK_EXIT    ? "ESC"
                                            : "OK";
   int x = OSK_X + FIRST[col] * OSK_W, w = (FIRST[col + 1] - FIRST[col]) * OSK_W - 2, y = OSK_Y + OSK_ROWS * OSK_H;
-  box(x, y, w, OSK_H - 2, on ? DARK : BLACK, on ? CYAN : col == OSK_OK ? GREEN : RGB888(85, 85, 85));
-  centered(x + w / 2, y + 5, label, on ? WHITE : col == OSK_OK ? GREEN : CYAN, true);
+  RGB888 own = col == OSK_OK ? GREEN : col == OSK_EXIT ? RED : CYAN;  // OK and ESC stand out
+  box(x, y, w, OSK_H - 2, on ? DARK : BLACK, on ? CYAN : own == CYAN ? RGB888(85, 85, 85) : own);
+  centered(x + w / 2, y + 5, label, on ? WHITE : own, true);
 }
 
 void NetUi::drawOsk(Osk const & k, bool shown) {
@@ -469,11 +475,15 @@ bool NetUi::input(std::string const & title, std::string & value, size_t maxLeng
     whole = false;
     // the keys of what was used last: the joystick on the keyboard of the screen, or a keyboard
     bool pad = inputPadLast();
-    int help = pad ? -2 : keyboard;
+    bool bt = pad && inputPadKind() == PADKIND_BLUETOOTH;
+    int help = pad ? (bt ? -3 : -2) : keyboard;
     if (help != drawnHelp) {
       drawnHelp = help;
       box(0, 160, 320, 30, BLACK, BLACK, 0);
-      centered(160, 164, t(pad ? N_OSK_HELP : N_INPUT_HELP), GREY, true);
+      std::string h = t(pad ? N_OSK_HELP : N_INPUT_HELP);
+      // a Bluetooth pad shows or hides the password with SELECT, its button where a DB9 pad has MODE
+      if (bt && h.find("MODE") != std::string::npos) h.replace(h.find("MODE"), 4, "SELECT");
+      centered(160, 164, h, GREY, true);
       if (!pad) centered(160, 178, format(t(N_LAYOUT), KEYBOARDS[keyboard].name), GREY, true);
     }
     fabgl::VirtualKeyItem item;

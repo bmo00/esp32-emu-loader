@@ -12,7 +12,9 @@ inline int textChars(std::string const & s) { return textChars(s.c_str()); }
 
 // The text with the key names of the keyboard in use: the membrane (ESC BREAK, F1 EDIT, TAB EXT) or
 // a joystick (ENTER and SPACE A, ESC B); whole words only
-std::string keyNames(const char * text, bool membrane, bool pad);
+// The keys a text names (ENTER, ESC, U...), as the device used last names them on that screen: the
+// membrane of the ZX Spectrum (BREAK, EDIT, EXT), or the buttons of a pad (pad.h)
+std::string keyNames(const char * text, bool membrane, PadKind pad, PadScreen screen);
 
 // Short name of a filter of the menu (Filter, release, RC, PR, beta, alpha)
 const char * filterName(Lang lang, int filter);

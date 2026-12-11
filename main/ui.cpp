@@ -14,6 +14,7 @@
 #include "bt.h"
 #include "demo.h"
 #include "fingerprint.h"
+#include "input.h"
 #include "layout.h"
 #include "logos.h"
 #include "menu.h"
@@ -195,7 +196,9 @@ void Ui::menu(std::vector<Emulator> const & list, std::vector<int> const & ver, 
     modelsX = -1;
     if (full) {
       centered(160, 92, tr(S_NO_BIN), AMBER);
+      keysOn = PADSCREEN_MENU;  // "W for WiFi": the button of the menu (MODE, SELECT)
       centered(160, 112, tr(S_NO_BIN_HINT), GREY, true);
+      keysOn = PADSCREEN_OTHER;
     }
     return;
   }
@@ -238,8 +241,13 @@ void Ui::menu(std::vector<Emulator> const & list, std::vector<int> const & ver, 
   versionArrows(-1);
   const char * kindName = tr((Str)(S_STAGE_ALPHA + STAGE_RELEASE + FILTER_RELEASE - filter));
   if (visible.empty()) {  // nothing of this kind for this emulator
-    line(24, 155, 34, format(tr(S_NO_VERSIONS), kindName), AMBER, false);
-    line(22, 171, 47, "", GREY, true);
+    // two centred lines: what there is not, and the key of the filter, "(F: filter)"
+    std::string s = format(tr(S_NO_VERSIONS), kindName);
+    size_t cut = s.rfind(" (");
+    std::string what = s.substr(0, cut), how = cut == std::string::npos ? "" : s.substr(cut + 1);
+    bool fits = (int)latin1(what).size() <= 34;
+    line(fits ? 24 : 22, 155, fits ? 34 : 47, what, AMBER, !fits);
+    line(22, 171, 47, how, GREY, true);
     positionBar(0, 0);
     countdown(seconds);
     filterCell();
@@ -431,13 +439,18 @@ void Ui::credits() {
 void Ui::help() {
   clear();
   centered(160, 10, tr(S_KEYS), AMBER);
-  static const char * const KEY[] = {
-    "",  "",  "PgUp PgDn", "Home End",  "ENTER", membrane ? "DELETE" : "DEL", "F", "Ctrl+Alt+Del", "V", "O",
-    "C", "W", "B",         "1-4+Q/W/E", "X"
-  };
-  for (int i = 0; i < 15; ++i) {
-    int y = 26 + i * 12;
-    if (i < 2) {
+  static const char * const KEY[] = { "",  "",  "PgUp PgDn", "Home End", "ENTER", "DEL",       "F", "Ctrl+Alt+Del",
+                                      "V", "O", "C",         "W",        "B",     "1-4+Q/W/E", "X", "PrtScr" };
+  // the membrane of the ZX Spectrum (zxkeyboard.cpp): the arrows and DELETE with CAPS SHIFT (CS); the keys
+  // it does not have, a dash
+  static const char * const ZX[] = { "CS+5 CS+8", "CS+6 CS+7", "-", "-", "ENTER", "CS+0",      "F", "-",
+                                     "V",         "O",         "C", "W", "B",     "1-4+Q/W/E", "X", "-" };
+  const int ROWS = 16, STEP = 11;  // close together: the screenshot is one more
+  for (int i = 0; i < ROWS; ++i) {
+    int y = 26 + i * STEP;
+    if (membrane)
+      text(16, y, ZX[i], ZX[i][0] == '-' ? GREY : CYAN, true);
+    else if (i < 2) {
       triangle(20, y + 5, i == 0 ? 0 : 2, CYAN);
       triangle(32, y + 5, i == 0 ? 1 : 3, CYAN);
     } else
@@ -449,18 +462,18 @@ void Ui::help() {
     padMark(296, 11);
     triangle(290, 31, 0, AMBER);
     triangle(302, 31, 1, AMBER);  // emulator: left, right
-    triangle(290, 43, 2, AMBER);
-    triangle(302, 43, 3, AMBER);  // version: up, down
+    triangle(290, 31 + STEP, 2, AMBER);
+    triangle(302, 31 + STEP, 3, AMBER);  // version: up, down
     // the buttons of the menu (pad.h), named as the pad used last names them (a DB9 joystick if none yet)
     static const struct {
       int row;
       PadKey key;
-    } BUTTONS[] = { { 4, PADKEY_ENTER },   { 6, PADKEY_FILTER }, { 8, PADKEY_VIDEO },
-                    { 9, PADKEY_OPTIONS }, { 11, PADKEY_WIFI },  { 12, PADKEY_BLUETOOTH } };
+    } BUTTONS[] = { { 4, PADKEY_ENTER }, { 6, PADKEY_FILTER },     { 8, PADKEY_VIDEO },      { 9, PADKEY_OPTIONS },
+                    { 11, PADKEY_WIFI }, { 12, PADKEY_BLUETOOTH }, { 15, PADKEY_SCREENSHOT } };
     PadKind kind = padKind != PADKIND_NONE ? padKind : PADKIND_DB9;
     for (auto const & b : BUTTONS) {
       const char * name = padButtonFor(b.key, kind, PADSCREEN_MENU);
-      if (name) text(310 - (int)strlen(name) * 6, 26 + b.row * 12, name, AMBER, true);
+      if (name) text(310 - (int)strlen(name) * 6, 26 + b.row * STEP, name, AMBER, true);
     }
   }
   centered(160, 212, tr(S_H_CLOSE), GREY, true);
@@ -488,13 +501,20 @@ void Ui::progress(int percent) {
   line(136, 150, 6, format("%d%%", percent), WHITE, false);  // over its own background: no flicker
 }
 
-bool Ui::yesNo() {
+// The answers of a question in the panel, named as the device used last names them
+void Ui::yesNoLine() {
+  box(24, 138, 272, 14, BLACK, BLACK, 0);
   centered(160, 142, tr(S_YES_NO), AMBER);
+}
+
+bool Ui::yesNo() {
+  yesNoLine();
   ps2->keyboard()->emptyVirtualKeyQueue();  // only keys pressed after seeing the question
   for (;;) {
     bool down = false;
     auto k = ps2->keyboard()->getNextVirtualKey(&down, -1);
     if (!down) continue;
+    if (followKeys()) yesNoLine();
     bool yes = k == fabgl::VK_RETURN || k == fabgl::VK_KP_ENTER;
     if (yes || k == fabgl::VK_ESCAPE) {
       step(S_WAIT);  // answer the key press at once
@@ -523,7 +543,7 @@ bool Ui::confirmVideoMode() {
   panel();
   centered(160, 92, tr(S_KEEP_MODE), WHITE);
   centered(160, 118, VIDEO_INFO[mode].name, CYAN);
-  centered(160, 142, tr(S_YES_NO), AMBER);
+  yesNoLine();
   // measured against the clock, so key releases cannot restart the count
   int64_t deadline = esp_timer_get_time() + 10 * 1000000LL;
   for (int shown = -1;;) {
@@ -538,6 +558,7 @@ bool Ui::confirmVideoMode() {
     bool down = false;
     auto k = ps2->keyboard()->getNextVirtualKey(&down, 100);
     if (k == fabgl::VK_NONE || !down) continue;
+    if (followKeys()) yesNoLine();
     if (k == fabgl::VK_RETURN || k == fabgl::VK_KP_ENTER) return true;
     if (k == fabgl::VK_ESCAPE) return false;
   }
@@ -663,6 +684,7 @@ void Ui::options(Config & c) {
     bool down = false;
     auto k = ps2->keyboard()->getNextVirtualKey(&down, -1);
     if (!down) continue;
+    if (followKeys()) full = true;  // the help names the keys of what was used
     bool change = k == fabgl::VK_SPACE || k == fabgl::VK_RETURN || k == fabgl::VK_KP_ENTER;
     int dir = k == fabgl::VK_LEFT ? -1 : (k == fabgl::VK_RIGHT || change) ? 1 : 0;
     int was = sel, wasFirst = first;
@@ -761,6 +783,10 @@ void Ui::firstLanguage(Config & c) {
     bool down = false;
     auto k = ps2->keyboard()->getNextVirtualKey(&down, 100);
     if (!down) continue;
+    if (followKeys()) {  // its help, as the device used names the keys
+      box(0, 172, 320, 14, BLACK, BLACK, 0);
+      centered(160, 176, tr(S_FIRST_LANG_HELP), GREY, true);
+    }
     if (k == fabgl::VK_RETURN || k == fabgl::VK_KP_ENTER || k == fabgl::VK_SPACE || k == fabgl::VK_ESCAPE) break;
     if (k == fabgl::VK_LEFT || k == fabgl::VK_UP) {
       sel = (sel + LANG_COUNT - 1) % LANG_COUNT;
@@ -861,6 +887,7 @@ void Ui::bluetooth(Config & c) {
     bool down = false;
     auto k = ps2->keyboard()->getNextVirtualKey(&down, 250);
     if (k == fabgl::VK_NONE || !down) continue;
+    if (followKeys()) draw();  // the help names the keys of what was used
     int was = sel, rows = FIRST_PAD + count;
     if (k == fabgl::VK_UP)
       sel = (sel + rows - 1) % rows;
@@ -919,20 +946,27 @@ int Ui::chooseVideo() {
   auto sync = [&]() {
     box(28, 176, 264, 12, BLACK, BLACK, 0);
     checkbox(30, 178, videoSync);
-    text(48, 179, tr(S_VIDEO_SYNC), videoSync ? WHITE : GREY, true);
+    // with a pad, START does it (its A chooses the mode)
+    std::string label = tr(S_VIDEO_SYNC);
+    if (pad && label.compare(0, 1, "A") == 0) label = "START" + label.substr(1);
+    text(48, 179, label, videoSync ? WHITE : GREY, true);
   };
-  clear();
-  centered(160, 14, tr(S_VIDEO_TITLE), AMBER);
-  for (int i = 0; i < VIDEO_COUNT; ++i)
-    if (i != V_CRT384_2E) line(i);
-  sync();
-  centered(160, 198, tr(S_VIDEO_HELP), GREY, true);
-  centered(160, 212, tr(S_VIDEO_BOOTKEYS), GREY, true);
-  version();
+  auto draw = [&]() {
+    clear();
+    centered(160, 14, tr(S_VIDEO_TITLE), AMBER);
+    for (int i = 0; i < VIDEO_COUNT; ++i)
+      if (i != V_CRT384_2E) line(i);
+    sync();
+    centered(160, 198, tr(S_VIDEO_HELP), GREY, true);
+    centered(160, 212, tr(S_VIDEO_BOOTKEYS), GREY, true);
+    version();
+  };
+  draw();
   for (;;) {
     bool down = false;
     auto k = ps2->keyboard()->getNextVirtualKey(&down, -1);
     if (!down) continue;
+    if (followKeys()) draw();  // the help names the keys of what was used
     if (sel == V_CRT384_2E) sel = V_CRT384;
     int was = sel;
     if (k == fabgl::VK_UP)
@@ -945,7 +979,7 @@ int Ui::chooseVideo() {
       return sel;
     else if (k == fabgl::VK_ESCAPE)
       return -1;
-    else if (k == fabgl::VK_a || k == fabgl::VK_A || k == fabgl::VK_SPACE) {
+    else if (k == fabgl::VK_a || k == fabgl::VK_A || k == fabgl::VK_SPACE || k == fabgl::VK_O) {  // O: START
       videoSync = !videoSync;
       sync();
     }
