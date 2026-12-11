@@ -22,6 +22,13 @@ static bool scanning = false;  // no reconnection while a scan runs
 static esp_netif_t *sta = nullptr, *ap = nullptr;
 
 static const int ATTEMPTS = 5;  // before giving up on a network never joined
+// Protected management frames (802.11w): not offered unless the network cannot be joined without them
+// (WPA3 asks for them). Where they are optional the board took them, and some access points then made
+// it drop the connection every few minutes (reason 209, SA query timeout: every 360 s on a MikroTik
+// with WPA2), which cut a transfer in progress.
+static bool protectedFrames = false;
+static bool retryProtected = false;  // asked by the event handler, done by wifiStatus()
+static std::string joinPassword;
 
 // Lines for the log, written by wifiStatus() in the task that asks: the events run in the task of the
 // event loop of ESP-IDF, whose small stack writing to the card used up (180 bytes were left)
@@ -52,7 +59,12 @@ static void onEvent(void *, esp_event_base_t base, int32_t id, void * data) {
     // once connected it keeps trying; a network never joined is given up after a few attempts
     if (status.lost || ++attempts < ATTEMPTS)
       esp_wifi_connect();
-    else {
+    else if (!protectedFrames) {
+      // the network may ask for protected management frames: once more, with them
+      retryProtected = true;
+      note("wifi: %s not joined (reason %d), trying with protected management frames", status.ssid.c_str(),
+           status.reason);
+    } else {
       status.state = WIFI_FAILED;
       note("wifi: could not join %s, reason %d", status.ssid.c_str(), status.reason);
     }
@@ -109,7 +121,7 @@ bool wifiBegin(std::string const & hostname) {
   return true;
 }
 
-void wifiJoin(std::string const & ssid, std::string const & password) {
+static void join(std::string const & ssid, std::string const & password, bool withProtectedFrames) {
   esp_wifi_stop();
   {
     std::lock_guard<std::mutex> g(lock);
@@ -117,6 +129,9 @@ void wifiJoin(std::string const & ssid, std::string const & password) {
     status.state = WIFI_CONNECTING;
     status.ssid = ssid;
     attempts = 0;
+    protectedFrames = withProtectedFrames;
+    retryProtected = false;
+    joinPassword = password;
   }
   wifi_config_t c = {};
   strlcpy((char *)c.sta.ssid, ssid.c_str(), sizeof(c.sta.ssid));
@@ -126,10 +141,13 @@ void wifiJoin(std::string const & ssid, std::string const & password) {
   c.sta.sort_method = WIFI_CONNECT_AP_BY_SIGNAL;
   esp_wifi_set_mode(WIFI_MODE_STA);
   esp_wifi_set_config(WIFI_IF_STA, &c);
-  esp_wifi_set_ps(WIFI_PS_NONE);  // faster transfers
-  LOG("wifi: joining %s", ssid.c_str());
+  if (!withProtectedFrames) esp_wifi_disable_pmf_config(WIFI_IF_STA);  // after the settings, before the start
+  esp_wifi_set_ps(WIFI_PS_NONE);                                       // faster transfers
+  LOG("wifi: joining %s%s", ssid.c_str(), withProtectedFrames ? " with protected management frames" : "");
   esp_wifi_start();  // connects on WIFI_EVENT_STA_START
 }
+
+void wifiJoin(std::string const & ssid, std::string const & password) { join(ssid, password, false); }
 
 void wifiAccessPoint(std::string const & password) {
   esp_wifi_stop();
@@ -214,6 +232,15 @@ WifiStatus wifiStatus() {
     now = status;
   }
   for (auto const & l : lines) LOG("%s", l.c_str());
+  // here, not in the event handler: joining stops and starts the WiFi
+  bool retry = false;
+  std::string password;
+  {
+    std::lock_guard<std::mutex> g(lock);
+    retry = retryProtected;
+    password = joinPassword;
+  }
+  if (retry) join(now.ssid, password, true);
   return now;
 }
 
