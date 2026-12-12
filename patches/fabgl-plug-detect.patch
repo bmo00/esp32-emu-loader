@@ -1,0 +1,56 @@
+A device plugged in, seen among the scancodes of a keyboard (PS2Device::plugged): its self test
+passed (0xAA, sent when it gets power), and a mouse by its id after it (0x00); what comes in the next
+quarter of a second is the device starting, and does not reach the keys. The loader then asks a mouse
+what it is, and never sends a command to what could be a DB9 adapter, which does not read them and
+cannot send its buttons while one waits.
+
+--- a/src/comdrivers/ps2device.h
++++ b/src/comdrivers/ps2device.h
+@@ -86,6 +86,17 @@
+   // Loader: whether a keyboard is still there (Echo), without stopping its keys. Not for a mouse:
+   // to a mouse the same command means another thing (wrap mode).
+   bool echo();
++  // Loader: what was plugged in since the last call, seen in the scancodes of a Keyboard: 0 nothing, 1 a
++  // device that said its self test passed (0xAA: a keyboard, or a DB9 adapter, which must never get a
++  // command: it does not read them, and cannot send while one waits), 2 a mouse (0xAA and its id, 0x00).
++  // What follows the self test for a quarter of a second does not reach the keys.
++  int plugged() { int p = m_plugged; m_plugged = 0; return p; }
++  // Loader: when the last device plugged in said its self test passed (esp_timer, us); 0 never
++  int64_t selfTestTime() const { return m_selfTestUs; }
++protected:
++  volatile int m_plugged = 0;
++  int64_t m_selfTestUs = 0;  // when it came
++public:
+ 
+   /**
+    * @brief Gets exclusive access to the device.
+--- a/src/devdrivers/keyboard.cpp
++++ b/src/devdrivers/keyboard.cpp
+@@ -33,6 +33,7 @@
+ #include "freertos/queue.h"
+ 
+ #include "keyboard.h"
++#include "esp_timer.h"
+ 
+ 
+ #pragma GCC optimize ("O2")
+@@ -207,6 +208,19 @@
+ {
+   while (true) {
+     int r = getData(timeOutMS);
++    // Loader (see ps2device.h): a device that gets power says its self test passed (0xAA), and a mouse
++    // its id after it (0x00); neither is a key
++    if (r == 0xAA) {
++      m_plugged = 1;
++      m_selfTestUs = esp_timer_get_time();
++      continue;
++    }
++    // and what comes in the next quarter of a second is the device starting (a mouse: 0x00), not keys
++    if (r != -1 && m_selfTestUs && esp_timer_get_time() - m_selfTestUs < 250000) {
++      if (r == 0x00)
++        m_plugged = 2;
++      continue;
++    }
+     if (r == -1 && CLKTimeOutError()) {
+       // try to recover a stall sending a re-enable scanning command
+       send_cmdEnableScanning();

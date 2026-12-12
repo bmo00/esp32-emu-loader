@@ -1,0 +1,88 @@
+# Publishes the web installer (web/) on GitHub Pages, with loader-full-<version>.bin of every
+# release next to it and their list in versions.json, and the list of known images that the WiFi mode
+# gets (firmware.db and firmware.json; tools/pages_site.py). Run by release.yml
+# after each release, by hand, or when web/ or the list change on main (not when version.txt changes with it:
+# the release that follows publishes the site).
+name: Pages
+
+on:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      from-release:
+        description: Called by release.yml after a release
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+    paths: ['web/**', 'tools/firmware.db', 'tools/pages_site.py', '.github/workflows/pages.yml']
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Wanted
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      wanted: ${{ steps.check.outputs.wanted }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Not before a release
+        id: check
+        env:
+          FROM_RELEASE: ${{ inputs.from-release }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          wanted=true
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ "$FROM_RELEASE" != true ] \
+            && git cat-file -e "$BEFORE^{commit}" 2> /dev/null \
+            && git diff --name-only "$BEFORE" "$GITHUB_SHA" | grep -qx version.txt; then
+            wanted=false
+            echo "version.txt changed too: the release publishes the site after it." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          echo "wanted=$wanted" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Site
+    needs: check
+    if: needs.check.outputs.wanted == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Page and the images of the releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/pages_site.py --repo "${{ github.repository }}" --out _site
+
+      - uses: actions/configure-pages@v6
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  deploy:
+    name: Deploy
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

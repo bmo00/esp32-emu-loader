@@ -1,0 +1,39 @@
+diff --git a/src/dispdrivers/vgabasecontroller.cpp b/src/dispdrivers/vgabasecontroller.cpp
+index b6ba12a..64861fa 100644
+--- a/src/dispdrivers/vgabasecontroller.cpp
++++ b/src/dispdrivers/vgabasecontroller.cpp
+@@ -476,10 +476,17 @@ void VGABaseController::allocateViewPort(uint32_t allocCaps, int rowlen)
+ }
+ 
+ 
++bool VGABaseController::compositeSync = false;
++
++
+ uint8_t IRAM_ATTR VGABaseController::packHVSync(bool HSync, bool VSync)
+ {
+-  uint8_t hsync_value = (m_timings.HSyncLogic == '+' ? (HSync ? 1 : 0) : (HSync ? 0 : 1));
+-  uint8_t vsync_value = (m_timings.VSyncLogic == '+' ? (VSync ? 1 : 0) : (VSync ? 0 : 1));
++  // Loader: composite sync (SCART), as ESPectrum does it: both pulses on the HSync pin, active low
++  // (H xor V), and the VSync pin held at 1. A cable with an XNOR gate (H, V -> C) then passes it as
++  // it is, and one that only takes HSync gets it too.
++  uint8_t hsync_value = compositeSync ? (HSync != VSync ? 0 : 1)
++                                      : (m_timings.HSyncLogic == '+' ? (HSync ? 1 : 0) : (HSync ? 0 : 1));
++  uint8_t vsync_value = compositeSync ? 1 : (m_timings.VSyncLogic == '+' ? (VSync ? 1 : 0) : (VSync ? 0 : 1));
+   return (vsync_value << VGA_VSYNC_BIT) | (hsync_value << VGA_HSYNC_BIT);
+ }
+ 
+diff --git a/src/dispdrivers/vgabasecontroller.h b/src/dispdrivers/vgabasecontroller.h
+index 4a654d3..f873893 100644
+--- a/src/dispdrivers/vgabasecontroller.h
++++ b/src/dispdrivers/vgabasecontroller.h
+@@ -120,6 +120,10 @@ class VGABaseController : public GenericBitmappedDisplayController {
+ 
+ public:
+ 
++  // Loader: composite sync on the HSync pin (H xor V), for SCART; read when the resolution is set
++  static bool compositeSync;
++
++
+   VGABaseController();
+ 
+   // unwanted methods

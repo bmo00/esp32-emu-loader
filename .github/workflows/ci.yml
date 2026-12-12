@@ -1,0 +1,257 @@
+# Checks every push and pull request (docs/en/building.md, "Tests and CI"). The jobs run at once, and
+# only the ones the change asks for (tools/ci_plan.py): the docs alone build nothing.
+#   Plan         what changed, what runs, and whether merging publishes a release: a version.txt
+#                that differs from the one on main is released when it reaches main (release.yml),
+#                so its section of CHANGELOG.md has to be there, dated
+#   Code format  tools/check_format.sh
+#   Tests        the PC tests, twice (tests.yml)
+#   Web pages    the page of the board in its five languages and the web installer, in a browser
+#   Build        the firmware and the test build without PSRAM, with their sizes (build.yml)
+#   Report       the sizes and the release note as a comment on the pull request
+#   CI           the one check to ask for in the branch rules: fails if any of the others did
+# A push to a branch that has a pull request open is checked by the pull request alone, and the
+# branches of Dependabot by their pull requests.
+name: CI
+
+on:
+  push:
+    branches-ignore: ['dependabot/**'] # checked by their pull requests
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  plan:
+    name: Plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      skip: ${{ steps.plan.outputs.skip }}
+      firmware: ${{ steps.plan.outputs.firmware }}
+      tests: ${{ steps.plan.outputs.tests }}
+      web: ${{ steps.plan.outputs.web }}
+      note: ${{ steps.plan.outputs.note }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Plan (tools/ci_plan.py)
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          args=()
+          case "$GITHUB_EVENT_NAME" in
+            pull_request)
+              args+=(--base "origin/$GITHUB_BASE_REF")
+              if [ "$GITHUB_BASE_REF" = main ]; then args+=(--to-main); fi
+              ;;
+            push)
+              if [ "$GITHUB_REF_NAME" = main ]; then
+                args+=(--to-main)
+                if git cat-file -e "$BEFORE^{commit}" 2> /dev/null; then
+                  args+=(--base "$BEFORE..$GITHUB_SHA")
+                else
+                  args+=(--all)
+                fi
+              else
+                pr=$(gh pr list -R "$GITHUB_REPOSITORY" --head "$GITHUB_REF_NAME" --state open --json number \
+                  --jq '.[0].number // empty' || true)
+                if [ -n "$pr" ]; then args+=(--skip "pull request #$pr checks this branch"); fi
+              fi
+              ;;
+            *) args+=(--all) ;;
+          esac
+          python3 tools/ci_plan.py "${args[@]}"
+
+  style:
+    name: Code format
+    needs: plan
+    if: needs.plan.outputs.skip != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: tools/requirements-dev.txt
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Tools (tools/requirements-dev.txt, tools/package.json)
+        run: |
+          python3 -m pip install --quiet -r tools/requirements-dev.txt
+          npm install --prefix tools --no-audit --no-fund --silent "prettier@$(node -p \
+            "require('./tools/package.json').devDependencies.prettier")"
+
+      - name: Format (tools/check_format.sh, the same checks as before a push)
+        run: bash tools/check_format.sh
+
+  tests:
+    name: Tests
+    needs: plan
+    if: needs.plan.outputs.tests == 'true'
+    uses: ./.github/workflows/tests.yml
+
+  web:
+    name: Web pages
+    needs: plan
+    if: needs.plan.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ hashFiles('tools/package.json') }}
+
+      - name: Browser
+        run: |
+          npm install --prefix tools --no-audit --no-fund
+          # the system packages of the browser come from apt, which fails now and then
+          for attempt in 1 2 3; do
+            if tools/node_modules/.bin/playwright install --with-deps chromium; then break; fi
+            if [ "$attempt" = 3 ]; then exit 1; fi
+            sleep 20
+          done
+
+      - name: Checks (tools/web_preview.js in each language, tools/installer_preview.js)
+        run: |
+          mkdir -p logs
+          names=(installer en es pt it fr)
+          pids=()
+          node tools/installer_preview.js > logs/installer.log 2>&1 &
+          pids+=($!)
+          for lang in "${names[@]:1}"; do
+            node tools/web_preview.js "$lang" > "logs/$lang.log" 2>&1 &
+            pids+=($!)
+          done
+          failed=0
+          {
+            echo "### Web pages"
+            echo
+            echo "| page | result | checks |"
+            echo "|---|---|--:|"
+            for i in "${!names[@]}"; do
+              result=ok
+              if ! wait "${pids[$i]}"; then
+                result="**failed**"
+                failed=1
+              fi
+              name=${names[$i]}
+              if [ "$name" != installer ]; then name="board, $name"; fi
+              echo "| $name | $result | $(grep -ciE '^ *(ok|fail)' "logs/${names[$i]}.log" || true) |"
+            done
+            echo
+            echo "Screenshots in the artifact \`web-pages\` of this run."
+          } > logs/summary.md
+          tee -a "$GITHUB_STEP_SUMMARY" < logs/summary.md
+          if [ "$failed" = 1 ]; then
+            grep -HiE 'fail|error' logs/*.log || true
+            tail -n 40 logs/*.log
+            exit 1
+          fi
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: web-pages
+          path: |
+            out/preview/
+            logs/
+          retention-days: 14
+
+  build:
+    name: Build
+    needs: plan
+    if: needs.plan.outputs.firmware == 'true'
+    uses: ./.github/workflows/build.yml
+    with:
+      save-sizes: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+
+  report:
+    name: Report
+    needs: [plan, build]
+    if: >-
+      always() && github.event_name == 'pull_request' && needs.plan.outputs.skip != 'true' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      - uses: actions/download-artifact@v8
+        if: needs.build.result == 'success' || needs.build.result == 'failure'
+        continue-on-error: true
+        with:
+          pattern: sizes-*
+          path: sizes
+
+      - name: Comment on the pull request (the same one, edited on every push)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOTE: ${{ needs.plan.outputs.note }}
+          BUILD: ${{ needs.build.result }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          {
+            echo "$NOTE"
+            echo
+            if [ -f sizes/sizes-loader/report.md ]; then
+              cat sizes/sizes-loader/report.md
+              if [ -f sizes/sizes-no-psram/report.md ]; then
+                echo
+                echo "<details><summary>Test build without PSRAM</summary>"
+                echo
+                cat sizes/sizes-no-psram/report.md
+                echo
+                echo "</details>"
+              fi
+            elif [ "$BUILD" = skipped ]; then
+              echo "The firmware was not built: nothing of it changed."
+            else
+              echo "The firmware build: **$BUILD**."
+            fi
+            echo
+            echo "[Run]($RUN) of ${GITHUB_SHA::7}: tests, web pages and artifacts."
+          } > comment.md
+          gh pr comment "${{ github.event.pull_request.number }}" -R "$GITHUB_REPOSITORY" --body-file comment.md \
+            --edit-last --create-if-none
+
+  ci:
+    name: CI
+    needs: [plan, style, tests, web, build]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every job passed, or had nothing to do
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "plan, style, tests, web, build: $RESULTS"
+          case " $RESULTS " in
+            *" failure "* | *" cancelled "*) exit 1 ;;
+          esac

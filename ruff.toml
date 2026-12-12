@@ -1,0 +1,28 @@
+# Format and checks of the Python tools (tools/, tests/): ruff format && ruff check
+line-length = 110
+target-version = "py311"
+
+[lint]
+select = [
+  "E", "W", "F",  # pycodestyle and pyflakes
+  "I",            # sorted imports
+  "N",            # names (PEP 8)
+  "UP",           # modern Python
+  "B",            # likely bugs
+  "SIM", "C4", "RET", "PIE",  # simpler code
+  "PTH",          # pathlib instead of os.path
+  "D",            # docstrings
+  "ANN",          # type annotations
+  "PL",           # pylint checks
+]
+ignore = [
+  "E501",     # long lines are left to the formatter
+  "UP031",    # percent formats stay for column tables
+  "SIM108",   # an if/else can be clearer than a ternary
+  "PLR2004",  # magic values: the formats of the files are full of them, named where it helps
+  "PLR0913", "PLR0912", "PLR0915", "PLR0911",  # counts of arguments, branches and returns
+  "D105", "D107",  # magic methods and __init__ need no docstring
+]
+
+[lint.pydocstyle]
+convention = "google"

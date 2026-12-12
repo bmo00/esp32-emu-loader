@@ -1,0 +1,34 @@
+# One pull request a month for each kind of dependency of the workflows and the tools: the actions,
+# the Python tools (tools/requirements-dev.txt) and the Node tools (tools/package.json). The
+# components of the firmware have their versions in tools/get_components.sh, changed by hand.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: ci
+    groups:
+      actions:
+        patterns: ['*']
+
+  - package-ecosystem: pip
+    directory: /tools
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: build
+    groups:
+      python-tools:
+        patterns: ['*']
+
+  - package-ecosystem: npm
+    directory: /tools
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: build
+    groups:
+      node-tools:
+        patterns: ['*']

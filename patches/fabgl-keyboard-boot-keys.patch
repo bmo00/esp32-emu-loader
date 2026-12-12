@@ -1,0 +1,18 @@
+diff --git a/src/devdrivers/keyboard.cpp b/src/devdrivers/keyboard.cpp
+index 99a44f8..6aeee67 100644
+--- a/src/devdrivers/keyboard.cpp
++++ b/src/devdrivers/keyboard.cpp
+@@ -144,10 +144,9 @@ bool Keyboard::reset()
+       break;
+     vTaskDelay(350 / portTICK_PERIOD_MS);
+   }
+-  // give the time to the device to be fully initialized
+-  vTaskDelay(200 / portTICK_PERIOD_MS);
+-
+-  send_cmdSetScancodeSet(2);
++  // Loader: no extra wait and no "set scancode set 2" after the reset (set 2 is the default),
++  // as in the FabGL of ESPectrum. That command makes many keyboards forget the keys held down,
++  // and those are the boot keys that choose the video mode.
+ 
+   return m_keyboardAvailable;
+ }

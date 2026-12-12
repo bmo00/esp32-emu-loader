@@ -1,0 +1,186 @@
+# Publishes version.txt as a GitHub release (docs/en/building.md, "Releases").
+#   By itself   when a change of version.txt reaches main, that is, when the pull request that
+#               prepares a version is merged. Nothing happens if that version is already released.
+#   By hand     Actions -> Release -> Run workflow, from a branch, tag or commit: test versions
+#               (1.2.0-beta1, published as a prerelease), drafts, or a release built again.
+# The description of the release is the section of the version in CHANGELOG.md (for 1.2.0-beta1, the
+# one of 1.2.0), which needs its date. The tests and the build run at once; only the last job, which
+# publishes, can write to the repository.
+name: Release
+run-name: Release ${{ inputs.version || (github.event_name == 'push' && 'of the new version.txt') || inputs.ref }}
+
+on:
+  push:
+    branches: [main]
+    paths: [version.txt]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch, tag or commit to build
+        required: true
+        default: main
+      version:
+        description: Version being released, for the run name (checked against version.txt)
+        required: false
+        default: ''
+      replace:
+        description: Replace the release if it already exists
+        type: boolean
+        default: false
+      draft:
+        description: Draft (not visible until published by hand)
+        type: boolean
+        default: false
+      prerelease:
+        description: Prerelease (always for versions with a suffix such as -beta1)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      sha: ${{ steps.version.outputs.sha }}
+      publish: ${{ steps.version.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+
+      - name: Version
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED: ${{ inputs.version }}
+          REPLACE: ${{ inputs.replace }}
+        run: |
+          version=$(tr -d ' \r\n' < version.txt)
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "::error::version.txt must hold x.y.z or x.y.z-suffix, not '$version'"
+            exit 1
+          fi
+          if [ -n "$REQUESTED" ] && [ "$REQUESTED" != "$version" ]; then
+            echo "::error::version.txt holds $version, not $REQUESTED"
+            exit 1
+          fi
+          publish=true
+          if gh release view "v$version" -R "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            if [ "$GITHUB_EVENT_NAME" = push ]; then
+              publish=false
+              echo "::notice::v$version is already released: nothing to do"
+              echo "v$version is already released: nothing to do." >> "$GITHUB_STEP_SUMMARY"
+            elif [ "$REPLACE" != true ]; then
+              echo "::error::Release v$version already exists; run again with 'replace' to rebuild it"
+              exit 1
+            fi
+          fi
+          {
+            echo "version=$version"
+            echo "sha=$(git rev-parse HEAD)"
+            echo "publish=$publish"
+          } >> "$GITHUB_OUTPUT"
+          echo "Release $version from $(git rev-parse --short HEAD)"
+
+      - name: Release notes (the section of CHANGELOG.md, with its date)
+        if: steps.version.outputs.publish == 'true'
+        run: |
+          mkdir -p notes
+          python3 tools/release_notes.py "${{ steps.version.outputs.version }}" --dated > notes/notes.md
+
+      - uses: actions/upload-artifact@v7
+        if: steps.version.outputs.publish == 'true'
+        with:
+          name: notes
+          path: notes/
+          retention-days: 7
+
+  tests:
+    name: Tests
+    needs: prepare
+    if: needs.prepare.outputs.publish == 'true'
+    uses: ./.github/workflows/tests.yml
+    with:
+      ref: ${{ needs.prepare.outputs.sha }}
+
+  build:
+    name: Build
+    needs: prepare
+    if: needs.prepare.outputs.publish == 'true'
+    uses: ./.github/workflows/build.yml
+    with:
+      ref: ${{ needs.prepare.outputs.sha }}
+      version: ${{ needs.prepare.outputs.version }}
+      ccache: false
+
+  publish:
+    name: Publish ${{ needs.prepare.outputs.version }}
+    needs: [prepare, tests, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GITHUB_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.prepare.outputs.version }}
+      TAG: v${{ needs.prepare.outputs.version }}
+      SHA: ${{ needs.prepare.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-files
+          path: dist
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: notes
+          path: notes
+
+      - name: Existing release
+        run: python3 tools/remove_release.py "$TAG" ${{ inputs.replace && '--replace' || '' }}
+
+      - name: Release
+        run: |
+          (cd dist && sha256sum -c SHA256SUMS)
+          args=(--title "$TAG" --notes-file notes/notes.md --target "$SHA")
+          if [ "${{ inputs.draft }}" = true ]; then args+=(--draft); fi
+          if [ "${{ inputs.prerelease }}" = true ] || [[ "$VERSION" == *-* ]]; then args+=(--prerelease); fi
+          gh release create "$TAG" -R "$GITHUB_REPOSITORY" "${args[@]}" dist/*
+          {
+            echo "### Release $TAG"
+            echo
+            echo "[$TAG]($(gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json url --jq .url)), from ${SHA::7}."
+            echo
+            echo "| file | bytes | SHA-256 |"
+            echo "|---|--:|---|"
+            while read -r sum name; do
+              echo "| $name | $(stat -c %s "dist/$name") | \`$sum\` |"
+            done < dist/SHA256SUMS
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # The web installer with the new version (not for drafts, which are not public yet).
+  pages:
+    name: Web installer
+    needs: publish
+    if: ${{ !inputs.draft }}
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/pages.yml
+    with:
+      from-release: true

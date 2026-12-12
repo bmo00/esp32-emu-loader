@@ -1,0 +1,60 @@
+What answers on a PS/2 port (PS2Device::probe): nothing, a keyboard or a mouse, so that the
+loader tells a mouse from a keyboard and sees them come and go; a mouse is left with its reports
+off so that its movements are not read as keys. PS2Device::echo: a keyboard still there, without
+stopping its keys.
+
+
+--- a/src/comdrivers/ps2device.cpp
++++ b/src/comdrivers/ps2device.cpp
+@@ -257,6 +257,32 @@ bool PS2Device::send_cmdIdentify(PS2DeviceType * result)
+ }
+ 
+ 
++// Loader: see ps2device.h
++int PS2Device::probe()
++{
++  PS2DeviceLock deviceLock(this);
++  if (!send_cmdDisableScanning())
++    return -1;
++  bool mouse = false;
++  if (sendCommand(PS2_CMD_IDENTIFY, PS2_REPLY_ACK)) {
++    int b1 = getData(m_cmdTimeOut);
++    int b2 = getData(m_cmdTimeOut);
++    mouse = (b1 == 0x00 || b1 == 0x03 || b1 == 0x04) && b2 == -1;
++  }
++  if (!mouse)
++    send_cmdEnableScanning();
++  return mouse ? 1 : 0;
++}
++
++
++// Loader: see ps2device.h
++bool PS2Device::echo()
++{
++  PS2DeviceLock deviceLock(this);
++  return send_cmdEcho();
++}
++
++
+ bool PS2Device::send_cmdDisableScanning()
+ {
+   return sendCommand(PS2_CMD_DISABLE_SCANNING, PS2_REPLY_ACK);
+
+--- a/src/comdrivers/ps2device.h
++++ b/src/comdrivers/ps2device.h
+@@ -78,6 +78,15 @@ public:
+    */
+   PS2DeviceType identify() { PS2DeviceType result; send_cmdIdentify(&result); return result; };
+ 
++  // Loader: what answers on the port: -1 nothing, 0 a device that is not a mouse (a keyboard), 1 a mouse
++  // (Identify answers 0, 3 or 4). A mouse is left with its reports off, so that its movements never
++  // reach the decoder of a keyboard; any other device scans again.
++  int probe();
++  bool isMouse() { return probe() == 1; }
++  // Loader: whether a keyboard is still there (Echo), without stopping its keys. Not for a mouse:
++  // to a mouse the same command means another thing (wrap mode).
++  bool echo();
++
+   /**
+    * @brief Gets exclusive access to the device.
+    *

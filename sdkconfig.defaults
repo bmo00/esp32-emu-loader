@@ -1,0 +1,145 @@
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+CONFIG_FREERTOS_HZ=1000
+# the load of each core and the stack left of each task, for the diagnosis panel (main/stats.h)
+CONFIG_FREERTOS_USE_TRACE_FACILITY=y
+CONFIG_FREERTOS_GENERATE_RUN_TIME_STATS=y
+CONFIG_FREERTOS_RUN_TIME_STATS_USING_ESP_TIMER=y
+# The loader does not call initArduino(), so it never touches the emulators NVS.
+CONFIG_AUTOSTART_ARDUINO=n
+CONFIG_COMPILER_OPTIMIZATION_SIZE=y
+CONFIG_FATFS_LFN_HEAP=y
+# FabGL drives PS/2 with the ULP coprocessor
+CONFIG_ESP32_ULP_COPROC_ENABLED=y
+CONFIG_ESP32_ULP_COPROC_RESERVE_MEM=4096
+CONFIG_ESP32_DEFAULT_CPU_FREQ_240=y
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192
+# Same flash settings as the bootloader of the official ESPectrum and MSPX images
+CONFIG_ESPTOOLPY_FLASHMODE_DIO=y
+CONFIG_ESPTOOLPY_FLASHFREQ_80M=y
+# Smaller image: newlib-nano printf/scanf (no floating point formatting), no IDF log strings
+# below errors, no error name table (the loader prints the codes), silent assertions
+CONFIG_NEWLIB_NANO_FORMAT=y
+CONFIG_LOG_DEFAULT_LEVEL_ERROR=y
+CONFIG_ESP_ERR_TO_NAME_LOOKUP=n
+CONFIG_COMPILER_OPTIMIZATION_ASSERTIONS_SILENT=y
+CONFIG_FATFS_CODEPAGE_437=y
+# PSRAM, when the board has one (the same binary runs without): allocations of 4 KB or more go
+# there by themselves (TLS buffers, the zip window, the buffers of transfers and of the card), and
+# those of WiFi and lwIP when they can; 32 KB of internal memory are kept for what must be internal
+# (DMA: the drivers of the card and the flash copy through their own buffers). Not tested at
+# start-up.
+CONFIG_ESP32_SPIRAM_SUPPORT=y
+CONFIG_SPIRAM_IGNORE_NOTFOUND=y
+CONFIG_SPIRAM_USE_MALLOC=y
+CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=4096
+CONFIG_SPIRAM_MALLOC_RESERVE_INTERNAL=32768
+CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP=y
+CONFIG_SPIRAM_MEMTEST=n
+# The PSRAM fix for ESP32 chips before revision 3, with its copy of the libc in flash instead of
+# IRAM (15 KB)
+CONFIG_SPIRAM_CACHE_WORKAROUND=y
+CONFIG_SPIRAM_CACHE_LIBJMP_IN_IRAM=n
+CONFIG_SPIRAM_CACHE_LIBMATH_IN_IRAM=n
+CONFIG_SPIRAM_CACHE_LIBNUMPARSER_IN_IRAM=n
+CONFIG_SPIRAM_CACHE_LIBIO_IN_IRAM=n
+CONFIG_SPIRAM_CACHE_LIBTIME_IN_IRAM=n
+CONFIG_SPIRAM_CACHE_LIBCHAR_IN_IRAM=n
+CONFIG_SPIRAM_CACHE_LIBMEM_IN_IRAM=n
+CONFIG_SPIRAM_CACHE_LIBSTR_IN_IRAM=n
+CONFIG_SPIRAM_CACHE_LIBRAND_IN_IRAM=n
+CONFIG_SPIRAM_CACHE_LIBENV_IN_IRAM=n
+CONFIG_SPIRAM_CACHE_LIBFILE_IN_IRAM=n
+CONFIG_SPIRAM_CACHE_LIBMISC_IN_IRAM=n
+# Non-ISR FreeRTOS and ring buffer functions in flash, as ESPectrum: 8 KB of IRAM
+CONFIG_FREERTOS_PLACE_FUNCTIONS_INTO_FLASH=y
+CONFIG_RINGBUF_PLACE_FUNCTIONS_INTO_FLASH=y
+
+# --- Bluetooth pads (main/bt.h): the controller of ESP-IDF with BTstack and Bluepad32 as the host
+# (components/, tools/get_components.sh). Classic and BLE (the current Xbox pads are BLE), 2 pads
+# and a keyboard.
+# Boards without PSRAM never start it and get its memory back (esp_bt_mem_release).
+CONFIG_BT_ENABLED=y
+CONFIG_BT_CONTROLLER_ONLY=y
+CONFIG_BTDM_CTRL_MODE_BTDM=y
+CONFIG_BTDM_CTRL_BR_EDR_MAX_ACL_CONN=3
+CONFIG_BTDM_CTRL_BLE_MAX_CONN=3
+CONFIG_BTDM_CTRL_BR_EDR_MAX_SYNC_CONN=0
+# The lists of the scan as short as they go: 1 KB less (the connections above take 1.2 KB each)
+CONFIG_BTDM_SCAN_DUPL_CACHE_SIZE=10
+CONFIG_BTDM_BLE_ADV_REPORT_FLOW_CTRL_NUM=50
+CONFIG_BTDM_CTRL_AUTO_LATENCY=y
+CONFIG_BTDM_CTRL_MODEM_SLEEP=n
+CONFIG_BLUEPAD32_PLATFORM_CUSTOM=y
+CONFIG_BLUEPAD32_MAX_DEVICES=3
+CONFIG_BLUEPAD32_USB_CONSOLE_ENABLE=n
+CONFIG_BLUEPAD32_LOG_LEVEL_ERROR=y
+CONFIG_BTSTACK_AUDIO=n
+
+# --- WiFi mode (main/net): the web page, and HTTPS with GitHub
+# The NVS partition holds the emulator settings: WiFi and PHY data are not stored there
+CONFIG_ESP32_WIFI_NVS_ENABLED=n
+CONFIG_ESP32_PHY_CALIBRATION_AND_DATA_STORAGE=n
+# Less memory for WiFi buffers: the screen needs its frame buffer, and a download over HTTPS needs
+# 16 KB in one piece for TLS (measured: with more packets in flight the largest block went below it)
+CONFIG_ESP32_WIFI_STATIC_RX_BUFFER_NUM=4
+CONFIG_ESP32_WIFI_DYNAMIC_RX_BUFFER_NUM=10
+CONFIG_ESP32_WIFI_DYNAMIC_TX_BUFFER_NUM=16
+CONFIG_ESP32_WIFI_AMPDU_TX_ENABLED=n
+# the default without PSRAM (with it ESP-IDF picks 16, more than the buffers above allow)
+CONFIG_ESP32_WIFI_RX_BA_WIN=6
+# WiFi and lwIP code in flash: the IRAM is needed for the Bluetooth controller; WiFi a bit slower
+CONFIG_ESP32_WIFI_IRAM_OPT=n
+CONFIG_ESP32_WIFI_RX_IRAM_OPT=n
+CONFIG_LWIP_IRAM_OPTIMIZATION=n
+CONFIG_LWIP_TCP_WND_DEFAULT=5744
+CONFIG_HTTPD_MAX_URI_LEN=1024
+CONFIG_HTTPD_MAX_REQ_HDR_LEN=1024
+CONFIG_MDNS_MAX_SERVICES=2
+# Stack measured in the WiFi mode (logMemory, stats.cpp): mDNS used up to 2.2 KB of 4
+CONFIG_MDNS_TASK_STACK_SIZE=3584
+# HTTPS with GitHub: buffers reserved once per connection (dynamic ones are freed and asked for
+# again for each 16 KB record, and the memory, shared with a 64 colour frame buffer, ended too
+# fragmented for them during long downloads), a small output buffer, and the certificates of the
+# common authorities
+CONFIG_MBEDTLS_DYNAMIC_BUFFER=n
+# The certificates of the server are freed once checked, before the key exchange: some KB less at the
+# worst moment of the handshake (nothing reads them afterwards)
+CONFIG_MBEDTLS_SSL_KEEP_PEER_CERTIFICATE=n
+# TLS buffers in PSRAM when there is some (see esp_mbedtls_mem_calloc): internal RAM runs short
+# after a few connections in the WiFi mode
+CONFIG_MBEDTLS_CUSTOM_MEM_ALLOC=y
+CONFIG_MBEDTLS_ASYMMETRIC_CONTENT_LEN=y
+CONFIG_MBEDTLS_SSL_IN_CONTENT_LEN=16384
+CONFIG_MBEDTLS_SSL_OUT_CONTENT_LEN=2048
+CONFIG_MBEDTLS_CERTIFICATE_BUNDLE=y
+CONFIG_MBEDTLS_CERTIFICATE_BUNDLE_DEFAULT_CMN=y
+# GitHub downloads come from release-assets.githubusercontent.com, under Let's Encrypt, which the
+# common bundle of ESP-IDF 4.4 lacks: its roots are added
+CONFIG_MBEDTLS_CUSTOM_CERTIFICATE_BUNDLE=y
+CONFIG_MBEDTLS_CUSTOM_CERTIFICATE_BUNDLE_PATH="main/net/certs/isrg-roots.pem"
+# Only what the GitHub connections need: TLS 1.2 client, ECDHE key exchanges, the usual curves
+CONFIG_MBEDTLS_TLS_CLIENT_ONLY=y
+CONFIG_MBEDTLS_KEY_EXCHANGE_RSA=n
+CONFIG_MBEDTLS_KEY_EXCHANGE_DHE_RSA=n
+CONFIG_MBEDTLS_KEY_EXCHANGE_ECDH_ECDSA=n
+CONFIG_MBEDTLS_KEY_EXCHANGE_ECDH_RSA=n
+CONFIG_MBEDTLS_SSL_RENEGOTIATION=n
+CONFIG_MBEDTLS_SSL_PROTO_TLS1=n
+CONFIG_MBEDTLS_SSL_PROTO_TLS1_1=n
+CONFIG_MBEDTLS_CLIENT_SSL_SESSION_TICKETS=n
+CONFIG_MBEDTLS_CCM_C=n
+CONFIG_MBEDTLS_PEM_WRITE_C=n
+CONFIG_MBEDTLS_X509_CRL_PARSE_C=n
+CONFIG_MBEDTLS_X509_CSR_PARSE_C=n
+CONFIG_MBEDTLS_ECDSA_DETERMINISTIC=n
+CONFIG_MBEDTLS_ECP_DP_SECP192R1_ENABLED=n
+CONFIG_MBEDTLS_ECP_DP_SECP224R1_ENABLED=n
+CONFIG_MBEDTLS_ECP_DP_SECP521R1_ENABLED=n
+CONFIG_MBEDTLS_ECP_DP_SECP192K1_ENABLED=n
+CONFIG_MBEDTLS_ECP_DP_SECP224K1_ENABLED=n
+CONFIG_MBEDTLS_ECP_DP_SECP256K1_ENABLED=n
+CONFIG_MBEDTLS_ECP_DP_BP256R1_ENABLED=n
+CONFIG_MBEDTLS_ECP_DP_BP384R1_ENABLED=n
+CONFIG_MBEDTLS_ECP_DP_BP512R1_ENABLED=n

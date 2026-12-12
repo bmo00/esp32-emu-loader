@@ -1,0 +1,204 @@
+# Builds the firmware, for CI and for a release (called by ci.yml and release.yml; not run by itself).
+#   Artwork    the logos and flags of the menu, drawn in a browser (tools/make_assets.js): kept between
+#              runs until the script changes, as Playwright does not run in the ESP-IDF 4.4 container
+#   Firmware   two builds at once: the loader, held to tools/size_budget.json, and the test build
+#              without PSRAM (tools/build_nopsram.sh), which only has to build (not in a release).
+#              Each one writes its sizes to the summary, next to the ones of main and of the latest
+#              release
+# The components (tools/get_components.sh) are kept until the script or a patch changes, and CI
+# builds with ccache; a release builds everything again.
+name: Build
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: Commit to build (default, the one of the run)
+        type: string
+        default: ''
+      version:
+        description: Version to pack the files of a release for (empty, no files)
+        type: string
+        default: ''
+      ccache:
+        description: Use the compiler cache of earlier runs
+        type: boolean
+        default: true
+      save-sizes:
+        description: Keep the sizes as the ones of main, for later runs to compare with
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  assets:
+    name: Artwork
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+
+      - uses: actions/cache@v6
+        id: assets
+        with:
+          path: main/generated/assets.inc
+          key: assets-${{ hashFiles('tools/make_assets.js', 'tools/package.json') }}
+
+      - uses: actions/setup-node@v7
+        if: steps.assets.outputs.cache-hit != 'true'
+        with:
+          node-version: 24
+
+      - uses: actions/cache@v6
+        if: steps.assets.outputs.cache-hit != 'true'
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ hashFiles('tools/package.json') }}
+
+      - name: Draw (tools/make_assets.js)
+        if: steps.assets.outputs.cache-hit != 'true'
+        run: |
+          npm install --prefix tools --no-audit --no-fund
+          # the system packages of the browser come from apt, which fails now and then
+          for attempt in 1 2 3; do
+            if tools/node_modules/.bin/playwright install --with-deps chromium; then break; fi
+            if [ "$attempt" = 3 ]; then exit 1; fi
+            sleep 20
+          done
+          node tools/make_assets.js
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: assets
+          path: main/generated/assets.inc
+          retention-days: 1
+
+  firmware:
+    name: Firmware (${{ matrix.name }})
+    needs: assets
+    runs-on: ubuntu-latest
+    container: espressif/idf:v4.4.8
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        # a release builds the loader alone: the test build is not published
+        include: >-
+          ${{ fromJSON(inputs.version != '' && '[{"variant":"loader","name":"loader","build":"build"}]' ||
+          '[{"variant":"loader","name":"loader","build":"build"},
+          {"variant":"no-psram","name":"test build without PSRAM","build":"build-nopsram"}]') }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: assets
+          path: main/generated
+
+      - uses: actions/cache@v6
+        with:
+          path: |
+            components/arduino
+            components/fabgl
+            components/bluepad32
+            components/btstack
+          key: components-${{ hashFiles('tools/get_components.sh', 'patches/**') }}
+
+      - name: Components (and their patches)
+        run: bash tools/get_components.sh
+
+      - uses: actions/cache@v6
+        if: inputs.ccache
+        with:
+          path: .ccache
+          key: ccache-${{ matrix.variant }}-${{ github.sha }}
+          restore-keys: ccache-${{ matrix.variant }}-
+
+      - name: Build
+        env:
+          IDF_CCACHE_ENABLE: ${{ inputs.ccache && '1' || '0' }}
+          CCACHE_MAXSIZE: 400M
+        run: |
+          export CCACHE_DIR="$GITHUB_WORKSPACE/.ccache"
+          . "$IDF_PATH/export.sh" > /dev/null
+          if [ "$IDF_CCACHE_ENABLE" = 1 ]; then ccache -z > /dev/null; fi
+          start=$SECONDS
+          if [ "${{ matrix.variant }}" = loader ]; then idf.py build; else bash tools/build_nopsram.sh; fi
+          {
+            echo "Built in $(((SECONDS - start) / 60)) min $(((SECONDS - start) % 60)) s."
+            if [ "$IDF_CCACHE_ENABLE" = 1 ]; then
+              echo "Compiler cache: $(ccache -s | grep -i 'hit rate' | xargs)."
+            fi
+            echo
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/cache/restore@v6
+        with:
+          path: sizes-main
+          key: sizes-${{ matrix.variant }}-${{ github.sha }}
+          restore-keys: sizes-${{ matrix.variant }}-
+
+      - name: Sizes
+        run: |
+          . "$IDF_PATH/export.sh" > /dev/null
+          mkdir -p sizes
+          args=(--build "${{ matrix.build }}" --baseline sizes-main/sizes.json --save sizes/sizes.json
+            --report sizes/report.md)
+          if [ "${{ matrix.variant }}" != loader ]; then
+            args+=(--no-limits --label "${{ matrix.name }}")
+          fi
+          python tools/check_sizes.py "${args[@]}"
+          if [ "${{ matrix.variant }}" != loader ]; then
+            # shellcheck disable=SC2016  # the backticks are Markdown
+            note='The same code with the PSRAM chip not found: it shows that this build links, and what it takes of the static memory. The free memory of a running board, with and without PSRAM, is measured on the board: `tools/board_test.py memory --host <address>`.'
+            echo "$note" | tee -a sizes/report.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Sizes of main, for later runs
+        if: inputs.save-sizes
+        run: rm -rf sizes-main && cp -r sizes sizes-main
+
+      - uses: actions/cache/save@v6
+        if: inputs.save-sizes
+        with:
+          path: sizes-main
+          key: sizes-${{ matrix.variant }}-${{ github.sha }}
+
+      - name: Files of the release
+        if: inputs.version != '' && matrix.variant == 'loader'
+        run: |
+          . "$IDF_PATH/export.sh" > /dev/null
+          bash tools/package_release.sh "${{ inputs.version }}"
+
+      - uses: actions/upload-artifact@v7
+        if: inputs.version != '' && matrix.variant == 'loader'
+        with:
+          name: release-files
+          path: dist/
+          retention-days: 7
+
+      # what a fault recorded by a board with this build is decoded with
+      - uses: actions/upload-artifact@v7
+        if: inputs.version == ''
+        with:
+          name: firmware-${{ matrix.variant }}
+          path: |
+            ${{ matrix.build }}/emu-loader-esp32.bin
+            ${{ matrix.build }}/emu-loader-esp32.elf
+            ${{ matrix.build }}/emu-loader-esp32.map
+          retention-days: 14
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sizes-${{ matrix.variant }}
+          path: sizes/
+          retention-days: 7

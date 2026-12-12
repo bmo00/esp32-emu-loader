@@ -1,0 +1,66 @@
+# The PC tests (tests/run.sh), for CI and for a release (called by ci.yml and release.yml). Twice at
+# once: with the compiler the tests are written for (Zig, as on a PC with tools/requirements-dev.txt),
+# which also measures the heap each test takes, and with GCC and its sanitizers, which stop at a
+# read or write out of place, a use after free or undefined behaviour. The table of the tests goes
+# to the summary. No ESP-IDF container: only its copy of miniz is needed.
+name: Tests
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: Commit to test (default, the one of the run)
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+env:
+  # the esptool of ESP-IDF 4.4.8 (components/esptool_py/esptool): its flasher_stub holds miniz
+  ESPTOOL_COMMIT: 7b17ea072fbac0f92fc417ddbe34e28afbd8ced0
+
+jobs:
+  tests:
+    name: Tests (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: heap measured
+            cxx: python3 -m ziglang c++
+            flags: ''
+          - name: sanitizers
+            cxx: g++
+            flags: -g -fsanitize=address,undefined -fno-sanitize-recover=all -Wno-error
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: tools/requirements-dev.txt
+
+      - name: miniz and the compiler
+        run: |
+          git init -q esptool
+          git -C esptool fetch -q --depth 1 https://github.com/espressif/esptool "$ESPTOOL_COMMIT"
+          git -C esptool checkout -q FETCH_HEAD
+          if [ "${{ matrix.cxx }}" != g++ ]; then
+            python3 -m pip install --quiet "$(grep '^ziglang' tools/requirements-dev.txt)"
+          fi
+
+      - name: Tests
+        env:
+          CXX: ${{ matrix.cxx }}
+          TEST_FLAGS: ${{ matrix.flags }}
+          MINIZ_DIR: esptool/flasher_stub
+        run: |
+          set -o pipefail
+          TEST_REPORT="$GITHUB_STEP_SUMMARY" tests/run.sh 2>&1 | tee tests.log
+          grep -q "all tests passed" tests.log
